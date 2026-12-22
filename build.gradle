@@ -1,0 +1,35 @@
+plugins {
+    // 26.x n'est plus obfusqué : plugin Loom sans remapping, pas de mappings à déclarer.
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// Un seul code pour 26.2 (par défaut) et 26.3 (-Pmc=26.3)
+def mc = (findProperty('mc') ?: project.minecraft_version).toString()
+def api = mc == '26.3' ? project.fabric_api_version_26_3 : project.fabric_api_version
+if (mc != project.minecraft_version) layout.buildDirectory = file("build-${mc}")
+
+version = project.mod_version + (mc == project.minecraft_version ? '' : "+mc${mc}")
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${api}"
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mc", mc
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version, "mc": inputs.properties.mc
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = "UTF-8"
+}
