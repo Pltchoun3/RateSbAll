@@ -55,3 +55,15 @@ jobs:
           if ! grep -q '[^[:space:]]' notes.md; then echo "No CHANGELOG.md entry for $V"; exit 1; fi
           printf '\n---\nRequires Fabric Loader 0.20.1+ and Fabric API. Pick the file that matches your Minecraft version.\n' >> notes.md
           gh release create "v$V" dist/*.jar --title "Rate $V" --notes-file notes.md --target "$GITHUB_SHA"
+
+      # Release déjà publiée : ajoute seulement les jars qui manquent, sans toucher aux autres.
+      - name: Add missing files
+        if: steps.v.outputs.new == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          have=$(gh release view "v$V" --json assets --jq '.assets[].name')
+          for f in dist/*.jar; do
+            if grep -qxF "$(basename "$f")" <<< "$have"; then echo "Already there: $f"; else gh release upload "v$V" "$f"; fi
+          done
