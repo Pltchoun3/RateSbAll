@@ -1,6 +1,8 @@
 build/
+build-26.3/
 .gradle/
 run/
 *.iml
 .idea/
 out/
+update-rate*.bat

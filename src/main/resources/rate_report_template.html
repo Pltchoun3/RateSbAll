@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate — rapport SkyBlock</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e7e9ee; --muted:#8b93a7; --accent:#ffaa00; --live:#55dd77; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:20px 24px 8px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:22px; letter-spacing:.5px; }
+  h1 span { color:var(--accent); }
+  .muted { color:var(--muted); font-size:12px; }
+  main { padding:8px 24px 32px; max-width:1200px; }
+  .tabs, .metrics { display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin:14px 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .card .k { color:var(--muted); font-size:12px; }
+  .card .v { font-size:20px; font-weight:600; margin-top:2px; }
+  .chart { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  svg text { fill:var(--muted); font-size:11px; }
+  table { width:100%; border-collapse:collapse; margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { padding:7px 10px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  @media (max-width:800px) { .two { grid-template-columns:1fr; } }
+  #tip { position:fixed; pointer-events:none; background:#000d; border:1px solid var(--line); padding:6px 8px; border-radius:6px; font-size:12px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rate <span>·</span> rapport SkyBlock</h1>
+  <span class="muted" id="exported"></span>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <div class="grid" id="cards"></div>
+  <div class="metrics" id="views"></div>
+  <div class="metrics" id="metrics"></div>
+  <div class="chart"><svg id="chart" width="100%" height="300"></svg></div>
+  <div class="two">
+    <table id="rates"></table>
+    <table id="drops"></table>
+  </div>
+  <table id="mayors"></table>
+  <table id="sessions"></table>
+</main>
+<div id="tip"></div>
+<script>
+const DATA = /*RATE_DATA*/null;
+
+const $ = id => document.getElementById(id);
+const fmt = v => {
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v/1e9).toFixed(a >= 1e11 ? 0 : 1) + "B";
+  if (a >= 1e6) return (v/1e6).toFixed(a >= 1e8 ? 0 : 1) + "M";
+  if (a >= 1e3) return (v/1e3).toFixed(a >= 1e5 ? 0 : 1) + "k";
+  return Number.isInteger(v) || a >= 100 ? String(Math.round(v)) : v.toFixed(1);
+};
+const pretty = k => { const s = k.includes(":") ? k.split(":")[1] : k; return s.charAt(0).toUpperCase() + s.slice(1); };
+const hours = s => Math.max(s.activeMs, 60000) / 3600000;
+const get = (s, k) => (s.counters && s.counters[k]) || 0;
+const profit = s => (s.coins || 0) + (s.dropValue || 0);
+const oneIn = (n, d) => n > 0 ? "1/" + fmt(d / n) : "—";
+const date = ms => new Date(ms).toLocaleString("fr-FR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
+const dur = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m/60) + "h" + String(m%60).padStart(2,"0") : m + "min"; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+let act = DATA.activities[0], metricIdx = 0, byMayor = false;
+const mayorLabel = s => !s.mayor ? "Inconnu" : (s.minister ? s.mayor + " + " + s.minister : s.mayor);
+function groups(list) {
+  const g = new Map();
+  for (const s of list) { const k = mayorLabel(s); if (!g.has(k)) g.set(k, []); g.get(k).push(s); }
+  return [...g].map(([label, ss]) => ({ label, n: ss.length, t: total(ss), perks: ss[ss.length - 1].perks || [] }));
+}
+
+function metrics(a) {
+  const m = [
+    { label: pretty(a.rateBase) + "/h", fn: s => get(s, a.rateBase) / hours(s) },
+    { label: "Profit/h", fn: s => profit(s) / hours(s) },
+  ];
+  for (const k of a.hudKeys) if (k !== a.rateBase) m.push({ label: pretty(k) + "/h", fn: s => get(s, k) / hours(s) });
+  for (const r of a.ratios) m.push({ label: r.label + " %", pct: true, fn: s => get(s, r.den) ? 100 * get(s, r.num) / get(s, r.den) : 0 });
+  return m;
+}
+const show = (m, v) => m.pct ? v.toFixed(2) + "%" : fmt(v);
+
+function total(list) {
+  const t = { activeMs:0, coins:0, dropValue:0, counters:{}, drops:{}, mfSum:{}, mfCount:{} };
+  for (const s of list) {
+    t.activeMs += s.activeMs; t.coins += s.coins || 0; t.dropValue += s.dropValue || 0;
+    for (const [k, v] of Object.entries(s.counters || {})) t.counters[k] = (t.counters[k] || 0) + v;
+    for (const [k, v] of Object.entries(s.drops || {})) t.drops[k] = (t.drops[k] || 0) + v;
+    for (const [k, v] of Object.entries(s.mfSum || {})) t.mfSum[k] = (t.mfSum[k] || 0) + v;
+    for (const [k, v] of Object.entries(s.mfCount || {})) t.mfCount[k] = (t.mfCount[k] || 0) + v;
+  }
+  return t;
+}
+
+function render() {
+  const list = DATA.sessions.filter(s => s.activity === act.id).sort((a, b) => a.start - b.start);
+  const ms = metrics(act); if (metricIdx >= ms.length) metricIdx = 0;
+  const m = ms[metricIdx];
+  const t = total(list);
+
+  $("tabs").innerHTML = DATA.activities.map((a, i) =>
+    `<button class="${a.id === act.id ? "on" : ""}" data-a="${i}">${esc(a.name)}</button>`).join("");
+  $("views").innerHTML = [["Par session", false], ["Par maire", true]].map(([l, v]) =>
+    `<button class="${v === byMayor ? "on" : ""}" data-v="${v}">${l}</button>`).join("");
+  $("metrics").innerHTML = ms.map((x, i) =>
+    `<button class="${i === metricIdx ? "on" : ""}" data-m="${i}">${esc(x.label)}</button>`).join("");
+
+  const cards = [
+    ["Sessions", list.length],
+    ["Temps actif", dur(t.activeMs)],
+    [pretty(act.rateBase), fmt(get(t, act.rateBase)) + " · " + fmt(get(t, act.rateBase) / hours(t)) + "/h"],
+    ["Profit total", fmt(profit(t)) + " · " + fmt(profit(t) / hours(t)) + "/h"],
+  ];
+  $("cards").innerHTML = cards.map(([k, v]) => `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
+
+  if (byMayor) drawBars(groups(list), m); else drawChart(list, m);
+
+  const gs = groups(list);
+  $("mayors").innerHTML = `<tr><th>Maire (+ ministre)</th><th>Sessions</th><th>Temps</th><th>${esc(pretty(act.rateBase))}/h</th><th>Profit/h</th>` +
+    act.ratios.map(r => `<th>${esc(r.label)}</th>`).join("") + `<th>Perks</th></tr>` +
+    gs.map(x => `<tr><td>${esc(x.label)}</td><td>${x.n}</td><td>${dur(x.t.activeMs)}</td><td>${fmt(get(x.t, act.rateBase) / hours(x.t))}</td>
+      <td>${fmt(profit(x.t) / hours(x.t))}</td>` + act.ratios.map(r => `<td>${oneIn(get(x.t, r.num), get(x.t, r.den))}</td>`).join("") +
+      `<td style="white-space:normal;text-align:left;color:var(--muted)">${esc(x.perks.join(", ") || "—")}</td></tr>`).join("");
+
+  const rateRows = act.hudKeys.map(k => [pretty(k), get(t, k), fmt(get(t, k) / hours(t)) + "/h"])
+    .concat(act.ratios.map(r => [r.label, get(t, r.num), oneIn(get(t, r.num), get(t, r.den)) + " " + r.den]));
+  $("rates").innerHTML = `<tr><th>Compteur</th><th>Total</th><th>Taux</th></tr>` +
+    rateRows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${esc(r[2])}</td></tr>`).join("");
+
+  const drops = Object.entries(t.drops).sort((a, b) => a[1] - b[1]);
+  $("drops").innerHTML = `<tr><th>Drop</th><th>Nombre</th><th>Taux (${esc(act.rateBase)})</th><th>MF moy.</th></tr>` +
+    (drops.length ? drops.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td><td>${oneIn(v, get(t, act.rateBase))}</td>
+      <td>${t.mfCount[k] ? "✯" + Math.round(t.mfSum[k] / t.mfCount[k]) : "—"}</td></tr>`).join("")
+                  : `<tr><td colspan="4" class="muted">Aucun drop enregistré</td></tr>`);
+
+  $("sessions").innerHTML = `<tr><th>Session</th><th>Maire</th><th>Durée</th><th>${esc(pretty(act.rateBase))}</th><th>${esc(m.label)}</th><th>Profit</th><th>Drops</th></tr>` +
+    list.slice().reverse().map(s => `<tr><td>${date(s.start)}</td><td>${esc(mayorLabel(s))}</td><td>${dur(s.activeMs)}</td><td>${get(s, act.rateBase)}</td>
+      <td>${show(m, m.fn(s))}</td><td>${fmt(profit(s))}</td>
+      <td>${esc(Object.entries(s.drops || {}).map(([k, v]) => v + "× " + k).join(", ") || "—")}</td></tr>`).join("");
+}
+
+function drawBars(gs, m) {
+  const svg = $("chart"), W = svg.clientWidth || 900, H = 300, L = 54, R = 16, T = 16, B = 34;
+  if (!gs.length) { svg.innerHTML = `<text x="${L}" y="40">Aucune session pour cette activité.</text>`; return; }
+  const vals = gs.map(x => m.fn(x.t)), max = Math.max(...vals) * 1.15 || 1;
+  const slot = (W - L - R) / gs.length, bw = Math.min(90, slot * 0.6);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = max * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#262b36"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${show(m, v)}</text>`; }
+  gs.forEach((x, i) => {
+    const cx = L + slot * (i + 0.5), v = vals[i];
+    g += `<rect x="${cx - bw / 2}" y="${y(v)}" width="${bw}" height="${y(0) - y(v)}" rx="3" fill="#ffaa00"/>` +
+         `<text x="${cx}" y="${y(v) - 6}" text-anchor="middle" style="fill:var(--text)">${show(m, v)}</text>` +
+         `<text x="${cx}" y="${H - 12}" text-anchor="middle">${esc(x.label)} (${x.n})</text>`;
+  });
+  svg.innerHTML = g;
+}
+
+function drawChart(list, m) {
+  const svg = $("chart"), W = svg.clientWidth || 900, H = 300, L = 54, R = 16, T = 16, B = 34;
+  const vals = list.map(m.fn);
+  if (!vals.length) { svg.innerHTML = `<text x="${L}" y="40">Aucune session pour cette activité.</text>`; return; }
+  const max = Math.max(...vals) * 1.1 || 1;
+  const x = i => vals.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (vals.length - 1);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  let g = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = max * i / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#262b36"/>` +
+         `<text x="${L - 8}" y="${yy + 4}" text-anchor="end">${show(m, v)}</text>`;
+  }
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  g += `<line x1="${L}" x2="${W - R}" y1="${y(avg)}" y2="${y(avg)}" stroke="#8b93a7" stroke-dasharray="4 4"/>` +
+       `<text x="${W - R}" y="${y(avg) - 6}" text-anchor="end">moyenne ${show(m, avg)}</text>`;
+  // ligne verticale + nom quand le maire change
+  list.forEach((s, i) => {
+    if (i === 0 || mayorLabel(s) !== mayorLabel(list[i - 1])) {
+      const xx = i === 0 ? x(0) : (x(i) + x(i - 1)) / 2;
+      if (i > 0) g += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H - B}" stroke="#5a6375" stroke-dasharray="3 3"/>`;
+      const end = xx > W - 140;
+      g += `<text x="${end ? xx - 4 : xx + 4}" y="${T + 10}" text-anchor="${end ? "end" : "start"}" style="fill:#c9a24a">${esc(mayorLabel(s))}</text>`;
+    }
+  });
+  const pts = vals.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+  g += `<polyline points="${pts}" fill="none" stroke="#ffaa00" stroke-width="2"/>`;
+  const step = Math.ceil(vals.length / 8);
+  vals.forEach((v, i) => {
+    g += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#ffaa00" data-i="${i}"/>`;
+    if (i % step === 0 || i === vals.length - 1) g += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle">${date(list[i].start).split(" ")[0]}</text>`;
+  });
+  svg.innerHTML = g;
+  svg.querySelectorAll("circle").forEach(c => {
+    const s = list[+c.dataset.i];
+    c.onmousemove = e => { const tip = $("tip"); tip.style.display = "block"; tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY + 12 + "px";
+      tip.innerHTML = `${date(s.start)} · ${dur(s.activeMs)}<br>${esc(m.label)} : <b>${show(m, m.fn(s))}</b>`; };
+    c.onmouseleave = () => $("tip").style.display = "none";
+  });
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.a !== undefined) { act = DATA.activities[+b.dataset.a]; metricIdx = 0; }
+  if (b.dataset.m !== undefined) metricIdx = +b.dataset.m;
+  if (b.dataset.v !== undefined) byMayor = b.dataset.v === "true";
+  render();
+});
+window.addEventListener("resize", render);
+$("exported").textContent = "Exporté le " + new Date(DATA.exportedAt).toLocaleString("fr-FR");
+render();
+</script>
+</body>
+</html>

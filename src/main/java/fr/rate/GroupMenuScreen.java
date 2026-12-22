@@ -1,0 +1,132 @@
+package fr.rate;
+
+import fr.rate.core.RateConfig;
+import fr.rate.core.Session;
+import fr.rate.core.Stats;
+import fr.rate.ui.BaseScreen;
+import fr.rate.ui.Ui;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+
+import java.util.List;
+import java.util.Map;
+
+/** Menu d'un groupe d'activités : un bouton par boss (Slayer) ou par lieu (Fishing), avec ses chiffres principaux. */
+public class GroupMenuScreen extends BaseScreen {
+    private static final Map<String, String> ICON = Map.ofEntries(
+            Map.entry("revenant", "Revenant Flesh"), Map.entry("tarantula", "Tarantula Web"), Map.entry("sven", "Wolf Tooth"),
+            Map.entry("voidgloom", "Null Sphere"), Map.entry("inferno", "Derelict Ashe"), Map.entry("riftstalker", "Coven Seal"),
+            Map.entry("hub", "Prismarine Shard"), Map.entry("water", "Raw Cod"), Map.entry("bayou", "Overflowing Trash Can"),
+            Map.entry("crimson", "Magmafish"), Map.entry("hollows", "Worm Membrane"), Map.entry("mines", "Mithril"),
+            Map.entry("winter", "Ice Bait"), Map.entry("spooky", "Werewolf Skin"), Map.entry("festival", "Shark Fin"),
+            Map.entry("lotus", "Lotus"), Map.entry("moonglade", "Raw Salmon"), Map.entry("torrhus", "Helix Log"));
+    private static final Map<String, Integer> COLOR = Map.ofEntries(
+            Map.entry("revenant", 0x74A12E), Map.entry("tarantula", 0xCB4154), Map.entry("sven", 0xB2FFFF),
+            Map.entry("voidgloom", 0xB05BD6), Map.entry("inferno", 0xE25822), Map.entry("riftstalker", 0xD0304A),
+            Map.entry("hub", 0x5CD7FF), Map.entry("water", 0x3F76E4), Map.entry("bayou", 0x6B8E23), Map.entry("crimson", 0xFF5533),
+            Map.entry("hollows", 0xC080FF), Map.entry("mines", 0x8FA8B8), Map.entry("winter", 0xBFE8FF),
+            Map.entry("spooky", 0xFF9A1F), Map.entry("festival", 0x2E9BDB), Map.entry("lotus", 0xFF8FD0),
+            Map.entry("moonglade", 0x9FD3C7), Map.entry("torrhus", 0xD9A066));
+
+    private final String group;
+
+    public GroupMenuScreen(Screen parent, String group) {
+        super("Rate", parent);
+        this.group = group;
+    }
+
+    @Override
+    protected String heading() {
+        return "§7· " + ("fishing".equals(group) ? "Fishing" : "Slayer");
+    }
+
+    static String icon(String id) {
+        return ICON.getOrDefault(id, "Fishing Rod");
+    }
+
+    @Override
+    protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
+        boolean fishing = "fishing".equals(group);
+        ui.button(x, y, 52, 16, "◀ Menu", false, this::onClose);
+        g.text(font, fishing ? "Choisis un lieu de pêche" : "Choisis un boss", x + 60, y + 4, Ui.MUTED, false);
+        // effacer toute la section (avec confirmation), en haut à droite
+        String resetLabel = fishing ? "§cEffacer la pêche" : "§cEffacer le Slayer";
+        int rw = font.width(resetLabel) + 14;
+        ui.button(x + w - rw, y, rw, 16, resetLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.group(this, group)));
+        if (fishing) {
+            long pending = RateMod.tracker.pendingCasts();
+            if (pending > 0) Ui.right(g, font, "§b" + pending + " lancer(s) en attente de la première sea creature", x + w - rw - 8, y + 4, Ui.MUTED);
+        }
+
+        List<RateConfig.Activity> acts = HubScreen.group(group);
+        int gap = 6, cols = fishing ? 4 : 3, rows = (acts.size() + cols - 1) / cols;
+        int top = y + 24, actionsH = 22;
+        int cw = (w - gap * (cols - 1)) / cols;
+        int ch = Math.min(96, (h - (top - y) - actionsH - gap * (rows - 1)) / Math.max(1, rows));
+        for (int i = 0; i < acts.size(); i++) {
+            RateConfig.Activity a = acts.get(i);
+            int cx = x + (i % cols) * (cw + gap), cy = top + (i / cols) * (ch + gap);
+            card(g, a, cx, cy, cw, ch, mouseX, mouseY, fishing);
+        }
+
+        int ay = y + h - 16;
+        ui.button(x, ay, 110, 16, "Profit & coûts", false, () -> minecraft.gui.setScreen(fishing
+                ? new FishingCostScreen(this, firstWithData(acts)) : new ProfitScreen(this, firstWithData(acts))));
+        ui.button(x + 114, ay, 50, 16, "Dyes", false, () -> minecraft.gui.setScreen(new DyeScreen(this)));
+        ui.button(x + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
+        ui.button(x + 336, ay, 40, 16, "Sons", false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
+        if (fishing) ui.button(x + 380, ay, 64, 16, "Messages", false, () -> minecraft.gui.setScreen(new FishingMessagesScreen(this)));
+        ui.button(x + 242, ay, 90, 16, "Prix des objets", false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
+    }
+
+    private static String firstWithData(List<RateConfig.Activity> acts) {
+        for (RateConfig.Activity a : acts) if (RateScreen.hasData(a)) return a.id;
+        return acts.isEmpty() ? "diana" : acts.get(0).id;
+    }
+
+    private void card(GuiGraphicsExtractor g, RateConfig.Activity a, int x, int y, int w, int h, int mouseX, int mouseY, boolean fishing) {
+        boolean data = RateScreen.hasData(a);
+        int color = 0xFF000000 | COLOR.getOrDefault(a.id, 0xFFB020);
+        boolean over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        Ui.round(g, x, y, w, h, over ? Ui.CARD_HOVER : Ui.CARD);
+        Ui.outline(g, x, y, w, h, over ? color : Ui.BORDER);
+        g.fill(x + 1, y + 1, x + 3, y + h - 1, data ? color : 0xFF3A4152);
+
+        g.pose().pushMatrix();
+        g.pose().translate(x + 8, y + 7);
+        g.pose().scale(1.5f, 1.5f);
+        ItemIcons.draw(g, icon(a.id), color & 0xFFFFFF, 0, 0);
+        g.pose().popMatrix();
+
+        g.text(font, "§l" + a.name, x + 36, y + 8, data ? Ui.TEXT : Ui.MUTED, false);
+        Session live = RateMod.tracker.current(a.id);
+        String tier = fishing ? null : RateMod.tracker.tier(a.id);
+        g.text(font, live != null ? "§aen cours" + (tier != null && !"?".equals(tier) ? " · Tier " + tier : "") : data ? "" : "§8pas encore joué",
+                x + 36, y + 19, Ui.MUTED, false);
+
+        if (data && h >= 52) {
+            Session t = Stats.total(HubScreen.sessionsOf(List.of(a)), a.id);
+            int ly = y + 34;
+            if (fishing) {
+                ly = line(g, x, ly, w, "SC", t.get("spawned") + "  §8" + Stats.fmt(Stats.perHour(t, "spawned")) + "/h", y + h);
+                double cpc = Stats.castsPerCatch(t);
+                ly = line(g, x, ly, w, "Lancers/SC", cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—", y + h);
+                ly = line(g, x, ly, w, "Double hook", t.get("doubleHooks") + String.format(java.util.Locale.ROOT, "  §8%.1f%%", Stats.doubleHookPct(t)), y + h);
+                ly = line(g, x, ly, w, "Loot share · Cocon", t.get("lootShare") + " · " + t.get("cocooned"), y + h);
+            } else {
+                ly = line(g, x, ly, w, "Boss", t.get("bosses") + "  §8" + Stats.fmt(Stats.perHour(t, "bosses")) + "/h", y + h);
+                ly = line(g, x, ly, w, "Temps", Stats.duration(t.activeMs), y + h);
+            }
+            line(g, x, ly, w, "Profit net", Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
+                    + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h", y + h);
+        }
+        ui.area(x, y, w, h, () -> minecraft.gui.setScreen(new RateScreen(a.id, this)));
+    }
+
+    private int line(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, int limit) {
+        if (y > limit - 10) return y;
+        g.text(font, label, x + 8, y, Ui.MUTED, false);
+        Ui.right(g, font, value, x + w - 8, y, Ui.TEXT);
+        return y + 10;
+    }
+}

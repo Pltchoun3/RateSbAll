@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "rate",
+  "version": "${version}",
+  "name": "Rate",
+  "description": "Suivi des rates Hypixel SkyBlock (Diana, Slayers, pêche) et gestionnaire de sons : taux par heure, taux de drop, profit, et graphiques entre sessions.",
+  "authors": ["Pltchoun3"],
+  "contact": {
+    "homepage": "https://github.com/Pltchoun3/RateSbAll",
+    "issues": "https://github.com/Pltchoun3/RateSbAll/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "mixins": ["rate.mixins.json"],
+  "entrypoints": {
+    "preLaunch": ["fr.rate.RatePreLaunch"],
+    "client": ["fr.rate.RateMod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~${mc}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

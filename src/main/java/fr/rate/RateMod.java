@@ -1,0 +1,552 @@
+package fr.rate;
+
+import com.mojang.brigadier.CommandDispatcher;
+import fr.rate.core.History;
+import fr.rate.core.DyeCalc;
+import fr.rate.core.DyeTracking;
+import fr.rate.core.HtmlExporter;
+import fr.rate.core.LogImporter;
+import fr.rate.core.Mayors;
+import fr.rate.core.Prices;
+import fr.rate.core.RateConfig;
+import fr.rate.core.Session;
+import fr.rate.core.Stats;
+import fr.rate.core.Tracker;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import java.nio.file.Path;
+import java.util.List;
+
+import static net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal;
+
+public class RateMod implements ClientModInitializer {
+    public static final String MOD_ID = "rate";
+
+    public static Path dir;
+    public static RateConfig config;
+    public static History history;
+    public static Prices prices;
+    public static Tracker tracker;
+    public static Mayors mayors;
+    /** Minions de l'île et fichiers de rates par type (config/rate/minions). */
+    public static fr.rate.core.MinionBook minions;
+
+    /** Écran à ouvrir au prochain tick (le chat se ferme juste après une commande). */
+    private static java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> pendingScreen;
+    static fr.rate.core.DropEvent pendingAnimation;
+    /** Test de la roulette, au prochain tick (le chat se ferme d'abord). */
+    static Runnable pendingTest;
+    private static int tickCounter;
+
+    @Override
+    public void onInitializeClient() {
+        dir = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
+        try {
+            config = RateConfig.load(dir.resolve("rules.json"));
+        } catch (Exception e) {
+            System.err.println("[Rate] rules.json invalide, valeurs par défaut utilisées : " + e);
+            config = RateConfig.defaults();
+        }
+        history = new History(dir.resolve("sessions.json"));
+        try {
+            history.load();
+        } catch (Exception e) {
+            System.err.println("[Rate] sessions.json illisible : " + e);
+        }
+        if (!config.baitV2) { // ancienne version : appât lu dans l'inventaire, souvent faux
+            history.stripCounters("bait:");
+            config.fishingCosts.defaultBait = null;
+            config.baitV2 = true;
+            saveConfig();
+        }
+        if (!config.fishingLootReset) { // loot de pêche compté en double (chat + sacks) par les anciennes versions
+            history.clearLoot(s -> {
+                RateConfig.Activity a = config.activity(s.activity);
+                return a != null && "fishing".equals(a.group);
+            });
+            config.fishingLootReset = true;
+            saveConfig();
+        }
+        prices = new Prices(config);
+        tracker = new Tracker(config, history, prices);
+        mayors = new Mayors(dir.resolve("mayors.json"));
+        tracker.setMayors(mayors);
+        tracker.setOnClose(RateMod::announce);
+        tracker.setOnDrop(RateMod::onDrop);
+        minions = new fr.rate.core.MinionBook(dir.resolve("minions"));
+        minions.load();
+        minions.fuelPrice = RateMod::fuelPrice;
+        if (!config.minionChestsV2) { // l'hôtel des ventes ou les Loadouts avaient pu être enregistrés comme coffre
+            minions.resetChests();
+            // rates mesurés avant ce correctif faussés (compactage compté deux fois, minion remplacé…) : copie .bak puis on repart de zéro
+            for (fr.rate.core.MinionBook.Ledger l : minions.ledgers()) if (!l.days.isEmpty()) minions.clear(l.type);
+            config.minionChestsV2 = true;
+            saveConfig();
+        }
+        if (!config.minionHopperFixed) { // piles vendues par l'entonnoir comptées comme des pertes : on repart de zéro (copie .bak)
+            for (fr.rate.core.MinionBook.Ledger l : minions.ledgers()) if (!"INFERNO".equals(l.type) && !l.days.isEmpty()) minions.clear(l.type);
+            config.minionHopperFixed = true;
+            saveConfig();
+        }
+        // prix du marché des 15 carburants Inferno (le nom affiché est le même pour tous)
+        for (int gr = 1; gr <= 3; gr++) {
+            for (String sp : fr.rate.core.MinionFuel.SPECIALTIES) {
+                config.itemIds.putIfAbsent(fr.rate.core.MinionFuel.infernoKey(gr, sp), fr.rate.core.MinionFuel.infernoId(gr, sp));
+            }
+        }
+        Sounds.init();
+        fr.rate.core.Tracker.dropLog = DropLog::write;
+        tracker.setOnEvent(Sounds::alert);
+        syncOwnedDyes();
+
+        // Chat : on lit les messages du serveur (jamais la barre d'action) dans une phase qui passe AVANT
+        // les autres mods. Beaucoup de mods SkyBlock (SBO, SkyHanni, Skyblocker, Stfu...) peuvent masquer des
+        // messages Diana/slayer : s'ils les annulent avant nous, Rate ne les verrait jamais.
+        // On ne bloque rien nous-mêmes : le listener renvoie toujours true.
+        Identifier early = Identifier.fromNamespaceAndPath(MOD_ID, "read_before_hiders");
+        ClientReceiveMessageEvents.ALLOW_GAME.addPhaseOrdering(early, Event.DEFAULT_PHASE);
+        ClientReceiveMessageEvents.ALLOW_GAME.register(early, (message, overlay) -> {
+            if (!overlay) {
+                MinionWatch.onChat(message.getString());
+                SackReader.read(message, System.currentTimeMillis());
+                String text = message.getString();
+                InventoryWatch.PICKUPS.onChat(text, System.currentTimeMillis());
+                String result = tracker.onMessage(text, System.currentTimeMillis());
+                if (result != null && result.startsWith("RNG Meter")) saveConfig();
+                if (config.debug) debugMessage(text, result);
+            }
+            return true;
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (pendingAnimation != null) {
+                RareDropAnimation.trigger(pendingAnimation);
+                pendingAnimation = null;
+            }
+            if (pendingTest != null) {
+                pendingTest.run();
+                pendingTest = null;
+            }
+            if (pendingScreen != null) {
+                client.gui.setScreen(pendingScreen.get());
+                pendingScreen = null;
+            }
+            CastDetector.tick(client);
+            MinionWatch.tick(client);
+            if (tickCounter % 10 == 0) {
+                InventoryWatch.tick(client);
+                SackReader.tick(client);
+                BestiaryReader.scan(client);
+                ItemIcons.capture(client, iconNames());
+            }
+            if (++tickCounter % 20 == 0) { // une fois par seconde
+                long now = System.currentTimeMillis();
+                tracker.tick(now);
+                ScoreboardReader.scan(client);
+                CastDetector.updateBaitLine(client);
+                MinionScan.scan(client, now);
+                if (tickCounter % 1200 == 0) minions.saveIfDirty();
+                prices.refreshIfNeeded(now);
+                if (tickCounter % 1200 == 0) Sounds.book.saveIfDirty(); // une fois par minute
+                mayors.refreshIfNeeded(now);
+            }
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tracker.closeAll());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            tracker.closeAll();
+            minions.saveIfDirty();
+            Sounds.book.saveIfDirty();
+        });
+
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "hud"), RateHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "dyes"), DyeHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "minions"), MinionHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "rare_drop"), RareDropAnimation::extract);
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerCommands(dispatcher));
+
+        // Inventaires et menus : HUD des rates cliquable par-dessus l'écran.
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof AbstractContainerScreen<?>)) return;
+            MinionWatch.onScreenInit(client, screen);
+            ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
+                InventoryHud.render(g, mouseX, mouseY, s.width, s.height);
+                MinionMenuHud.render(g, mouseX, mouseY, s.width, s.height);
+            });
+            ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
+                    !MinionMenuHud.click(click.x(), click.y()) && !InventoryHud.click(click.x(), click.y()));
+            ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
+                    !InventoryHud.scroll(mouseX, mouseY, vertical));
+        });
+    }
+
+    /** Appelé juste avant l'affichage d'une ligne du chat : true = ne pas l'afficher. */
+    public static boolean hideInChat(net.minecraft.network.chat.Component message) {
+        try {
+            return message != null && fr.rate.core.CatchMessages.hidden(message.getString(), config);
+        } catch (RuntimeException e) {
+            return false; // jamais bloquer le chat
+        }
+    }
+
+    /** /rate testroulette, ou /rate testroulette <boss>. */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> rouletteCommand() {
+        com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> c = literal("testroulette");
+        c.executes(ctx -> {
+            pendingTest = () -> RareDropAnimation.test(null);
+            return 1;
+        });
+        for (RateConfig.Activity a : config.activities) {
+            if (!"slayer".equals(a.group)) continue;
+            String id = a.id;
+            c.then(literal(id).executes(ctx -> {
+                pendingTest = () -> RareDropAnimation.test(id);
+                return 1;
+            }));
+        }
+        return c;
+    }
+
+    private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(literal("rate")
+                .executes(ctx -> {
+                    pendingScreen = () -> new HubScreen(null);
+                    return 1;
+                })
+                .then(literal("edit").executes(ctx -> {
+                    pendingScreen = () -> new HudEditorScreen(null);
+                    return 1;
+                }))
+                .then(literal("import").executes(ctx -> {
+                    ctx.getSource().sendFeedback(msg("Import des logs du jeu en cours…"));
+                    startImport();
+                    return 1;
+                }))
+                .then(literal("sounds").executes(ctx -> {
+                    pendingScreen = () -> new SoundScreen(null);
+                    return 1;
+                }))
+                .then(literal("testrare").executes(ctx -> {
+                    Session fake = new Session();
+                    fake.activity = "diana";
+                    fake.counters.put("mobs", 11219L);
+                    fake.drops.put("Chimera I", 25L);
+                    pendingAnimation = new fr.rate.core.DropEvent("diana", "Chimera I", 1, 309, "RNGESUS INCARNATE! CRAZY RARE DROP!", fake);
+                    return 1;
+                }))
+                .then(rouletteCommand())
+                .then(literal("icons").executes(ctx -> {
+                    ctx.getSource().sendFeedback(msg("Liste des items Hypixel : §f" + prices.itemsStatus()));
+                    for (DyeCalc.Dye d : DyeCalc.dyes()) {
+                        ctx.getSource().sendFeedback(msg("§f" + d.name() + " §7: " + ItemIcons.source(d.name())));
+                    }
+                    return 1;
+                }))
+                .then(literal("minions").executes(ctx -> {
+                    pendingScreen = () -> new MinionScreen(null);
+                    return 1;
+                }))
+                .then(literal("dyes").executes(ctx -> {
+                    pendingScreen = () -> new DyeScreen(null);
+                    return 1;
+                }))
+                .then(literal("prices").executes(ctx -> {
+                    pendingScreen = () -> new PricesScreen(null);
+                    return 1;
+                }))
+                .then(literal("debug").executes(ctx -> {
+                    config.debug = !config.debug;
+                    saveConfig();
+                    ctx.getSource().sendFeedback(msg("Debug " + (config.debug ? "§aactivé §7: chaque message reconnu s'affiche en vert, "
+                            + "les messages Diana/slayer ignorés en gris." : "§cdésactivé")));
+                    return 1;
+                }))
+                .then(literal("hud").executes(ctx -> {
+                    config.hudEnabled = !config.hudEnabled;
+                    saveConfig();
+                    ctx.getSource().sendFeedback(msg("HUD " + (config.hudEnabled ? "§aactivé" : "§cdésactivé")));
+                    return 1;
+                }))
+                .then(literal("reset").executes(ctx -> {
+                    int n = resetSessions();
+                    ctx.getSource().sendFeedback(msg(n > 0 ? n + " session(s) en cours remise(s) à zéro (l'historique est gardé)."
+                            : "Aucune session en cours."));
+                    return 1;
+                }))
+                .then(literal("end").executes(ctx -> {
+                    tracker.closeAll();
+                    ctx.getSource().sendFeedback(msg("Sessions en cours terminées et enregistrées."));
+                    return 1;
+                }))
+                .then(literal("export").executes(ctx -> {
+                    try {
+                        Path out = HtmlExporter.export(dir.resolve("rate-report.html"), config, history.all());
+                        ctx.getSource().sendFeedback(msg("Rapport créé : §f" + out.toAbsolutePath()));
+                    } catch (Exception e) {
+                        ctx.getSource().sendFeedback(msg("§cExport impossible : " + e.getMessage()));
+                    }
+                    return 1;
+                }))
+                .then(literal("reload").executes(ctx -> {
+                    try {
+                        RateConfig c = RateConfig.load(dir.resolve("rules.json"));
+                        config = c;
+                        tracker.setConfig(c);
+                        prices.setConfig(c);
+                        ctx.getSource().sendFeedback(msg("§aRègles rechargées."));
+                    } catch (Exception e) {
+                        ctx.getSource().sendFeedback(msg("§cErreur dans rules.json : " + e.getMessage()));
+                    }
+                    return 1;
+                })));
+    }
+
+    public static void saveConfig() {
+        try {
+            config.save(dir.resolve("rules.json"));
+        } catch (Exception e) {
+            System.err.println("[Rate] Impossible d'enregistrer la config : " + e);
+        }
+    }
+
+    static Component msg(String text) {
+        return Component.literal("§6[Rate] §7" + text);
+    }
+
+    /**
+     * /rate import : rejoue le chat des logs (logs/*.log.gz + latest.log) jusqu'à la session en cours,
+     * et remplace les sessions déjà importées ou enregistrées en direct que les logs recouvrent. Tourne en arrière-plan.
+     */
+    public static void startImport() {
+        long before = System.currentTimeMillis();
+        for (Session s : tracker.openSessions()) before = Math.min(before, s.start);
+        final long limit = before;
+        Thread t = new Thread(() -> {
+            String text;
+            try {
+                LogImporter.Result r = LogImporter.run(FabricLoader.getInstance().getGameDir().resolve("logs"),
+                        config, prices, limit, java.time.ZoneId.systemDefault());
+                // les jours / sessions effacés à la main ne reviennent pas
+                List<Session> kept = fr.rate.core.Reset.filterImported(r.sessions(), config);
+                mayors.tagImported(kept);
+                history.replaceImported(kept);
+                StringBuilder sb = new StringBuilder("§aImport terminé §7: " + kept.size() + " sessions, "
+                        + r.recognised() + " messages reconnus dans " + r.files() + " fichiers de log.");
+                for (RateConfig.Activity a : config.activities) {
+                    List<Session> list = new java.util.ArrayList<>();
+                    for (Session s : kept) if (s.activity.equals(a.id)) list.add(s);
+                    if (list.isEmpty()) continue;
+                    Session tot = Stats.total(list, a.id);
+                    sb.append("\n§6").append(a.name).append(" §7: ").append(list.size()).append(" sessions, ")
+                            .append(Stats.duration(tot.activeMs)).append(", ").append(tot.get(a.rateBase)).append(" ").append(a.rateBase);
+                }
+                text = sb.toString();
+            } catch (Exception e) {
+                text = "§cImport impossible : " + e.getMessage();
+            }
+            final String done = text;
+            Minecraft mc = Minecraft.getInstance();
+            mc.execute(() -> {
+                saveConfig(); // l'import a aussi relu l'état des RNG Meters dans les logs
+                if (mc.player != null) mc.player.sendSystemMessage(msg(done));
+            });
+        }, "Rate-import");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static final java.util.regex.Pattern DEBUG_KEYWORDS = java.util.regex.Pattern.compile(
+            "(?i)dug|burrow|griffin|DROP!|SLAYER|Magic Find|Mythological|Inquisitor|Minos");
+
+    /** /rate debug : montre ce qui est compté, et les messages probablement utiles qui ne le sont pas. */
+    private static void debugMessage(String raw, String result) {
+        String clean = Tracker.clean(raw);
+        if (result == null && !DEBUG_KEYWORDS.matcher(clean).find()) return;
+        if (clean.startsWith("[Rate")) return;
+        String line = result != null ? "§a✔ " + result : "§7✘ ignoré : §f" + clean;
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§8[Rate debug] " + line));
+        });
+    }
+
+    private static java.util.Set<String> iconNamesCache = java.util.Set.of();
+    private static long iconNamesAt;
+
+    /** Objets dont on veut l'icône : dyes, loots connus, objets déjà drop. Recalculé toutes les 30 s. */
+    private static java.util.Set<String> iconNames() {
+        long now = System.currentTimeMillis();
+        if (now - iconNamesAt > 30_000) {
+            java.util.Set<String> set = new java.util.HashSet<>();
+            for (DyeCalc.Dye d : DyeCalc.dyes()) set.add(d.name());
+            for (RateConfig.Activity a : config.activities) set.addAll(a.knownLoot);
+            set.addAll(config.itemPrices.keySet());
+            for (Session s : history.all()) set.addAll(s.drops.keySet());
+            iconNamesCache = set;
+            iconNamesAt = now;
+        }
+        return iconNamesCache;
+    }
+
+    /** Sessions (historique + en cours) d'une activité, ou de tout un groupe ("fishing"). */
+    static List<Session> sessionsFor(String activityOrGroup) {
+        List<Session> list = new java.util.ArrayList<>();
+        for (RateConfig.Activity a : config.activities) {
+            if (!a.id.equals(activityOrGroup) && !activityOrGroup.equals(a.group)) continue;
+            list.addAll(history.of(a.id));
+            Session open = tracker.current(a.id);
+            if (open != null) list.add(open);
+        }
+        return list;
+    }
+
+    /** Ouvre un écran au prochain tick (depuis un menu du jeu, un clic, une commande…). */
+    static void openLater(java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> screen) {
+        pendingScreen = screen;
+    }
+
+    /** Prix d'un carburant de minion : ton prix (achat ou craft) s'il est saisi, sinon le marché. */
+    static double fuelPrice(String key) {
+        if (key == null) return 0;
+        double mine = manualFuelPrice(key);
+        return mine > 0 ? mine : Math.max(0, prices.quote(key, Prices.Source.AUTO).price());
+    }
+
+    /** Ton prix saisi pour ce carburant, 0 sinon. */
+    static double manualFuelPrice(String key) {
+        RateConfig.ItemPrice p = key == null ? null : config.itemPrices.get(key);
+        return p != null && "MANUAL".equals(p.source) && p.manual > 0 ? p.manual : 0;
+    }
+
+    static void setManualFuelPrice(String key, double v) {
+        RateConfig.ItemPrice p = config.itemPrice(key);
+        p.source = v > 0 ? "MANUAL" : "AUTO";
+        p.manual = Math.max(0, v);
+    }
+
+    /** Dernier effacement, pour le bouton « Annuler » (tant que le jeu est ouvert). */
+    static fr.rate.core.Reset.Undo lastReset;
+
+    /**
+     * Efface les stats visées (tout, une section, un boss/lieu, un jour ou une session).
+     * Garde les réglages, les prix, les sons et l'état des RNG Meters. Une copie de l'historique est gardée.
+     * @return nombre de sessions effacées
+     */
+    static int reset(fr.rate.core.Reset.Scope scope) {
+        lastReset = fr.rate.core.Reset.apply(scope, history, tracker, config, java.time.ZoneId.systemDefault(), System.currentTimeMillis());
+        RateHud.lootScroll = 0;
+        RateHud.treasureScroll = 0;
+        saveConfig();
+        DropLog.write((scope.full() ? "HARD RESET" : "EFFACEMENT " + scope.title()) + " : " + lastReset.count() + " session(s)");
+        return lastReset.count();
+    }
+
+    /** Annule le dernier effacement. */
+    static void undoReset() {
+        if (lastReset == null) return;
+        fr.rate.core.Reset.undo(lastReset, history, tracker, config);
+        DropLog.write("ANNULATION de l'effacement " + lastReset.scope().title());
+        lastReset = null;
+        saveConfig();
+    }
+
+    /** Hard reset : efface toutes les stats de tracking. @return nombre de sessions effacées */
+    static int hardReset() {
+        return reset(fr.rate.core.Reset.Scope.all());
+    }
+
+    /** Remet à zéro les sessions en cours (sans les enregistrer). @return nombre de sessions effacées */
+    static int resetSessions() {
+        int n = 0;
+        for (Session s : new java.util.ArrayList<>(tracker.openSessions())) if (tracker.discard(s.activity)) n++;
+        RateHud.lootScroll = 0;
+        RateHud.treasureScroll = 0;
+        return n;
+    }
+
+    /** Efface le loot de toutes les sessions de pêche (historique + en cours). */
+    static int clearFishingLoot() {
+        int n = history.clearLoot(s -> {
+            RateConfig.Activity a = config.activity(s.activity);
+            return a != null && "fishing".equals(a.group);
+        });
+        for (RateConfig.Activity a : config.activities) {
+            if (!"fishing".equals(a.group)) continue;
+            Session live = tracker.current(a.id);
+            if (live != null) {
+                fr.rate.core.History.clearLoot(live);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Kills actuels d'une activité (Bestiary + Rate), pour le suivi des dyes. */
+    static java.util.Map<String, Long> killsFor(String activity) {
+        List<Session> list = sessionsFor(activity);
+        return DyeTracking.effectiveKills(DyeTracking.rateTotals(list, config), config);
+    }
+
+    /** Kills actuels (Bestiary + Rate) pour le suivi des dyes. */
+    static java.util.Map<String, Long> killsNow() {
+        List<Session> all = new java.util.ArrayList<>(history.all());
+        all.addAll(tracker.openSessions());
+        return DyeTracking.effectiveKills(DyeTracking.rateTotals(all, config), config);
+    }
+
+    /** Un drop vient d'être compté : suivi des dyes + animation si c'est un drop rare. */
+    private static void onDrop(fr.rate.core.DropEvent e) {
+        DyeCalc.Dye dye = DyeCalc.byName(e.item());
+        if (dye != null) {
+            DyeTracking.onDyeDropped(e.item(), config, killsFor(dye.activity()));
+            saveConfig();
+        }
+        RateConfig.Activity a = config.activity(e.activity());
+        if (config.rareAnimation && fr.rate.core.RareDrops.isRare(e, a, prices)) {
+            Minecraft.getInstance().execute(() -> RareDropAnimation.trigger(e));
+        }
+    }
+
+    /** Au lancement : les dyes déjà présents dans l'historique (ex. importés) comptent comme obtenus. */
+    private static void syncOwnedDyes() {
+        for (DyeCalc.Dye d : DyeCalc.dyes()) {
+            long n = 0;
+            for (Session s : history.all()) n += s.drops.getOrDefault(d.name(), 0L);
+            if (n > config.dyeOwned.getOrDefault(d.name(), 0L)) config.dyeOwned.put(d.name(), n);
+        }
+    }
+
+    /** Petit résumé dans le chat quand une session se termine. */
+    private static void announce(Session s) {
+        Minecraft mc = Minecraft.getInstance();
+        RateConfig.Activity a = config.activity(s.activity);
+        if (a == null) return;
+        String text = a.name + " terminé : §f" + s.get(a.rateBase) + " " + a.rateBase
+                + " §7en " + Stats.duration(s.activeMs)
+                + " (" + Stats.fmt(Stats.perHour(s, a.rateBase)) + "/h, profit " + Stats.fmt(Stats.profit(s, prices)) + ")";
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.sendSystemMessage(msg(text));
+        });
+    }
+}

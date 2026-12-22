@@ -21,6 +21,11 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${api}"
 }
 
+jar {
+    from 'LICENSE'
+    doFirst { delete fileTree(layout.buildDirectory.dir('libs')) } // un seul jar : pas d'ancienne version à côté
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "mc", mc

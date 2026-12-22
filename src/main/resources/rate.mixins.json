@@ -1,0 +1,10 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "fr.rate.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["SoundManagerMixin", "ChatComponentMixin"],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

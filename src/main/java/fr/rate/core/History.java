@@ -1,0 +1,182 @@
+package fr.rate.core;
+
+import com.google.gson.reflect.TypeToken;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Historique des sessions terminées, dans config/rate/sessions.json. */
+public class History {
+    private final Path file;
+    private final List<Session> sessions = new ArrayList<>();
+
+    public History(Path file) {
+        this.file = file;
+    }
+
+    public synchronized void load() throws IOException {
+        sessions.clear();
+        if (file == null || !Files.exists(file)) return;
+        List<Session> list = RateConfig.GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8),
+                new TypeToken<List<Session>>() {}.getType());
+        if (list != null) {
+            for (Session s : list) {
+                Tracker.repair(s);
+                splitSlayer(s);
+            }
+            sessions.addAll(list);
+        }
+    }
+
+    /** Ancienne activité "slayer" unique -> activité du boss (d'après les compteurs boss:Wolf, etc.). */
+    static void splitSlayer(Session s) {
+        if (!"slayer".equals(s.activity)) return;
+        String best = null;
+        long max = 0;
+        for (java.util.Map.Entry<String, Long> e : s.counters.entrySet()) {
+            if (e.getKey().startsWith("boss:") && e.getValue() > max) {
+                max = e.getValue();
+                best = e.getKey().substring(5);
+            }
+        }
+        s.activity = switch (best == null ? "" : best) {
+            case "Zombie" -> "revenant";
+            case "Spider" -> "tarantula";
+            case "Wolf" -> "sven";
+            case "Enderman" -> "voidgloom";
+            case "Blaze" -> "inferno";
+            case "Vampire" -> "riftstalker";
+            default -> "sven";
+        };
+        s.counters.keySet().removeIf(k -> k.startsWith("boss:"));
+    }
+
+    /**
+     * Efface tout l'historique. Une copie de sécurité du fichier est faite avant (sessions-sauvegarde-AAAA-MM-JJ_HHhMM.json).
+     * @return nombre de sessions effacées
+     */
+    public synchronized int clearAll() {
+        return removeIf(s -> true);
+    }
+
+    /**
+     * Supprime les sessions choisies (après une copie de sécurité du fichier).
+     * @return nombre de sessions supprimées
+     */
+    public synchronized int removeIf(java.util.function.Predicate<Session> which) {
+        return remove(which).size();
+    }
+
+    /**
+     * Supprime les sessions choisies (après une copie de sécurité du fichier).
+     * @return les sessions supprimées (pour pouvoir les remettre)
+     */
+    public synchronized List<Session> remove(java.util.function.Predicate<Session> which) {
+        List<Session> gone = new ArrayList<>();
+        for (Session s : sessions) if (which.test(s)) gone.add(s);
+        if (gone.isEmpty()) return gone;
+        backup();
+        sessions.removeAll(gone);
+        save();
+        return gone;
+    }
+
+    /** Remet des sessions supprimées (annulation), triées par date. */
+    public synchronized void restore(List<Session> list) {
+        if (list.isEmpty()) return;
+        for (Session s : list) if (!sessions.contains(s)) sessions.add(s);
+        sessions.sort(java.util.Comparator.comparingLong(s -> s.start));
+        save();
+    }
+
+    /** Copie du fichier avant un effacement ; on garde les 10 copies les plus récentes. */
+    private void backup() {
+        if (file == null || !Files.exists(file)) return;
+        try {
+            String stamp = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH'h'mm'm'ss"));
+            Files.copy(file, file.resolveSibling("sessions-sauvegarde-" + stamp + ".json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            List<Path> old = new ArrayList<>();
+            try (var st = Files.list(file.getParent())) {
+                st.filter(p -> p.getFileName().toString().startsWith("sessions-sauvegarde-")).sorted().forEach(old::add);
+            }
+            for (int i = 0; i < old.size() - 10; i++) Files.deleteIfExists(old.get(i));
+        } catch (Exception e) {
+            System.err.println("[Rate] Copie de sécurité impossible : " + e);
+        }
+    }
+
+    public synchronized void add(Session s) {
+        sessions.add(s);
+        save();
+    }
+
+    public synchronized void save() {
+        if (file == null) return; // historique en mémoire (import)
+        try {
+            Files.createDirectories(file.getParent());
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(tmp, RateConfig.GSON.toJson(sessions), StandardCharsets.UTF_8);
+            Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            System.err.println("[Rate] Impossible d'enregistrer l'historique : " + e);
+        }
+    }
+
+    /** Remplace les sessions importées par une nouvelle liste, puis trie tout par date. */
+    /**
+     * Remplace les sessions importées, et aussi les sessions enregistrées en direct que les logs recouvrent
+     * (elles sont recalculées avec la version actuelle du mod). Une session dont les logs ont disparu est gardée.
+     */
+    public synchronized void replaceImported(List<Session> imported) {
+        sessions.removeIf(s -> s.imported || imported.stream().anyMatch(i -> i.activity.equals(s.activity)
+                && i.start <= Math.max(s.end, s.start) && s.start <= Math.max(i.end, i.start)));
+        sessions.addAll(imported);
+        sessions.sort(java.util.Comparator.comparingLong(s -> s.start));
+        save();
+    }
+
+    /** Efface le loot (drops, valeur, Magic Find) des sessions choisies. @return nombre de sessions touchées */
+    public synchronized int clearLoot(java.util.function.Predicate<Session> which) {
+        int n = 0;
+        for (Session s : sessions) {
+            if (!which.test(s)) continue;
+            clearLoot(s);
+            n++;
+        }
+        if (n > 0) save();
+        return n;
+    }
+
+    public static void clearLoot(Session s) {
+        s.drops.clear();
+        s.dropValue = 0;
+        s.mfSum.clear();
+        s.mfCount.clear();
+    }
+
+    /** Retire de toutes les sessions les compteurs qui commencent par ce préfixe. */
+    public synchronized int stripCounters(String prefix) {
+        int n = 0;
+        for (Session s : sessions) {
+            int before = s.counters.size();
+            s.counters.keySet().removeIf(k -> k.startsWith(prefix));
+            n += before - s.counters.size();
+        }
+        if (n > 0) save();
+        return n;
+    }
+
+    public synchronized List<Session> all() {
+        return new ArrayList<>(sessions);
+    }
+
+    public synchronized List<Session> of(String activity) {
+        List<Session> out = new ArrayList<>();
+        for (Session s : sessions) if (s.activity.equals(activity)) out.add(s);
+        return out;
+    }
+}

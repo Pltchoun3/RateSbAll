@@ -1,0 +1,742 @@
+package fr.rate;
+
+import fr.rate.core.Alerts;
+import fr.rate.core.RateConfig;
+import fr.rate.core.SoundBook;
+import fr.rate.ui.BaseScreen;
+import fr.rate.ui.Ui;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Gestionnaire de sons.
+ * Onglet « Alertes de Rate » : un son pour chaque événement (sea creature par rareté, double hook, loot share…).
+ * Onglet « Sons du jeu » : tous les sons entendus en jeu, où ils ont été entendus, et pour chacun :
+ * normal, coupé ou remplacé (son Minecraft ou fichier importé), volume et hauteur.
+ */
+public class SoundScreen extends BaseScreen {
+    private static int tab = 0; // 0 = pêche, 1 = alertes, 2 = tous les sons
+    private static String selAlert = "fishing.sc.LEGENDARY";
+    private static String selSound;
+    /** Source à laquelle se limite la règle éditée (ex. "Sea Walker"), null = partout. */
+    private static String selScope;
+    private static int chooserTab = 0;
+    private static int leftScroll, chooserScroll;
+    private static String search = "";
+    private EditBox searchBox;
+    private int listX, listY, listW, listH, chX, chY, chW, chH;
+    private List<String> files = Sounds.files();
+
+    public SoundScreen(Screen parent) {
+        super("Rate", parent);
+    }
+
+    @Override
+    protected String heading() {
+        return "§7· sons";
+    }
+
+    private static RateConfig cfg() {
+        return RateMod.config;
+    }
+
+    @Override
+    protected void init() {
+        searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal("Recherche"));
+        searchBox.setBordered(false);
+        searchBox.setMaxLength(60);
+        searchBox.setValue(search);
+        searchBox.setResponder(t -> {
+            search = t;
+            leftScroll = 0;
+        });
+        addRenderableWidget(searchBox);
+    }
+
+    @Override
+    public void onClose() {
+        if (Sounds.book != null) Sounds.book.saveIfDirty();
+        super.onClose();
+    }
+
+    @Override
+    protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
+        chH = 0;
+        ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
+        ui.segmented(x + 58, y, 330, new String[]{"Pêche", "Alertes de Rate", "Sons du jeu"}, tab, i -> {
+            tab = i;
+            leftScroll = 0;
+        });
+        ui.toggle(x + 396, y + 1, 150, "Noter les sons", cfg().soundCapture, () -> cfg().soundCapture = !cfg().soundCapture);
+        int heard = Sounds.book == null ? 0 : Sounds.book.size();
+        Ui.right(g, font, "§8" + heard + " sons entendus" + (Sounds.lastError != null ? " §c· erreur : " + Ui.ellipsis(font, Sounds.lastError, 180) : ""),
+                x + w, y + 4, Ui.MUTED);
+
+        int top = y + 22, bodyH = h - 22;
+        int lw = (w - 6) * 52 / 100;
+        searchBox.visible = true;
+        if (tab == 0) drawFishing(g, x, top, lw, bodyH);
+        else if (tab == 1) drawAlerts(g, x, top, lw, bodyH, mouseX, mouseY);
+        else drawGameSounds(g, x, top, lw, bodyH, mouseX, mouseY);
+        int rx = x + lw + 6, rw = w - lw - 6;
+        if (tab == 1) editAlert(g, rx, top, rw, bodyH);
+        else editSound(g, rx, top, rw, bodyH);
+    }
+
+    /** Barre de recherche (partagée par les trois onglets). */
+    private void searchBar(GuiGraphicsExtractor g, int x, int y, int w, String placeholder) {
+        Ui.field(g, x, y, w, 16, searchBox.isFocused());
+        searchBox.setX(x + 16);
+        searchBox.setY(y + 4);
+        searchBox.setWidth(w - 22);
+        g.text(font, "⌕", x + 5, y + 4, Ui.FAINT, false);
+        if (search.isEmpty() && !searchBox.isFocused()) g.text(font, Ui.ellipsis(font, placeholder, w - 22), x + 16, y + 4, Ui.FAINT, false);
+    }
+
+    private static boolean matches(String q, String... texts) {
+        for (String t : texts) if (t != null && t.toLowerCase(Locale.ROOT).contains(q)) return true;
+        return false;
+    }
+
+    /**
+     * Garde les lignes qui correspondent à la recherche : un son correspond par son nom ou son id,
+     * ou si sa source (créature, ta canne) ou sa section correspond ; un titre reste s'il a des lignes gardées.
+     */
+    private static List<Row> filter(List<Row> rows, String q) {
+        if (q.isEmpty()) return rows;
+        int n = rows.size();
+        boolean[] keep = new boolean[n];
+        int section = -1, header = -1, action = -1;
+        boolean sectionMatch = false, headerMatch = false, actionMatch = false;
+        for (int i = 0; i < n; i++) {
+            Row r = rows.get(i);
+            switch (r.kind()) {
+                case 0 -> {
+                    section = i;
+                    header = -1;
+                    action = -1;
+                    sectionMatch = matches(q, r.text());
+                    headerMatch = false;
+                    actionMatch = false;
+                }
+                case 2, 4 -> {
+                    header = i;
+                    action = -1;
+                    headerMatch = matches(q, r.text());
+                    actionMatch = false;
+                    if (headerMatch || sectionMatch) keep[i] = true;
+                }
+                case 5 -> {
+                    action = i;
+                    actionMatch = matches(q, r.text());
+                    if (actionMatch || headerMatch || sectionMatch) {
+                        keep[i] = true;
+                        if (header >= 0) keep[header] = true;
+                    }
+                }
+                case 1 -> {
+                    if (sectionMatch || headerMatch || actionMatch || matches(q, r.text(), r.id(), r.scope())) {
+                        keep[i] = true;
+                        if (header >= 0) keep[header] = true;
+                        if (action >= 0) keep[action] = true;
+                    }
+                }
+                default -> { } // notes : masquées pendant une recherche
+            }
+            if (keep[i] && section >= 0) keep[section] = true;
+        }
+        List<Row> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) if (keep[i]) out.add(rows.get(i));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ pêche
+
+    /** Ligne de la liste « Pêche » : titre, son (avec libellé) ou note grise. */
+    private record Row(int kind, String text, String id, String sub, String scope) {
+        Row(int kind, String text, String id, String sub) {
+            this(kind, text, id, sub, null);
+        }
+    }
+
+    private List<Row> fishingRows() {
+        List<Row> rows = new ArrayList<>();
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        // ta canne et toi : les actions, avec leurs sons en dessous (réglés seulement pour cette source)
+        for (String src : new String[]{Sounds.ROD, Sounds.YOU}) {
+            List<String> sounds = Sounds.book == null ? List.of() : Sounds.book.soundsOf(src);
+            if (sounds.isEmpty()) continue;
+            rows.add(new Row(4, src, null, null, src));
+            addByAction(rows, src, sounds, false);
+        }
+        rows.add(new Row(0, "Sons globaux (coupés partout)", null, null));
+        for (fr.rate.core.FishingSounds.Known k : fr.rate.core.FishingSounds.BASICS) {
+            long n = Sounds.book == null || Sounds.book.get(k.id()) == null ? 0 : Sounds.book.get(k.id()).count;
+            rows.add(new Row(1, k.label(), k.id(), n > 0 ? "×" + n : "pas entendu"));
+            listed.add(k.id());
+        }
+        List<String> notFished = new ArrayList<>();
+        for (fr.rate.core.FishingData.Location l : fr.rate.core.FishingData.get().locations) {
+            RateConfig.Activity act = cfg().activity(l.id);
+            List<Row> block = new ArrayList<>();
+            List<String> unheard = new ArrayList<>();
+            for (fr.rate.core.FishingData.Creature c : l.creatures) {
+                List<String> sounds = Sounds.book == null ? List.of() : Sounds.book.soundsOf(c.name);
+                if (sounds.isEmpty()) {
+                    unheard.add(c.name);
+                    continue;
+                }
+                block.add(new Row(2, c.name, null, c.rarity, c.name));
+                addByAction(block, c.name, sounds, true);
+                listed.addAll(sounds);
+            }
+            boolean fished = act != null && RateScreen.hasData(act);
+            if (block.isEmpty() && !fished) {
+                notFished.add(l.name);
+                continue;
+            }
+            rows.add(new Row(0, "Sea creatures · " + l.name, null, null));
+            rows.addAll(block);
+            if (!unheard.isEmpty()) rows.add(new Row(3, "Pas encore entendues : " + String.join(", ", unheard), null, null));
+        }
+        if (Sounds.book != null) {
+            List<String> others = new ArrayList<>();
+            for (String id : Sounds.book.heardIn("Fishing")) if (!listed.contains(id)) others.add(id);
+            if (!others.isEmpty()) {
+                rows.add(new Row(0, "Autres sons entendus en pêchant", null, null));
+                for (String id : others) rows.add(new Row(1, Sounds.label(id), id, "×" + Sounds.book.get(id).count));
+            }
+        }
+        if (!notFished.isEmpty()) rows.add(new Row(3, "Pas encore pêché : " + String.join(", ", notFished), null, null));
+        return rows;
+    }
+
+    /** Ajoute les sons d'une source regroupés par action : une ligne d'action (kind 5), puis ses sons. */
+    private static void addByAction(List<Row> rows, String source, List<String> sounds, boolean creature) {
+        java.util.Map<String, List<String>> byAction = new java.util.LinkedHashMap<>();
+        for (String a : fr.rate.core.SoundActions.ORDER) byAction.put(a, new ArrayList<>());
+        for (String id : sounds) byAction.get(fr.rate.core.SoundActions.actionOf(id, creature)).add(id);
+        for (java.util.Map.Entry<String, List<String>> e : byAction.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
+            String action = creature && e.getKey().equals("Dégâts") ? "Blessée" : e.getKey();
+            rows.add(new Row(5, action, String.join("\n", e.getValue()), null, source));
+            for (String id : e.getValue()) {
+                long n = Sounds.book.get(id).sources.getOrDefault(source, 0L);
+                rows.add(new Row(1, fr.rate.core.SoundActions.shortName(id), id, "×" + n, source));
+            }
+        }
+    }
+
+    private void drawFishing(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        Ui.card(g, x, y, w, h);
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        List<Row> all = fishingRows();
+        List<Row> filtered = filter(all, q);
+        // pendant une recherche, tout est déplié pour voir les résultats
+        List<Row> rows = q.isEmpty() ? collapse(filtered) : filtered;
+        int barW = w - 12 - 152;
+        searchBar(g, x + 6, y + 6, barW, "Chercher : créature, lieu, son (zombie, splash, Hub…)");
+        if (!q.isEmpty()) { // actions groupées sur les résultats
+            ui.button(x + w - 152, y + 6, 72, 16, "Tout couper", false, () -> bulk(filtered, true));
+            ui.button(x + w - 77, y + 6, 71, 16, "Tout activer", false, () -> bulk(filtered, false));
+        } else {
+            ui.button(x + w - 152, y + 6, 72, 16, "Tout déplier", false, () -> setAllOpen(all, true));
+            ui.button(x + w - 77, y + 6, 71, 16, "Tout replier", false, () -> setAllOpen(all, false));
+        }
+        if (q.isEmpty()) {
+            g.text(font, Ui.ellipsis(font, "§8Les sons des sea creatures s'ajoutent tout seuls quand tu les entends en pêchant.", w - 16), x + 8, y + 26, Ui.FAINT, false);
+        } else if (rows.isEmpty()) {
+            g.text(font, "Aucun son ne correspond à « " + search.trim() + " »", x + 8, y + 28, Ui.FAINT, false);
+        }
+        listX = x;
+        listY = y + 38;
+        listW = w;
+        listH = h - 42;
+        int rowH = 14;
+        int visible = Math.max(1, listH / rowH);
+        leftScroll = Math.max(0, Math.min(leftScroll, Math.max(0, rows.size() - visible)));
+        int ry = listY;
+        for (int i = leftScroll; i < rows.size() && ry + rowH <= listY + listH; i++) {
+            Row r = rows.get(i);
+            switch (r.kind()) {
+                case 0 -> {
+                    boolean open = !q.isEmpty() || isOpen(r);
+                    g.text(font, (open ? "▾ " : "▸ ") + "§l" + r.text(), x + 6, ry + 4, Ui.ACCENT, false);
+                    if (q.isEmpty()) ui.area(x + 3, ry, w - 6, rowH, () -> toggleOpen(r));
+                }
+                case 2, 4 -> {
+                    sourceHeader(g, x, ry, w, r, r.kind() == 4 ? 0xFFFFFFFF : rarityColor(r.sub()), !q.isEmpty() || isOpen(r));
+                    if (q.isEmpty()) ui.area(x + 3, ry, w - 160, rowH, () -> toggleOpen(r));
+                }
+                case 5 -> {
+                    actionHeader(g, x, ry, w, r, !q.isEmpty() || isOpen(r));
+                    if (q.isEmpty()) ui.area(x + 3, ry, w - 100, rowH, () -> toggleOpen(r));
+                }
+                case 3 -> g.text(font, Ui.ellipsis(font, r.text(), w - 24), x + 14, ry + 3, Ui.FAINT, false);
+                default -> soundRow(g, x, ry, w, rowH, r.id(), r.text(), r.sub(), r.scope());
+            }
+            ry += rowH;
+        }
+        scrollbar(g, x + w - 4, listY, listH, leftScroll, visible, rows.size());
+    }
+
+    // ---- menus repliables : sections ouvertes par défaut, sources et actions fermées par défaut
+
+    private static String foldKey(Row r) {
+        return switch (r.kind()) {
+            case 0 -> "s:" + r.text();
+            case 2, 4 -> "h:" + r.scope();
+            case 5 -> "a:" + r.scope() + "|" + r.text();
+            default -> null;
+        };
+    }
+
+    private static boolean defaultOpen(Row r) {
+        return r.kind() == 0;
+    }
+
+    private static boolean isOpen(Row r) {
+        String k = foldKey(r);
+        return k == null || (defaultOpen(r) != cfg().soundUiToggled.contains(k));
+    }
+
+    private static void toggleOpen(Row r) {
+        String k = foldKey(r);
+        if (k != null && !cfg().soundUiToggled.remove(k)) cfg().soundUiToggled.add(k);
+    }
+
+    private static void setAllOpen(List<Row> rows, boolean open) {
+        for (Row r : rows) {
+            String k = foldKey(r);
+            if (k == null) continue;
+            if (open == defaultOpen(r)) cfg().soundUiToggled.remove(k);
+            else cfg().soundUiToggled.add(k);
+        }
+    }
+
+    /** Cache le contenu des menus repliés (section > source > action > sons). */
+    private static List<Row> collapse(List<Row> rows) {
+        List<Row> out = new ArrayList<>();
+        boolean sectionClosed = false, headerClosed = false, actionClosed = false;
+        for (Row r : rows) {
+            switch (r.kind()) {
+                case 0 -> {
+                    out.add(r);
+                    sectionClosed = !isOpen(r);
+                    headerClosed = false;
+                    actionClosed = false;
+                }
+                case 2, 4 -> {
+                    if (!sectionClosed) out.add(r);
+                    headerClosed = !isOpen(r);
+                    actionClosed = false;
+                }
+                case 5 -> {
+                    if (!sectionClosed && !headerClosed) out.add(r);
+                    actionClosed = !isOpen(r);
+                }
+                case 1 -> {
+                    if (!sectionClosed && !(r.scope() != null && (headerClosed || actionClosed))) out.add(r);
+                }
+                default -> {
+                    if (!sectionClosed && !headerClosed) out.add(r);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Coupe (ou réactive) tous les sons affichés, chacun pour sa source (créature, ta canne…). */
+    private void bulk(List<Row> rows, boolean mute) {
+        // les sons « globaux » (coupés partout) ne sont touchés que s'il n'y a rien d'autre dans les résultats
+        boolean anyScoped = rows.stream().anyMatch(r -> r.kind() == 1 && r.scope() != null);
+        int n = 0;
+        for (Row r : rows) {
+            if (r.kind() != 1 || (anyScoped && r.scope() == null)) continue;
+            editRule(r.id(), r.scope()).mode = mute ? "MUTE" : "NORMAL";
+            n++;
+        }
+        toast(n + " son(s) " + (mute ? "coupé(s)" : "réactivé(s)"));
+    }
+
+    /** Titre d'une source (créature, ta canne) avec l'interrupteur « tous ses sons ». */
+    private void sourceHeader(GuiGraphicsExtractor g, int x, int ry, int w, Row r, int color, boolean open) {
+        String source = r.scope();
+        boolean off = Boolean.TRUE.equals(cfg().mutedSources.get(source));
+        if (ui.hover(x + 3, ry, w - 160, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
+        g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 10, ry + 3, off ? Ui.MUTED : color, false);
+        g.text(font, off ? "§ctous ses sons coupés" : "§8tous ses sons", x + w - 40 - font.width(off ? "tous ses sons coupés" : "tous ses sons"), ry + 3, Ui.FAINT, false);
+        ui.toggle(x + w - 34, ry, 26, "", !off, () -> {
+            if (off) cfg().mutedSources.remove(source);
+            else cfg().mutedSources.put(source, true);
+        });
+    }
+
+    /** Ligne d'action (« Attaques », « Lancer de la canne »…) avec un interrupteur pour tous ses sons. */
+    private void actionHeader(GuiGraphicsExtractor g, int x, int ry, int w, Row r, boolean open) {
+        String[] ids = r.id().split("\n");
+        boolean allMuted = true;
+        for (String id : ids) {
+            RateConfig.SoundRule rule = ruleOf(id, r.scope());
+            if (rule == null || !"MUTE".equals(rule.mode)) allMuted = false;
+        }
+        if (ui.hover(x + 3, ry, w - 100, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
+        g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 22, ry + 3, allMuted ? Ui.MUTED : 0xFFC8D0E0, false);
+        String count = "§8" + ids.length + " son" + (ids.length > 1 ? "s" : "");
+        g.text(font, count, x + w - 40 - font.width(count), ry + 3, Ui.FAINT, false);
+        final boolean muteAll = !allMuted;
+        ui.toggle(x + w - 34, ry, 26, "", !allMuted, () -> {
+            for (String id : ids) editRule(id, r.scope()).mode = muteAll ? "MUTE" : "NORMAL";
+        });
+    }
+
+    private static RateConfig.SoundRule ruleOf(String id, String scope) {
+        return scope == null ? cfg().soundRules.get(id) : cfg().sourceRules.get(scope + "|" + id);
+    }
+
+    private static RateConfig.SoundRule editRule(String id, String scope) {
+        return scope == null ? cfg().soundRules.computeIfAbsent(id, k -> new RateConfig.SoundRule())
+                : cfg().sourceRules.computeIfAbsent(scope + "|" + id, k -> new RateConfig.SoundRule());
+    }
+
+    /** Ligne d'un son : pastille d'état, libellé, détail, interrupteur actif / coupé (pour cette source si scope). */
+    private void soundRow(GuiGraphicsExtractor g, int x, int ry, int w, int rowH, String id, String label, String sub, String scope) {
+        RateConfig.SoundRule r = ruleOf(id, scope);
+        boolean muted = r != null && "MUTE".equals(r.mode);
+        boolean sel = id.equals(selSound) && java.util.Objects.equals(scope, selScope);
+        if (sel) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.ACCENT_BG);
+        else if (ui.hover(x + 3, ry, w - 40, rowH)) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.CARD_HOVER);
+        ui.area(x + 3, ry, w - 40, rowH, () -> {
+            selSound = id;
+            selScope = scope;
+            chooserScroll = 0;
+        });
+        int dot = r == null || r.isDefault() ? 0xFF5A6275 : muted ? Ui.BAD : "REPLACE".equals(r.mode) ? Ui.ACCENT : Ui.CYAN;
+        int ind = scope != null ? 12 : 0; // sons rangés sous une action : un cran plus à droite
+        Ui.round(g, x + 18 + ind, ry + 4, 5, 5, dot);
+        String detail = sub == null ? "" : "§8" + sub;
+        int dw = font.width(detail);
+        g.text(font, Ui.ellipsis(font, label, w - 80 - dw - ind), x + 28 + ind, ry + 3, muted ? Ui.MUTED : sel ? Ui.ACCENT : Ui.TEXT, false);
+        g.text(font, detail, x + w - 40 - dw, ry + 3, Ui.FAINT, false);
+        ui.toggle(x + w - 34, ry, 26, "", !muted, () -> {
+            RateConfig.SoundRule rule = editRule(id, scope);
+            rule.mode = "MUTE".equals(rule.mode) ? "NORMAL" : "MUTE";
+        });
+    }
+
+    private static int rarityColor(String rarity) {
+        return switch (rarity == null ? "" : rarity) {
+            case "UNCOMMON" -> 0xFF55FF55;
+            case "RARE" -> 0xFF7F8CFF;
+            case "EPIC" -> 0xFFAA00AA;
+            case "LEGENDARY" -> 0xFFFFAA00;
+            case "MYTHIC" -> 0xFFFF55FF;
+            default -> 0xFFFFFFFF;
+        };
+    }
+
+    // ------------------------------------------------------------------ alertes
+
+    private void drawAlerts(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
+        Ui.card(g, x, y, w, h);
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        searchBar(g, x + 6, y + 6, w - 12, "Chercher une alerte (double hook, mythique, boss…)");
+        listX = x;
+        listY = y + 26;
+        listW = w;
+        listH = h - 30;
+        int rowH = 15;
+        List<Object> rows = new ArrayList<>(); // String = titre de groupe, Def = alerte
+        String grp = null;
+        for (Alerts.Def d : Alerts.ALL) {
+            RateConfig.Alert al = Alerts.of(cfg(), d.key());
+            if (!q.isEmpty() && !matches(q, d.label(), d.group(), d.key(), al.sound)) continue;
+            if (!d.group().equals(grp)) rows.add(grp = d.group());
+            rows.add(d);
+        }
+        int visible = Math.max(1, listH / rowH);
+        leftScroll = Math.max(0, Math.min(leftScroll, Math.max(0, rows.size() - visible)));
+        int ry = listY;
+        for (int i = leftScroll; i < rows.size() && ry + rowH <= listY + listH; i++) {
+            Object o = rows.get(i);
+            if (o instanceof String title) {
+                g.text(font, "§l" + title, x + 8, ry + 4, Ui.ACCENT, false);
+            } else {
+                Alerts.Def d = (Alerts.Def) o;
+                RateConfig.Alert a = Alerts.of(cfg(), d.key());
+                boolean sel = d.key().equals(selAlert);
+                if (sel) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.ACCENT_BG);
+                else if (ui.hover(x + 3, ry, w - 6, rowH)) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.CARD_HOVER);
+                ui.area(x + 3, ry, w - 40, rowH, () -> {
+                    selAlert = d.key();
+                    chooserScroll = 0;
+                });
+                g.text(font, Ui.ellipsis(font, d.label(), w / 2 - 20), x + 14, ry + 4, a.enabled ? Ui.TEXT : Ui.MUTED, false);
+                String snd = Ui.ellipsis(font, Sounds.label(a.sound), w / 2 - 40);
+                g.text(font, snd, x + w / 2, ry + 4, a.enabled ? Ui.FAINT : 0xFF3A4152, false);
+                ui.toggle(x + w - 34, ry, 26, "", a.enabled, () -> a.enabled = !a.enabled);
+            }
+            ry += rowH;
+        }
+        scrollbar(g, x + w - 4, listY, listH, leftScroll, visible, rows.size());
+    }
+
+    private void editAlert(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        Ui.card(g, x, y, w, h);
+        Alerts.Def d = Alerts.def(selAlert);
+        if (d == null) return;
+        RateConfig.Alert a = Alerts.of(cfg(), d.key());
+        g.text(font, "§l" + d.label(), x + 8, y + 6, Ui.TEXT, false);
+        g.text(font, d.group(), x + 12 + font.width("§l" + d.label()), y + 6, Ui.FAINT, false);
+        int ry = y + 20;
+        ui.toggle(x + 8, ry, w - 16, "Alerte activée", a.enabled, () -> a.enabled = !a.enabled);
+        ry += 18;
+        ry = volumePitch(g, x, ry, w, () -> a.volume, v -> a.volume = v, () -> a.pitch, p -> a.pitch = p);
+        ui.button(x + 8, ry, 90, 15, "▶ Tester", false, () -> Sounds.play(a.sound, a.volume, a.pitch));
+        g.text(font, "§7Son : §f" + Ui.ellipsis(font, Sounds.label(a.sound), w - 150), x + 104, ry + 4, Ui.TEXT, false);
+        ry += 20;
+        chooser(g, x, ry, w, y + h - ry, a.sound, s -> a.sound = s);
+    }
+
+    // ------------------------------------------------------------------ sons du jeu
+
+    private void drawGameSounds(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
+        Ui.card(g, x, y, w, h);
+        // recherche
+        searchBar(g, x + 6, y + 6, w - 12, "Rechercher un son ou un lieu…");
+
+        // derniers sons entendus
+        int ry = y + 28;
+        g.text(font, "Derniers sons :", x + 8, ry, Ui.FAINT, false);
+        int cx = x + 12 + font.width("Derniers sons :");
+        if (Sounds.book != null) {
+            for (SoundBook.Recent r : Sounds.book.recent(6)) {
+                String lab = Ui.ellipsis(font, Sounds.label(r.id()), 110);
+                int cw = font.width(lab) + 8;
+                if (cx + cw > x + w - 6) break;
+                ui.button(cx, ry - 3, cw, 13, lab, r.id().equals(selSound), () -> {
+                    selSound = r.id();
+                    selScope = null;
+                    chooserScroll = 0;
+                });
+                cx += cw + 3;
+            }
+        }
+        ry += 14;
+        g.fill(x + 6, ry, x + w - 6, ry + 1, Ui.BORDER);
+        ry += 3;
+
+        List<String> ids = Sounds.book == null ? List.of() : Sounds.book.ids();
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        List<String> shown = new ArrayList<>();
+        for (String id : ids) {
+            if (q.isEmpty() || id.toLowerCase(Locale.ROOT).contains(q) || place(id).toLowerCase(Locale.ROOT).contains(q)) shown.add(id);
+        }
+        listX = x;
+        listY = ry;
+        listW = w;
+        listH = y + h - 4 - ry;
+        int rowH = 14;
+        if (shown.isEmpty()) {
+            g.text(font, ids.isEmpty() ? "Joue un peu : chaque son entendu apparaîtra ici." : "Aucun son ne correspond.", x + 8, ry + 6, Ui.FAINT, false);
+            return;
+        }
+        int visible = Math.max(1, listH / rowH);
+        leftScroll = Math.max(0, Math.min(leftScroll, Math.max(0, shown.size() - visible)));
+        for (int i = leftScroll; i < shown.size() && ry + rowH <= listY + listH; i++) {
+            String id = shown.get(i);
+            SoundBook.Seen s = Sounds.book.get(id);
+            RateConfig.SoundRule r = cfg().soundRules.get(id);
+            boolean sel = id.equals(selSound);
+            if (sel) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.ACCENT_BG);
+            else if (ui.hover(x + 3, ry, w - 6, rowH)) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.CARD_HOVER);
+            ui.area(x + 3, ry, w - 6, rowH, () -> {
+                selSound = id;
+                selScope = null;
+                chooserScroll = 0;
+            });
+            int dot = r == null || r.isDefault() ? 0xFF5A6275 : "MUTE".equals(r.mode) ? Ui.BAD : "REPLACE".equals(r.mode) ? Ui.ACCENT : Ui.CYAN;
+            Ui.round(g, x + 8, ry + 4, 5, 5, dot);
+            String count = "×" + (s == null ? 0 : s.count);
+            String pl = Ui.ellipsis(font, place(id), w / 3);
+            int right = font.width(count) + font.width(pl) + 14;
+            g.text(font, Ui.ellipsis(font, Sounds.label(id), w - 24 - right), x + 18, ry + 3, sel ? Ui.ACCENT : Ui.TEXT, false);
+            Ui.right(g, font, "§8" + pl + " §7" + count, x + w - 8, ry + 3, Ui.MUTED);
+            ry += rowH;
+        }
+        scrollbar(g, x + w - 4, listY, listH, leftScroll, visible, shown.size());
+    }
+
+    private static String place(String id) {
+        return Sounds.book == null ? "" : Sounds.book.mainPlace(id);
+    }
+
+    private void editSound(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+        Ui.card(g, x, y, w, h);
+        if (selSound == null || Sounds.book == null) {
+            g.text(font, "Choisis un son à gauche.", x + 8, y + 8, Ui.FAINT, false);
+            g.text(font, "§8Astuce : fais l'action en jeu, puis prends-le", x + 8, y + 22, Ui.FAINT, false);
+            g.text(font, "§8dans « Derniers sons ».", x + 8, y + 32, Ui.FAINT, false);
+            g.text(font, "§8● normal  §c● coupé  §6● remplacé  §b● volume/hauteur", x + 8, y + 50, Ui.FAINT, false);
+            return;
+        }
+        SoundBook.Seen s = Sounds.book.get(selSound);
+        if (s == null) s = new SoundBook.Seen();
+        if (tab == 2) selScope = null; // l'onglet « Sons du jeu » règle les sons partout
+        final String scope = selScope;
+        RateConfig.SoundRule r = editRule(selSound, scope);
+        String known = fr.rate.core.FishingSounds.labelOf(selSound);
+        String title = "§l" + (known != null ? known : Sounds.label(selSound)) + (scope != null ? " §r§6· seulement " + scope : " §r§8· partout");
+        g.text(font, Ui.ellipsis(font, title, w - 16), x + 8, y + 6, Ui.TEXT, false);
+        String info = s.count == 0 ? "§8" + Sounds.label(selSound) + " · pas encore entendu"
+                : "§8" + (known != null ? Sounds.label(selSound) + " · " : "") + (s.category == null ? "?" : s.category) + " · entendu " + s.count
+                + " fois · dernier " + fr.rate.core.Stats.date(s.last).substring(6);
+        g.text(font, Ui.ellipsis(font, info, w - 16), x + 8, y + 17, Ui.FAINT, false);
+        int ry = y + 30;
+        if (s.sources != null && !s.sources.isEmpty()) {
+            List<Map.Entry<String, Long>> src = new ArrayList<>(s.sources.entrySet());
+            src.sort((p, o) -> Long.compare(o.getValue(), p.getValue()));
+            StringBuilder sb = new StringBuilder("§7Fait par : ");
+            for (int i = 0; i < Math.min(4, src.size()); i++) sb.append(i > 0 ? "§7, " : "").append("§f").append(src.get(i).getKey()).append(" §8×").append(src.get(i).getValue());
+            g.text(font, Ui.ellipsis(font, sb.toString(), w - 16), x + 8, ry, Ui.TEXT, false);
+            ry += 12;
+        }
+        g.text(font, "Où :", x + 8, ry, Ui.MUTED, false);
+        int wx = x + 30;
+        List<Map.Entry<String, Long>> places = new ArrayList<>(s.where.entrySet());
+        places.sort((p, o) -> Long.compare(o.getValue(), p.getValue()));
+        for (int i = 0; i < Math.min(3, places.size()); i++) {
+            String t = Ui.ellipsis(font, places.get(i).getKey(), 110) + " §8×" + places.get(i).getValue();
+            if (wx + font.width(t) > x + w - 6) break;
+            g.text(font, t, wx, ry, Ui.TEXT, false);
+            wx += font.width(t) + 10;
+        }
+        ry += 14;
+
+        String[] modes = {"NORMAL", "MUTE", "REPLACE"};
+        int msel = Math.max(0, java.util.Arrays.asList(modes).indexOf(r.mode));
+        ui.segmented(x + 8, ry, Math.min(w - 16, 240), new String[]{"Normal", "Couper", "Remplacer"}, msel, i -> {
+            r.mode = modes[i];
+            if (i == 2 && r.sound == null) r.sound = Alerts.PRESETS.get(0);
+        });
+        ry += 22;
+        if (!"MUTE".equals(r.mode)) {
+            ry = volumePitch(g, x, ry, w, () -> r.volume, v -> r.volume = v, () -> r.pitch, p -> r.pitch = p);
+        }
+        ui.button(x + 8, ry, 90, 15, "▶ Original", false, () -> Sounds.play(selSound, 100, 100));
+        ui.button(x + 102, ry, 90, 15, "▶ Résultat", false, () -> {
+            if ("MUTE".equals(r.mode)) return;
+            Sounds.play("REPLACE".equals(r.mode) ? r.sound : selSound, r.volume, r.pitch);
+        });
+        ui.button(x + w - 70, ry, 62, 15, "Réinitialiser", false, () -> {
+            if (scope == null) cfg().soundRules.remove(selSound);
+            else cfg().sourceRules.remove(scope + "|" + selSound);
+        });
+        ry += 20;
+        if ("REPLACE".equals(r.mode)) {
+            g.text(font, "§7Remplacé par : §f" + Ui.ellipsis(font, Sounds.label(r.sound), w - 110), x + 8, ry, Ui.TEXT, false);
+            ry += 12;
+            chooser(g, x, ry, w, y + h - ry, r.sound, snd -> r.sound = snd);
+        } else if ("MUTE".equals(r.mode)) {
+            g.text(font, "§cCe son ne sera plus joué.", x + 8, ry, Ui.BAD, false);
+        } else if (r.volume != 100 || r.pitch != 100) {
+            g.text(font, "§8Le son réglé est joué sans position (comme un son d'interface).", x + 8, ry, Ui.FAINT, false);
+        }
+    }
+
+    // ------------------------------------------------------------------ éléments communs
+
+    private int volumePitch(GuiGraphicsExtractor g, int x, int y, int w, java.util.function.IntSupplier vol, java.util.function.IntConsumer setVol,
+                            java.util.function.IntSupplier pitch, java.util.function.IntConsumer setPitch) {
+        g.text(font, "Volume", x + 8, y + 4, Ui.TEXT, false);
+        String v = vol.getAsInt() + " %";
+        ui.icon(x + w / 2 - 60, y, "−", () -> setVol.accept(Math.max(0, vol.getAsInt() - 10)));
+        g.text(font, v, x + w / 2 - 30 - font.width(v) / 2, y + 4, Ui.TEXT, false);
+        ui.icon(x + w / 2 - 16, y, "+", () -> setVol.accept(Math.min(200, vol.getAsInt() + 10)));
+        int px = x + w / 2 + 6;
+        g.text(font, "Hauteur", px, y + 4, Ui.TEXT, false);
+        String p = pitch.getAsInt() + " %";
+        ui.icon(x + w - 76, y, "−", () -> setPitch.accept(Math.max(50, pitch.getAsInt() - 10)));
+        g.text(font, p, x + w - 46 - font.width(p) / 2, y + 4, Ui.TEXT, false);
+        ui.icon(x + w - 24, y, "+", () -> setPitch.accept(Math.min(200, pitch.getAsInt() + 10)));
+        return y + 22;
+    }
+
+    /** Liste des sons à choisir : sons Minecraft, fichiers importés, sons déjà entendus en jeu. */
+    private void chooser(GuiGraphicsExtractor g, int x, int y, int w, int h, String current, java.util.function.Consumer<String> pick) {
+        if (h < 40) return;
+        ui.segmented(x + 8, y, w - 16, new String[]{"Minecraft", "Mes fichiers", "Entendus"}, chooserTab, i -> {
+            chooserTab = i;
+            chooserScroll = 0;
+        });
+        int ly = y + 20;
+        List<String> options = switch (chooserTab) {
+            case 1 -> files;
+            case 2 -> Sounds.book == null ? List.of() : Sounds.book.ids();
+            default -> Alerts.PRESETS;
+        };
+        if (chooserTab == 1) {
+            ui.button(x + 8, ly, 110, 14, "Ouvrir le dossier", false, () -> {
+                if (!Sounds.openFolder()) toast("Dossier : config/rate/sounds");
+            });
+            ui.button(x + 122, ly, 70, 14, "Recharger", false, () -> {
+                files = Sounds.files();
+                FilePlayer.clearCache();
+                toast(files.size() + " fichier(s) trouvé(s)");
+            });
+            ly += 18;
+            if (options.isEmpty()) {
+                g.text(font, "§8Mets des fichiers .ogg ou .wav dans", x + 8, ly + 2, Ui.FAINT, false);
+                g.text(font, "§8config/rate/sounds puis « Recharger ».", x + 8, ly + 12, Ui.FAINT, false);
+                return;
+            }
+        }
+        chX = x;
+        chY = ly;
+        chW = w;
+        chH = y + h - 6 - ly;
+        int rowH = 13;
+        int visible = Math.max(1, chH / rowH);
+        chooserScroll = Math.max(0, Math.min(chooserScroll, Math.max(0, options.size() - visible)));
+        int ry = ly;
+        for (int i = chooserScroll; i < options.size() && ry + rowH <= chY + chH; i++) {
+            String o = options.get(i);
+            boolean sel = o.equals(current);
+            if (sel) Ui.round(g, x + 6, ry, w - 12, rowH - 1, Ui.ACCENT_BG);
+            else if (ui.hover(x + 6, ry, w - 30, rowH)) Ui.round(g, x + 6, ry, w - 12, rowH - 1, Ui.CARD_HOVER);
+            ui.area(x + 6, ry, w - 32, rowH, () -> pick.accept(o));
+            g.text(font, Ui.ellipsis(font, Sounds.label(o), w - 44), x + 10, ry + 2, sel ? Ui.ACCENT : Ui.TEXT, false);
+            ui.link(x + w - 20, ry + 2, "▶", Ui.MUTED, () -> Sounds.play(o, 100, 100));
+            ry += rowH;
+        }
+        scrollbar(g, x + w - 4, chY, chH, chooserScroll, visible, options.size());
+    }
+
+    private static void scrollbar(GuiGraphicsExtractor g, int x, int y, int h, int scroll, int visible, int total) {
+        if (total <= visible) return;
+        int thumb = Math.max(10, h * visible / total);
+        int ty = y + (h - thumb) * scroll / Math.max(1, total - visible);
+        Ui.round(g, x, ty, 3, thumb, Ui.BORDER_HOVER);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int step = scrollY > 0 ? -3 : 3;
+        if (mouseX >= chX && mouseX < chX + chW && mouseY >= chY && mouseY < chY + chH) {
+            chooserScroll = Math.max(0, chooserScroll + step);
+            return true;
+        }
+        if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
+            leftScroll = Math.max(0, leftScroll + step);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+}
