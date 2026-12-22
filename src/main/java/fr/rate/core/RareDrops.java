@@ -15,6 +15,7 @@ public final class RareDrops {
             r.rngesus = !a.rareKeywords.isEmpty();
         }
         if (!r.enabled) return false;
+        if (e.item().endsWith(" Dye")) return true; // une dye se fête toujours, même si son prix est inconnu
         double value = Math.max(0, prices.price(e.item())) * e.qty();
         if (r.minValue > 0 && value >= r.minValue) return true;
         if (e.prefix().equals("SACKS") || !r.rngesus) return false;

@@ -32,6 +32,15 @@ public final class RareDropAnimation {
         long lead() {
             return roulette == null ? 0 : IN + roulette.duration() + OUT;
         }
+
+        boolean dye() {
+            return DyeAnimation.isDye(e.item());
+        }
+
+        /** Durée totale. */
+        long total() {
+            return lead() + (dye() ? DyeAnimation.TOTAL : TOTAL);
+        }
     }
 
     // ---- roulette
@@ -45,7 +54,7 @@ public final class RareDropAnimation {
     private static final ArrayDeque<Anim> QUEUE = new ArrayDeque<>();
     private static Anim current;
     private static long start, lastTick;
-    private static int lastCell;
+    private static int lastCell, lastBurst;
     private static boolean revealed;
 
     private RareDropAnimation() {}
@@ -78,6 +87,15 @@ public final class RareDropAnimation {
         add(new DropEvent(a.id, pool.get(k), 1, 150, k < 2 ? "PRAY TO RNGESUS! INSANE DROP!" : "VERY RARE DROP!", fake), true);
     }
 
+    /** /rate testdye : animation d'une dye (au hasard sans nom). Rien n'est ajouté aux stats. */
+    static void testDye(String dye) {
+        List<fr.rate.core.DyeCalc.Dye> all = fr.rate.core.DyeCalc.dyes();
+        String name = dye != null ? dye : all.get(new java.util.Random().nextInt(all.size())).name();
+        Session fake = new Session();
+        fake.activity = "diana";
+        add(new DropEvent("diana", name, 1, -1, "", fake), false);
+    }
+
     /** Le slayer joué le plus récemment, sinon le premier. */
     private static RateConfig.Activity lastSlayer() {
         RateConfig.Activity best = null;
@@ -107,19 +125,27 @@ public final class RareDropAnimation {
 
     public static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         long now = System.currentTimeMillis();
-        if (current == null || now - start > current.lead() + TOTAL) {
+        if (current == null || now - start > current.total()) {
             current = QUEUE.poll();
             if (current == null) return;
             current = prepare(current, now, new java.util.Random());
             start = now;
             revealed = false;
             lastCell = -1;
+            lastBurst = 0;
         }
         long t = now - start;
         if (t < current.lead()) tick(current.roulette(), t - IN, now);
         else if (!revealed) {
             revealed = true;
-            if (RateMod.config.rareSound) playSound();
+            if (RateMod.config.rareSound) {
+                if (current.dye()) Sounds.alert("dye_drop");
+                else playSound();
+            }
+        } else if (current.dye()) { // un éclat par feu d'artifice
+            int n = DyeAnimation.bursts(current.queuedAt(), t - current.lead());
+            if (n > lastBurst && RateMod.config.rareSound) Sounds.alert("dye_firework", 0.85 + (n * 7 % 5) * 0.08);
+            lastBurst = n;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.hud.isHidden()) return;
@@ -144,6 +170,7 @@ public final class RareDropAnimation {
         g.pose().translate(Math.round(sw * cfg.animX), Math.round(sh * cfg.animY));
         g.pose().scale(cfg.animScale, cfg.animScale);
         if (t < a.lead()) drawRoulette(g, a, t, 0, 0);
+        else if (a.dye()) DyeAnimation.draw(g, font, a.e().item(), a.name(), a.price(), t - a.lead(), a.queuedAt(), a.roulette() == null ? 0 : ICON);
         else drawReveal(g, font, a, t - a.lead());
         g.pose().popMatrix();
     }

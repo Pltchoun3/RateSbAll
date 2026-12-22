@@ -30,6 +30,8 @@ public final class Alerts {
             new Def("cocoon", "Général", "Cocon (mob cocooned)", "minecraft:entity.silverfish.ambient", false),
             new Def("loot_share", "Général", "Loot share", "minecraft:entity.experience_orb.pickup", false),
             new Def("rare_drop", "Général", "Drop rare (animation)", "minecraft:ui.toast.challenge_complete", true),
+            new Def("dye_drop", "Général", "Drop de dye (animation)", "minecraft:item.totem.use", true),
+            new Def("dye_firework", "Général", "Dye : feux d'artifice", "minecraft:entity.firework_rocket.blast", true),
             new Def("roulette_tick", "Slayer", "Roulette : chaque case qui passe", "minecraft:block.note_block.hat", true),
             new Def("slayer.boss", "Slayer", "Boss tué", "minecraft:entity.player.levelup", false),
             new Def("slayer.fail", "Slayer", "Quête ratée", "minecraft:entity.villager.no", false),
@@ -52,7 +54,8 @@ public final class Alerts {
         if (d != null) {
             a.enabled = d.defaultOn();
             a.sound = d.defaultSound();
-            if (key.equals("roulette_tick")) a.volume = 60;
+            if (key.equals("roulette_tick") || key.equals("dye_firework")) a.volume = 60;
+            if (key.equals("dye_drop")) a.volume = 70;
         }
         cfg.alerts.put(key, a);
         return a;

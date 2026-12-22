@@ -10,76 +10,179 @@ import java.util.List;
 
 /**
  * Quand un inventaire / menu est ouvert : le HUD des rates est dessiné par-dessus l'écran,
- * avec une barre d'options cliquable (portée, tri des loots, nombre d'objets).
+ * avec une barre d'options cliquable (portée, tri des loots, nombre d'objets). Chaque partie se modifie sur place :
+ * petite barre au-dessus (déplacer, taille) et croix au bout de chaque ligne, comme dans l'éditeur.
  */
 final class InventoryHud {
     private static final Ui UI = new Ui();
-    private static final String[] SCOPES = {"SESSION", "EVENT", "TOTAL"};
-    private static final String[] SORTS = {"VALUE", "COUNT", "RARE"};
+
+    private static final HudLines LINES = new HudLines();
+    private static final String OBJECTS = "± Objets";
+    private static final int STRIP_H = 11, STRIP_B = 12;
+
+    /** Partie en cours de déplacement (null = aucune), et où elle a été attrapée. */
+    private static String dragKey;
+    private static int grabX, grabY, mouseX, mouseY;
+    /** Le clic en cours a été pris par le HUD : son relâchement ne doit pas atteindre l'inventaire (sinon l'objet tenu serait jeté). */
+    private static boolean pressed;
 
     private InventoryHud() {}
 
-    static void render(GuiGraphicsExtractor g, int mouseX, int mouseY, int screenW, int screenH) {
+    /** Bouton de souris relâché. @return true si le clic venait du HUD */
+    static boolean release() {
+        boolean mine = pressed;
+        pressed = false;
+        if (dragKey != null) {
+            dragKey = null;
+            RateMod.saveConfig();
+        }
+        return mine;
+    }
+
+    /** Nouvel écran ouvert : rien en cours. */
+    static void reset() {
+        release();
+        LINES.open = false;
+        LootEditor.open = false;
+    }
+
+    private static void drag(int screenW, int screenH) {
+        if (dragKey == null) return;
+        for (RateHud.Placed p : RateHud.lastPlaced) {
+            if (!p.key().equals(dragKey)) continue;
+            RateConfig cfg = RateMod.config;
+            RateConfig.HudPart part = cfg.hudPart(dragKey);
+            part.x = Math.max(0, Math.min(mouseX - grabX, screenW - p.w()));
+            part.y = Math.max(0, Math.min(mouseY - grabY, screenH - p.h()));
+            if (dragKey.equals("general")) {
+                cfg.hudX = part.x;
+                cfg.hudY = part.y;
+            }
+        }
+    }
+
+    /** Boutons d'une partie : déplacer, plus petit, plus grand. Au-dessus d'elle, ou en dessous si elle touche le haut. */
+    private static void strip(GuiGraphicsExtractor g, Font font, RateHud.Placed p, int screenW) {
+        boolean loot = p.key().equals("loot");
+        int objW = loot ? font.width(OBJECTS) + 8 : 0;
+        int w = STRIP_B * 3 + 2 + objW, x = Math.max(0, Math.min(p.x(), screenW - w)), y = stripBelow(p) ? p.y() + p.h() + 1 : p.y() - STRIP_H - 1;
+        boolean moving = p.key().equals(dragKey);
+        Ui.round(g, x, y, w, STRIP_H, 0xE6121620);
+        Ui.outline(g, x, y, w, STRIP_H, moving ? Ui.ACCENT : Ui.BORDER);
+        RateConfig.HudPart part = RateMod.config.hudPart(p.key());
+        String name = HudLines.partName(p.key());
+        for (int i = 0; i < 3; i++) {
+            int bx = x + 1 + i * STRIP_B, cx = bx + STRIP_B / 2, cy = y + STRIP_H / 2;
+            boolean over = dragKey == null && UI.hover(bx, y, STRIP_B, STRIP_H) || moving && i == 0;
+            if (over) g.fill(bx, y + 1, bx + STRIP_B, y + STRIP_H - 1, 0xFF3A4358);
+            int c = over ? 0xFFFFFFFF : Ui.TEXT;
+            switch (i) {
+                case 0 -> { // croix de déplacement
+                    g.fill(cx - 3, cy, cx + 4, cy + 1, c);
+                    g.fill(cx, cy - 3, cx + 1, cy + 4, c);
+                    g.fill(cx - 2, cy - 1, cx - 1, cy + 2, c);
+                    g.fill(cx + 2, cy - 1, cx + 3, cy + 2, c);
+                    g.fill(cx - 1, cy - 2, cx + 2, cy - 1, c);
+                    g.fill(cx - 1, cy + 2, cx + 2, cy + 3, c);
+                }
+                case 1 -> g.fill(cx - 2, cy, cx + 3, cy + 1, c);
+                default -> {
+                    g.fill(cx - 2, cy, cx + 3, cy + 1, c);
+                    g.fill(cx, cy - 2, cx + 1, cy + 3, c);
+                }
+            }
+            if (over && !moving) tip = switch (i) {
+                case 0 -> "Glisser pour déplacer « " + name + " »";
+                case 1 -> "Plus petit (" + Math.round(part.scale * 100) + " %)";
+                default -> "Plus grand (" + Math.round(part.scale * 100) + " %)";
+            };
+        }
+        if (loot) { // corriger les objets à la main
+            int ox = x + 1 + STRIP_B * 3;
+            boolean over = dragKey == null && UI.hover(ox, y, objW, STRIP_H);
+            if (over || LootEditor.open) g.fill(ox, y + 1, ox + objW, y + STRIP_H - 1, LootEditor.open ? Ui.ACCENT_BG : 0xFF3A4358);
+            g.text(font, OBJECTS, ox + 4, y + 2, LootEditor.open ? Ui.ACCENT : Ui.TEXT, false);
+            if (over) tip = "Ajouter ou retirer des objets à la main";
+            UI.area(ox, y, objW, STRIP_H, LootEditor::toggle);
+        }
+        UI.area(x + 1, y, STRIP_B, STRIP_H, () -> {
+            dragKey = p.key();
+            grabX = mouseX - p.x();
+            grabY = mouseY - p.y();
+        });
+        UI.area(x + 1 + STRIP_B, y, STRIP_B, STRIP_H, () -> scale(part, -0.1f));
+        UI.area(x + 1 + STRIP_B * 2, y, STRIP_B, STRIP_H, () -> scale(part, 0.1f));
+    }
+
+    private static String tip;
+
+    /** Haut et bas d'une partie, avec ses boutons. */
+    static int top(RateHud.Placed p) {
+        return p.y() - (stripBelow(p) ? 0 : STRIP_H + 1);
+    }
+
+    static int bottom(RateHud.Placed p) {
+        return p.y() + p.h() + (stripBelow(p) ? STRIP_H + 1 : 0);
+    }
+
+    private static boolean stripBelow(RateHud.Placed p) {
+        return p.y() < STRIP_H + 1;
+    }
+
+    private static void scale(RateConfig.HudPart part, float by) {
+        part.scale = Math.round(Math.max(0.5f, Math.min(3f, part.scale + by)) * 10f) / 10f;
+        RateMod.saveConfig();
+    }
+
+    static void render(GuiGraphicsExtractor g, int mx, int my, int screenW, int screenH) {
+        mouseX = mx;
+        mouseY = my;
+        tip = null;
         RateConfig cfg = RateMod.config;
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         UI.begin(g, font, mouseX, mouseY);
-        if (!cfg.hudEnabled || !RateHud.active() || RateHud.inChest(mc)) { // dans un coffre, ou rien en cours : ni HUD ni barre d'options
+        OptionsBar.hide(g, font);
+        if (!cfg.hudEnabled || !RateHud.active() || RateHud.inChest(mc)) { // la barre d'options reste dans ton inventaire
             UI.end();
             return;
         }
 
+        drag(screenW, screenH);
         RateHud.drawParts(g, false, true, false);
         List<RateHud.Placed> parts = RateHud.lastPlaced;
         boolean empty = parts.isEmpty();
-        // barre d'options sous la première partie du HUD (au-dessus s'il n'y a pas la place)
-        int x = empty ? cfg.hudX : parts.get(0).x(), y = empty ? cfg.hudY : parts.get(0).y();
-        int hudH = 0;
-        for (RateHud.Placed p : parts) if (p.x() == x) hudH = Math.max(hudH, p.y() - y + p.h());
-        int bw = 482, bh = 22;
-        int by = y + hudH + 3;
-        if (by + bh > screenH) by = Math.max(0, y - bh - 3);
-        int bx = Math.max(0, Math.min(x, screenW - bw));
-        Ui.round(g, bx, by, bw, bh, 0xE6121620);
-        Ui.outline(g, bx, by, bw, bh, Ui.BORDER);
+        for (RateHud.Placed p : parts) strip(g, font, p, screenW);
+        if (dragKey != null) { // pendant un déplacement : rien d'autre que le HUD
+            UI.end();
+            return;
+        }
+        OptionsBar.Spot bar = OptionsBar.spot(font, parts, screenW, screenH);
+        boolean overBar = bar.contains(mouseX, mouseY), overList = LINES.overList(mouseX, mouseY) || LootEditor.over(mouseX, mouseY);
+        // avant la barre et la liste : elles passent par-dessus les croix
+        LINES.crosses(UI, g, font, parts, mouseX, mouseY, tip != null || overList || overBar, screenW, RateMod::saveConfig);
+        OptionsBar.draw(g, font, bar, overList ? -9999 : mouseX, mouseY, LINES);
+        if (OptionsBar.tip != null) tip = OptionsBar.tip;
+        if (LINES.open) {
+            int barTop = bar.up() ? bar.y() - (bar.full() - bar.h()) : bar.y(), barEnd = barTop + bar.full();
+            boolean above = barEnd + 170 > screenH && barTop > 170;
+            LINES.list(UI, g, font, Math.min(bar.x(), Math.max(0, screenW - HudLines.LIST_W)), above ? barTop - 2 : barEnd + 2, above, mouseX, mouseY, RateMod::saveConfig);
+        }
 
-        int scope = indexOf(SCOPES, cfg.hudScope);
-        UI.segmented(bx + 3, by + 3, 180, new String[]{"Session", "Événement", "Total"}, scope, i -> {
-            cfg.hudScope = SCOPES[i];
-            RateMod.saveConfig();
-        });
-        int sort = indexOf(SORTS, cfg.hudLootSort);
-        UI.segmented(bx + 187, by + 3, 180, new String[]{"Plus cher", "Plus drop", "Plus rare"}, sort, i -> {
-            cfg.hudLootSort = SORTS[i];
-            RateMod.saveConfig();
-        });
-        int sx = bx + 371;
-        UI.icon(sx, by + 3, "−", () -> {
-            cfg.hudMaxItems = Math.max(1, cfg.hudMaxItems - 1);
-            RateMod.saveConfig();
-        });
-        String n = String.valueOf(cfg.hudMaxItems);
-        g.text(font, n, sx + 25 - font.width(n) / 2, by + 7, Ui.TEXT, false);
-        UI.icon(sx + 34, by + 3, "+", () -> {
-            cfg.hudMaxItems = Math.min(30, cfg.hudMaxItems + 1);
-            RateMod.saveConfig();
-        });
-        // remise à zéro de la session en cours (deux clics)
-        boolean confirm = System.currentTimeMillis() < confirmUntil;
-        UI.button(sx + 56, by + 3, 52, 16, confirm ? "§cSûr ?" : "Reset", confirm, () -> {
-            if (System.currentTimeMillis() < confirmUntil) {
-                RateMod.resetSessions();
-                confirmUntil = 0;
-            } else {
-                confirmUntil = System.currentTimeMillis() + 3000;
-            }
-        });
+        RateHud.Placed loot = null;
+        for (RateHud.Placed p : parts) if (p.key().equals("loot")) loot = p;
+        LootEditor.draw(UI, g, font, loot, screenW, screenH);
+        if (LootEditor.over(mouseX, mouseY)) tip = null;
 
-        if (!empty) g.text(font, "§8molette sur le HUD : faire défiler le loot", bx + 4, by + bh + 3, Ui.FAINT, true);
+        String t = tip != null ? tip : LINES.hint;
+        if (t != null) { // explication du bouton survolé, à côté de la souris
+            int tw = font.width(t) + 8, tx = Math.max(0, Math.min(mouseX + 8, screenW - tw)), ty = mouseY >= 18 ? mouseY - 17 : mouseY + 10;
+            Ui.round(g, tx, ty, tw, 13, 0xF8121620);
+            Ui.outline(g, tx, ty, tw, 13, Ui.BORDER_HOVER);
+            g.text(font, t, tx + 4, ty + 3, Ui.TEXT, false);
+        }
         UI.end();
     }
-
-    private static long confirmUntil;
 
     /**
      * Molette sur le HUD : fait défiler le loot des mobs, ou les trésors si la souris est sur leur partie.
@@ -87,6 +190,11 @@ final class InventoryHud {
      */
     static boolean scroll(double mx, double my, double amount) {
         RateConfig cfg = RateMod.config;
+        if (cfg.hudEnabled && RateHud.active() && !RateHud.inChest(Minecraft.getInstance()) && (LootEditor.over(mx, my) || LINES.overList(mx, my))) {
+            if (LootEditor.over(mx, my)) LootEditor.scroll(amount);
+            else LINES.scroll(amount);
+            return true;
+        }
         RateHud.Placed hit = null;
         for (RateHud.Placed p : RateHud.lastPlaced) {
             if (p.key().equals("loot") && mx >= p.x() && mx < p.x() + p.w() && my >= p.y() && my < p.y() + p.h()) hit = p;
@@ -119,11 +227,10 @@ final class InventoryHud {
 
     /** @return true si le clic a touché une option (il ne doit alors pas atteindre l'inventaire). */
     static boolean click(double x, double y) {
-        return RateMod.config.hudEnabled && RateHud.active() && !RateHud.inChest(Minecraft.getInstance()) && UI.click(x, y);
-    }
-
-    private static int indexOf(String[] arr, String v) {
-        for (int i = 0; i < arr.length; i++) if (arr[i].equals(v)) return i;
-        return 0;
+        mouseX = (int) x;
+        mouseY = (int) y;
+        pressed = RateMod.config.hudEnabled && RateHud.active() && !RateHud.inChest(Minecraft.getInstance()) 
+                && (!LINES.overList(x, y) && !LootEditor.over(x, y) && OptionsBar.click(x, y) || UI.click(x, y));
+        return pressed;
     }
 }

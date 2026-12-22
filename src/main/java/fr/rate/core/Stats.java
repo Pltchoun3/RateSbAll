@@ -145,20 +145,22 @@ public final class Stats {
 
     /** Lignes propres à la pêche (HUD et totaux). */
     public static List<String> fishingLines(Session s) {
-        return new ArrayList<>(fishingRows(s).values());
+        List<String> out = new ArrayList<>();
+        for (String l : fishingRows(s).values()) out.add(l.replace(COL, ' '));
+        return out;
     }
 
     /** Clé de la ligne (pour la masquer) → texte. */
     private static Map<String, String> fishingRows(Session s) {
         Map<String, String> out = new java.util.LinkedHashMap<>();
         double cpc = castsPerCatch(s);
-        out.put("g:castsPerCatch", "§bLancers/SC: §f" + (cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—"));
-        out.put("g:doubleHook", "§bDouble hook: §f" + s.get("doubleHooks") + " §7(" + String.format(java.util.Locale.ROOT, "%.1f%%", doubleHookPct(s)) + ")");
-        out.put("g:lootShare", "§bLoot share: §f" + s.get("lootShare") + " §7(" + fmt(perHour(s, "lootShare")) + "/h)");
-        out.put("g:cocooned", "§bCocooned: §f" + s.get("cocooned") + " §7(" + fmt(perHour(s, "cocooned")) + "/h)");
+        out.put("g:castsPerCatch", "§bLancers/SC:" + COL + "§f" + (cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—"));
+        out.put("g:doubleHook", "§bDouble hook:" + COL + "§f" + s.get("doubleHooks") + COL + "§7(" + String.format(java.util.Locale.ROOT, "%.1f%%", doubleHookPct(s)) + ")");
+        out.put("g:lootShare", "§bLoot share:" + COL + "§f" + s.get("lootShare") + COL + "§7(" + fmt(perHour(s, "lootShare")) + "/h)");
+        out.put("g:cocooned", "§bCocooned:" + COL + "§f" + s.get("cocooned") + COL + "§7(" + fmt(perHour(s, "cocooned")) + "/h)");
         long used = Costs.baitsUsed(s);
         if (used > 0 || baitLine != null) { // consommation réelle (stock du sac), pas un appât par lancer
-            out.put("g:baits", "§bAppâts utilisés: §f" + used + (s.get("casts") > 0 ? " §7/ " + s.get("casts") + " lancers" : ""));
+            out.put("g:baits", "§bAppâts utilisés:" + COL + "§f" + used + (s.get("casts") > 0 ? COL + "§7/ " + s.get("casts") + " lancers" : ""));
         }
         return out;
     }
@@ -278,6 +280,9 @@ public final class Stats {
         };
     }
 
+    /** Sépare les colonnes d'une ligne du HUD : la première est à gauche, les suivantes sont alignées à droite. */
+    public static final char COL = '\t';
+
     /** Style « liste » (façon SkyHanni / Feesh) : lignes « - 82x Objet  12M ». Réglé par le HUD avant de construire. */
     public static boolean listStyle;
     /** Appât en cours et stock restant (aperçu du slot 9 de la hotbar) ; null si inconnu. La ligne du HUD montre la consommation. */
@@ -327,16 +332,16 @@ public final class Stats {
         RateConfig hc = prices.config();
         Rows general = new Rows(hc, a);
         for (String k : a.hudKeys) {
-            general.add("g:" + k, "§e" + pretty(k) + ": §f" + s.get(k) + " §7(" + fmt(perHour(s, k)) + "/h)");
+            general.add("g:" + k, "§e" + pretty(k) + ":" + COL + "§f" + s.get(k) + COL + "§7(" + fmt(perHour(s, k)) + "/h)");
         }
         if ("fishing".equals(a.group)) fishingRows(s).forEach(general::add);
         if (showProfit) {
             Costs.Breakdown cost = Costs.of(s, prices.config(), prices);
             double profit = s.coins + prices.value(drops) - cost.total();
             int unpriced = prices.unpricedCount(drops);
-            general.add("g:profit", "§aProfit: §f" + fmt(profit) + " §7(" + fmt(profit / s.hours()) + "/h)");
-            if (s.coins > 0) general.add("g:coins", "§6Pièces: §f" + fmt(s.coins));
-            if (cost.total() > 0) general.add("g:costs", "§cCoûts: §f-" + fmt(cost.total()) + ("fishing".equals(a.group) ? " §8(appâts)" : " §8(quêtes + shurikens)"));
+            general.add("g:profit", "§aProfit:" + COL + "§f" + fmt(profit) + COL + "§7(" + fmt(profit / s.hours()) + "/h)");
+            if (s.coins > 0) general.add("g:coins", "§6Pièces:" + COL + "§f" + fmt(s.coins));
+            if (cost.total() > 0) general.add("g:costs", "§cCoûts:" + COL + "§f-" + fmt(cost.total()) + COL + ("fishing".equals(a.group) ? "§8(appâts)" : "§8(quêtes…)"));
             if (unpriced > 0) general.add("g:unpriced", "§8" + unpriced + " objet(s) sans prix");
             if (!prices.loaded()) general.add(null, "§8prix en chargement…");
         }
@@ -356,8 +361,8 @@ public final class Stats {
             long base = s.get(a.rateBase);
             for (Map.Entry<String, Long> e : sub) {
                 String color = rare.contains(e.getKey()) ? "§d" : "§f";
-                lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + " §8" + oneIn(e.getValue(), base)
-                        : color + pretty(e.getKey()) + ": §f" + e.getValue() + " §7(" + oneIn(e.getValue(), base) + ")");
+                lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + COL + "§8" + oneIn(e.getValue(), base)
+                        : color + pretty(e.getKey()) + ":" + COL + "§f" + e.getValue() + COL + "§7(" + oneIn(e.getValue(), base) + ")");
             }
             if (lines.lines.isEmpty()) lines.add(null, "§7—");
             cols.add(lines.column("§e§l" + pretty(a.rateBase), "mobs"));
@@ -432,16 +437,17 @@ public final class Stats {
             String item = d.getKey();
             long c = d.getValue();
             String shown = item.length() > 20 ? item.substring(0, 19) + "…" : item;
+            String color = prices.rarityCode(item);
             Prices.Quote q = prices.quote(item);
             if (listStyle) { // « - 82x Glistening Scale  12M »
-                StringBuilder l = new StringBuilder("§7- §f").append(c).append("x §b").append(shown);
-                if (q.known()) l.append(" §6").append(fmt(q.price() * c));
+                StringBuilder l = new StringBuilder("§7- §f").append(c).append("x ").append(color).append(shown);
+                if (q.known()) l.append(COL).append("§6").append(fmt(q.price() * c));
                 lines.add("loot:" + item, l.toString());
                 continue;
             }
-            StringBuilder l = new StringBuilder("§b").append(shown).append(" §fx").append(c)
-                    .append(" §7").append(oneIn(c, s.get(a.sourceOf(item))));
-            if (q.known()) l.append(" §a").append(fmt(q.price() * c));
+            StringBuilder l = new StringBuilder(color).append(shown).append(COL).append("§fx").append(c)
+                    .append(COL).append("§7").append(oneIn(c, s.get(a.sourceOf(item))));
+            if (q.known()) l.append(COL).append("§a").append(fmt(q.price() * c));
             lines.add("loot:" + item, l.toString());
         }
         if (list.isEmpty()) lines.add(null, "§7—");
@@ -452,7 +458,7 @@ public final class Stats {
         List<String> out = new ArrayList<>();
         for (Column c : hudColumns(a, s, prices, true, true, true)) {
             out.add(c.title());
-            out.addAll(c.lines());
+            for (String l : c.lines()) out.add(l.replace(COL, ' '));
         }
         return out;
     }

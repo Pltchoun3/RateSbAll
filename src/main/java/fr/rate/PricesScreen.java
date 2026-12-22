@@ -17,15 +17,21 @@ import java.util.TreeSet;
 
 /**
  * /rate prices : tous les loots de l'activité, avec la source du prix au choix
- * (Auto, Bazaar, AH, NPC, Manuel, Ignoré). Liste défilante ; prix manuel dans le champ du bas.
+ * (Auto, Bazaar, AH, NPC, Manuel, Ignoré), et un champ « Mon prix » sur chaque ligne. L'onglet « Tous » réunit tous les drops.
  */
 public class PricesScreen extends BaseScreen {
     private static final int ROW_H = 20;
     private static String current = "diana";
 
     private int scroll = 0;
-    private String selected;
-    private EditBox manualBox;
+    /** Onglet « Tous » : les drops de toutes les activités et des minions. */
+    private static final String ALL = "*";
+    private static final int MAX_ROWS = 40;
+    /** Un champ « Mon prix » par ligne visible, et l'objet auquel il est attaché en ce moment. */
+    private final EditBox[] boxes = new EditBox[MAX_ROWS];
+    private final String[] bound = new String[MAX_ROWS];
+    private boolean binding;
+    private long clearConfirm;
     private EditBox searchBox;
     private static String search = "";
     private int listX, listY, listW, listH;
@@ -36,7 +42,7 @@ public class PricesScreen extends BaseScreen {
 
     public PricesScreen(Screen parent, String activityId) {
         super("Rate — prix", parent);
-        if (activityId != null && RateMod.config.activity(activityId) != null) current = activityId;
+        if (activityId != null && (ALL.equals(activityId) || RateMod.config.activity(activityId) != null)) current = activityId;
     }
 
     @Override
@@ -52,32 +58,49 @@ public class PricesScreen extends BaseScreen {
     private void pick(String id) {
         current = id;
         scroll = 0;
-        selected = null;
+        unfocusRow();
+    }
+
+    /** Activité qui donne cet objet (pour l'animation), dans l'onglet « Tous ». */
+    private static RateConfig.Activity owner(String item) {
+        if (!ALL.equals(current)) return activity();
+        for (RateConfig.Activity a : RateMod.config.activities) if (a.knownLoot.contains(item)) return a;
+        return activity();
     }
 
     private static List<String> items() {
-        RateConfig.Activity a = activity();
         TreeSet<String> set = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (ALL.equals(current)) {
+            for (RateConfig.Activity a : RateMod.config.activities) collect(a, set);
+            for (var l : RateMod.minions.ledgers()) for (var d : l.days) set.addAll(d.items.keySet());
+            set.addAll(List.of("Chili Pepper", "Crude Gabagool", "Very Crude Gabagool"));
+        } else {
+            collect(activity(), set);
+        }
+        return new ArrayList<>(set);
+    }
+
+    private static void collect(RateConfig.Activity a, TreeSet<String> set) {
         set.addAll(a.knownLoot);
         for (Session s : RateMod.history.of(a.id)) set.addAll(s.drops.keySet());
         for (Session s : RateMod.tracker.openSessions()) if (s.activity.equals(a.id)) set.addAll(s.drops.keySet());
-        return new ArrayList<>(set);
     }
 
     @Override
     protected void init() {
-        int margin = Math.max(6, Math.min(24, width / 30));
-        int bx = margin + 10 + 150, by = height - margin - 8 - 16;
-        manualBox = new EditBox(font, bx + 4, by + 4, 90, 10, Component.literal("Prix"));
-        manualBox.setBordered(false);
-        manualBox.setMaxLength(16);
-        manualBox.setResponder(text -> {
-            if (selected == null) return;
-            RateConfig.ItemPrice p = RateMod.config.itemPrice(selected);
-            p.manual = parsePrice(text);
-        });
-        manualBox.visible = false;
-        addRenderableWidget(manualBox);
+        java.util.Arrays.fill(bound, null);
+        for (int i = 0; i < MAX_ROWS; i++) {
+            int row = i;
+            EditBox b = new EditBox(font, 0, 0, 62, 10, Component.literal("Mon prix"));
+            b.setBordered(false);
+            b.setMaxLength(16);
+            b.setResponder(text -> {
+                if (!binding && bound[row] != null) setPrice(bound[row], text);
+            });
+            b.visible = false;
+            boxes[i] = b;
+            addRenderableWidget(b);
+        }
 
         searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal("Recherche"));
         searchBox.setBordered(false);
@@ -90,37 +113,63 @@ public class PricesScreen extends BaseScreen {
         addRenderableWidget(searchBox);
     }
 
-    private void select(String item) {
-        selected = item;
+    /** Prix tapé : utilisé tout de suite. Champ vidé : retour au prix automatique. Texte illisible : rien ne change. */
+    private static void setPrice(String item, String text) {
         RateConfig.ItemPrice p = RateMod.config.itemPrice(item);
-        manualBox.setValue(p.manual > 0 ? String.valueOf((long) p.manual) : "");
+        if (text.isBlank()) {
+            p.manual = 0;
+            p.source = Prices.Source.AUTO.name();
+            return;
+        }
+        double v = Prices.parseTyped(text);
+        if (v <= 0) return;
+        p.manual = v;
+        p.source = Prices.Source.MANUAL.name();
     }
 
-    /** Accepte "1500000", "1.5m", "250k", "1,2b". */
+    private static boolean mine(String item) {
+        RateConfig.ItemPrice p = RateMod.config.itemPrices.get(item);
+        return p != null && p.manual > 0 && Prices.Source.parse(p.source) == Prices.Source.MANUAL;
+    }
+
+    private void blur(EditBox b) {
+        setFocused(null);
+        b.setFocused(false);
+    }
+
+    private void unfocusRow() {
+        for (EditBox b : boxes) if (b != null && b.isFocused()) blur(b);
+        java.util.Arrays.fill(bound, null);
+    }
+
+    /** Attache le champ de cette ligne à l'objet affiché (la liste a défilé, changé d'onglet ou de recherche). */
+    private void bind(int row, String item) {
+        EditBox b = boxes[row];
+        String want = mine(item) ? Prices.typed(RateMod.config.itemPrice(item).manual) : "";
+        boolean same = item.equals(bound[row]);
+        if (same && (b.isFocused() || b.getValue().equals(want))) return;
+        if (!same && b.isFocused()) blur(b);
+        bound[row] = item;
+        binding = true;
+        b.setValue(want);
+        binding = false;
+    }
+
+    /** Accepte "1500000", "1.5m", "250k", "1,2b" ; 0 si illisible. */
     static double parsePrice(String text) {
-        String t = text.trim().toLowerCase().replace(',', '.').replace(" ", "");
-        if (t.isEmpty()) return 0;
-        double mult = 1;
-        char last = t.charAt(t.length() - 1);
-        if (last == 'k') mult = 1e3;
-        else if (last == 'm') mult = 1e6;
-        else if (last == 'b') mult = 1e9;
-        if (mult > 1) t = t.substring(0, t.length() - 1);
-        try {
-            return Double.parseDouble(t) * mult;
-        } catch (NumberFormatException e) {
-            return 0;
-        }
+        return Math.max(0, Prices.parseTyped(text));
     }
 
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         // groupe (Diana / Slayer / Fishing), puis boss ou lieu de pêche + état du scan de l'AH
         RateConfig.Activity cur = activity();
+        boolean all = ALL.equals(current);
         String[] groups = {null, "slayer", "fishing"};
-        int gsel = cur.group == null ? 0 : "slayer".equals(cur.group) ? 1 : 2;
-        ui.segmented(x, y, 210, new String[]{"Diana", "Slayer", "Fishing"}, gsel, i -> {
-            if (i == 0) pick("diana");
+        int gsel = all ? 3 : cur.group == null ? 0 : "slayer".equals(cur.group) ? 1 : 2;
+        ui.segmented(x, y, 210, new String[]{"Diana", "Slayer", "Fishing", "Tous"}, gsel, i -> {
+            if (i == 3) pick(ALL);
+            else if (i == 0) pick("diana");
             else {
                 List<RateConfig.Activity> grp = HubScreen.group(groups[i]);
                 if (!grp.isEmpty()) pick(grp.get(0).id);
@@ -128,7 +177,7 @@ public class PricesScreen extends BaseScreen {
         });
         int tx = x;
         int rowY = y + 20;
-        if (cur.group != null) {
+        if (!all && cur.group != null) {
             List<RateConfig.Activity> grp = HubScreen.group(cur.group);
             int space = x + w - tx;
             for (RateConfig.Activity o : grp) {
@@ -157,55 +206,74 @@ public class PricesScreen extends BaseScreen {
             items.removeIf(i -> !i.toLowerCase(java.util.Locale.ROOT).contains(q));
         }
         listX = x;
-        int top = cur.group != null ? 42 : 22;
+        int top = !all && cur.group != null ? 42 : 22;
         listY = y + top;
         listW = w;
         listH = h - top - 26;
         Ui.card(g, listX, listY, listW, listH);
 
         // en-têtes
-        int cName = listX + 26, cSrc = listX + listW - 290, cAnim = cSrc + 148, cPrice = listX + listW - 10;
+        int srcW = 112, cName = listX + 26, cSrc = listX + listW - 322, cAnim = cSrc + srcW + 8, cMine = cAnim + 50, cPrice = listX + listW - 10;
         g.text(font, "Anim.", cAnim, listY + 5, Ui.FAINT, false);
         g.text(font, "Objet", cName, listY + 5, Ui.FAINT, false);
         g.text(font, "Source", cSrc, listY + 5, Ui.FAINT, false);
-        Ui.right(g, font, "Prix unitaire", cPrice, listY + 5, Ui.FAINT);
+        g.text(font, "Mon prix", cMine, listY + 5, Ui.ACCENT, false);
+        Ui.right(g, font, "Prix utilisé", cPrice, listY + 5, Ui.FAINT);
         g.fill(listX + 6, listY + 15, listX + listW - 6, listY + 16, Ui.BORDER);
 
         if (items.isEmpty()) g.text(font, "Aucun objet ne correspond à « " + search.trim() + " »", listX + 26, listY + 24, Ui.FAINT, false);
-        int visible = Math.max(1, (listH - 20) / ROW_H);
+        int visible = Math.min(MAX_ROWS, Math.max(1, (listH - 20) / ROW_H));
         scroll = Math.max(0, Math.min(scroll, Math.max(0, items.size() - visible)));
-        int ry = listY + 18;
+        int ry = listY + 18, used = 0;
         for (int i = scroll; i < items.size() && i < scroll + visible; i++) {
             String item = items.get(i);
-            boolean sel = item.equals(selected);
+            int row = used++;
+            bind(row, item);
+            EditBox box = boxes[row];
+            boolean sel = box.isFocused();
             boolean over = ui.hover(listX + 2, ry, listW - 4, ROW_H);
             if (sel) Ui.round(g, listX + 3, ry, listW - 6, ROW_H - 1, Ui.ACCENT_BG);
             else if (over) Ui.round(g, listX + 3, ry, listW - 6, ROW_H - 1, Ui.CARD_HOVER);
-            ui.area(listX + 2, ry, cSrc - listX - 8, ROW_H, () -> select(item));
-
             ItemIcons.draw(g, item, 0x808080, listX + 6, ry + 1);
             g.text(font, Ui.ellipsis(font, item, cSrc - cName - 8), cName, ry + 6, sel ? Ui.ACCENT : Ui.TEXT, false);
 
-            RateConfig.ItemPrice setting = RateMod.config.itemPrice(item);
-            Prices.Source src = Prices.Source.parse(setting.source);
+            Prices.Source src = RateMod.prices.sourceFor(item);
             // animation pour cet objet : clic = forcer l'inverse de l'état actuel (re-clic = retour à l'automatique)
-            boolean anim = fr.rate.core.RareDrops.wouldAnimate(item, activity(), RateMod.prices);
+            boolean anim = fr.rate.core.RareDrops.wouldAnimate(item, owner(item), RateMod.prices);
             Boolean forced = RateMod.config.itemAnimation.get(item);
             ui.toggle(cAnim, ry + 3, 26, "", anim, () -> {
                 if (forced != null) RateMod.config.itemAnimation.remove(item);
                 else RateMod.config.itemAnimation.put(item, !anim);
             });
             if (forced != null) g.text(font, "§8✎", cAnim + 30, ry + 6, Ui.FAINT, false);
-            ui.button(cSrc, ry + 2, 140, 15, src.label, src != Prices.Source.AUTO, () -> {
-                setting.source = Prices.Source.parse(setting.source).next().name();
-                select(item);
+            ui.button(cSrc, ry + 2, srcW, 15, Ui.ellipsis(font, src.label, srcW - 8), src != Prices.Source.AUTO, () -> {
+                RateConfig.ItemPrice setting = RateMod.config.itemPrice(item);
+                Prices.Source next = src.next();
+                if (next == Prices.Source.MANUAL && setting.manual <= 0) next = next.next(); // « Manuel » s'active en tapant un prix
+                setting.source = next.name();
+                unfocusRow();
             });
+
+            // mon prix : à taper directement ; vide = automatique
+            boolean bad = !box.getValue().isBlank() && Prices.parseTyped(box.getValue()) <= 0;
+            Ui.field(g, cMine, ry + 2, 72, 15, sel);
+            if (bad) Ui.outline(g, cMine, ry + 2, 72, 15, 0xFFFF5555);
+            box.setX(cMine + 5);
+            box.setY(ry + 6);
+            box.setWidth(64);
+            box.visible = true;
+            if (box.getValue().isEmpty() && !sel) g.text(font, "auto", cMine + 5, ry + 6, Ui.FAINT, false);
 
             Prices.Quote q = RateMod.prices.quote(item);
             String price = q.source() == Prices.Source.NONE ? "§8ignoré"
                     : q.known() ? "§a" + Stats.fmt(q.price()) + " §8" + q.source().tag : "§cinconnu";
             Ui.right(g, font, price, cPrice, ry + 6, Ui.TEXT);
             ry += ROW_H;
+        }
+        for (int i = used; i < MAX_ROWS; i++) { // lignes non affichées
+            if (boxes[i].isFocused()) blur(boxes[i]);
+            boxes[i].visible = false;
+            bound[i] = null;
         }
         // barre de défilement
         if (items.size() > visible) {
@@ -215,19 +283,27 @@ public class PricesScreen extends BaseScreen {
             Ui.round(g, listX + listW - 5, thumbY, 3, thumbH, Ui.BORDER_HOVER);
         }
 
-        // bas : prix manuel de l'objet sélectionné
+        // bas : aide, et retour aux prix automatiques
         int by = y + h - 16;
-        boolean manual = selected != null
-                && Prices.Source.parse(RateMod.config.itemPrice(selected).source) == Prices.Source.MANUAL;
-        manualBox.visible = manual;
-        if (manual) {
-            g.text(font, Ui.ellipsis(font, selected, 140) + " :", x, by + 4, Ui.TEXT, false);
-            Ui.field(g, x + 150, by, 98, 16, manualBox.isFocused());
-            g.text(font, "§8250k · 1.5m · 2b", x + 256, by + 4, Ui.FAINT, false);
-        } else {
-            g.text(font, "Auto = Bazaar, sinon AH (lowest BIN), sinon NPC. Choisis « Manuel » pour taper ton propre prix.",
-                    x, by + 4, Ui.FAINT, false);
+        List<String> typed = new ArrayList<>();
+        for (String i : items) if (mine(i)) typed.add(i);
+        int right = 0;
+        if (!typed.isEmpty()) {
+            boolean confirm = System.currentTimeMillis() < clearConfirm;
+            String label = confirm ? "§cConfirmer ?" : "Effacer mes prix (" + typed.size() + ")";
+            right = font.width(label) + 14;
+            ui.button(x + w - right, by, right, 16, label, false, () -> {
+                if (System.currentTimeMillis() < clearConfirm) {
+                    for (String i : typed) setPrice(i, "");
+                    unfocusRow();
+                    clearConfirm = 0;
+                } else {
+                    clearConfirm = System.currentTimeMillis() + 3000;
+                }
+            });
         }
+        g.text(font, Ui.ellipsis(font, "« Mon prix » : tape 250k, 1.5m ou 2b (par objet). Vide = prix automatique.", w - right - 8),
+                x, by + 4, Ui.FAINT, false);
     }
 
     @Override

@@ -40,7 +40,7 @@ final class InventoryWatch {
 
         Object screen = mc.gui.screen();
         boolean container = screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>;
-        boolean own = container && screen.getClass().getSimpleName().equals("InventoryScreen");
+        boolean own = RateHud.isInventory(screen);
         Map<String, Long> got = PICKUPS.update(counts, fr.rate.core.FishingData.get().silent, container && !own, own, mc.level, now);
         if (!got.isEmpty()) RateMod.tracker.onPickup(got, now);
     }

@@ -34,12 +34,20 @@ public class RateConfig {
     public boolean slayerRoulette = true;
     /** Sea creatures dont le message de capture est caché dans le chat (toujours comptées). */
     public java.util.Set<String> hiddenCatches = new java.util.LinkedHashSet<>();
-    /** Autres mods dont on garde les animations de drop ({@link OtherMods}) ; les autres sont coupées au lancement. */
+    /**
+     * Couper au lancement les animations de drop des autres mods. Absent = pas encore choisi : rien n'est coupé,
+     * sauf si Rate le faisait déjà (anciennes versions) — voir {@link OtherMods#enabled}.
+     */
+    public Boolean muteOtherMods;
+    /** Quand la coupure est activée : les mods dont on garde quand même les animations ({@link OtherMods}). */
     public java.util.Set<String> keepAnimations = new java.util.LinkedHashSet<>();
     /** Les mesures faussées par les piles vendues par l'entonnoir ont été remises à zéro. */
     public boolean minionHopperFixed;
     /** Animation des drops : centre de l'objet (en part de l'écran, 0 à 1) et taille. Se règle dans l'éditeur des HUD. */
     public float animX = 0.5f, animY = 0.36f, animScale = 1f;
+    /** Barre d'options du HUD dans l'inventaire : place (-1 = automatique, sous le HUD) et taille. Se règle dans l'éditeur. */
+    public int barX = -1, barY = -1;
+    public float barScale = 1f;
     /** Durée du défilement de la roulette. */
     public int rouletteMs = 5000;
     public int hudX = 4;

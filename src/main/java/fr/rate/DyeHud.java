@@ -32,7 +32,7 @@ public final class DyeHud {
         Minecraft mc = Minecraft.getInstance();
         RateConfig cfg = RateMod.config;
         if (!cfg.dyeHudEnabled || !RateHud.active() || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen
-                || RateHud.tabHeld(mc) || RateHud.inChest(mc)) return;
+                || RateHud.tabHeld(mc) || RateHud.inStorage(mc)) return;
         List<DyeTracking.Row> rows = rows();
         if (rows.isEmpty()) return;
         draw(g, rows, cfg.dyeHudX, cfg.dyeHudY, false);

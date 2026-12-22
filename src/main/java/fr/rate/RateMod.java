@@ -190,12 +190,14 @@ public class RateMod implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (!(screen instanceof AbstractContainerScreen<?>)) return;
             MinionWatch.onScreenInit(client, screen);
+            InventoryHud.reset();
             ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
                 InventoryHud.render(g, mouseX, mouseY, s.width, s.height);
                 MinionMenuHud.render(g, mouseX, mouseY, s.width, s.height);
             });
             ScreenMouseEvents.allowMouseClick(screen).register((s, click) ->
                     !MinionMenuHud.click(click.x(), click.y()) && !InventoryHud.click(click.x(), click.y()));
+            ScreenMouseEvents.allowMouseRelease(screen).register((s, click) -> !InventoryHud.release());
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
                     !InventoryHud.scroll(mouseX, mouseY, vertical));
         });
@@ -222,6 +224,22 @@ public class RateMod implements ClientModInitializer {
             String id = a.id;
             c.then(literal(id).executes(ctx -> {
                 pendingTest = () -> RareDropAnimation.test(id);
+                return 1;
+            }));
+        }
+        return c;
+    }
+
+    /** /rate testdye, ou /rate testdye <dye> (ex. brick_red). */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> dyeCommand() {
+        com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> c = literal("testdye");
+        c.executes(ctx -> {
+            pendingTest = () -> RareDropAnimation.testDye(null);
+            return 1;
+        });
+        for (DyeCalc.Dye d : DyeCalc.dyes()) {
+            c.then(literal(d.name().replace(" Dye", "").toLowerCase(java.util.Locale.ROOT).replace(' ', '_')).executes(ctx -> {
+                pendingTest = () -> RareDropAnimation.testDye(d.name());
                 return 1;
             }));
         }
@@ -256,6 +274,7 @@ public class RateMod implements ClientModInitializer {
                     return 1;
                 }))
                 .then(rouletteCommand())
+                .then(dyeCommand())
                 .then(literal("icons").executes(ctx -> {
                     ctx.getSource().sendFeedback(msg("Liste des items Hypixel : §f" + prices.itemsStatus()));
                     for (DyeCalc.Dye d : DyeCalc.dyes()) {

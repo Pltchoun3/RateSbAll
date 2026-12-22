@@ -325,17 +325,35 @@ public class Prices {
         return rarities;
     }
 
-    public int rarityColor(String name) {
+    /** Rareté de l'objet (« EPIC »…), vide si inconnue. */
+    public String rarity(String name) {
         Look l = looks.get(name);
-        String t = l == null || l.tier() == null ? rarities().getOrDefault(name, "") : l.tier();
-        return switch (t) {
+        return l == null || l.tier() == null ? rarities().getOrDefault(name, "") : l.tier();
+    }
+
+    /** Code couleur du jeu pour cette rareté ; bleu clair si elle est inconnue. */
+    public String rarityCode(String name) {
+        return switch (rarity(name)) {
+            case "COMMON" -> "§f";
+            case "UNCOMMON" -> "§a";
+            case "RARE" -> "§9";
+            case "EPIC" -> "§5";
+            case "LEGENDARY" -> "§6";
+            case "MYTHIC" -> "§d";
+            case "SPECIAL", "VERY SPECIAL", "VERY_SPECIAL" -> "§c";
+            default -> "§b";
+        };
+    }
+
+    public int rarityColor(String name) {
+        return switch (rarity(name)) {
             case "COMMON" -> 0xFFFFFF;
             case "UNCOMMON" -> 0x55FF55;
             case "RARE" -> 0x5555FF;
             case "EPIC" -> 0xAA00AA;
             case "MYTHIC" -> 0xFF55FF;
             case "DIVINE" -> 0x55FFFF;
-            case "SPECIAL", "VERY_SPECIAL" -> 0xFF5555;
+            case "SPECIAL", "VERY SPECIAL", "VERY_SPECIAL" -> 0xFF5555;
             default -> 0xFFAA00;
         };
     }
@@ -426,6 +444,39 @@ public class Prices {
             }
             case NONE -> new Quote(0, source);
         };
+    }
+
+    private static final java.util.regex.Pattern THOUSANDS = java.util.regex.Pattern.compile("\\d{1,3}([.,]\\d{3})+");
+
+    /** Prix tapé à la main : « 1500000 », « 1 500 000 », « 1,500,000 », « 1.5m », « 250k », « 1,2b ». -1 si illisible. */
+    public static double parseTyped(String text) {
+        String t = text.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[\\s\u00A0\u202F_]", "");
+        if (t.isEmpty()) return -1;
+        double mult = switch (t.charAt(t.length() - 1)) {
+            case 'k' -> 1e3;
+            case 'm' -> 1e6;
+            case 'b' -> 1e9;
+            default -> 1;
+        };
+        if (mult > 1) t = t.substring(0, t.length() - 1);
+        else if (THOUSANDS.matcher(t).matches()) t = t.replaceAll("[.,]", "");
+        t = t.replace(',', '.');
+        return t.matches("\\d+(\\.\\d*)?|\\.\\d+") ? Double.parseDouble(t) * mult : -1;
+    }
+
+    /** L'inverse : 1500000 → « 1.5m », sans rien arrondir. */
+    public static String typed(double v) {
+        java.math.BigDecimal d = java.math.BigDecimal.valueOf(v);
+        String suffix = "";
+        for (Object[] u : new Object[][]{{1e9, "b"}, {1e6, "m"}, {1e3, "k"}}) {
+            java.math.BigDecimal q = d.divide(java.math.BigDecimal.valueOf((Double) u[0]));
+            if (v >= (Double) u[0] && q.stripTrailingZeros().scale() <= 3) {
+                d = q;
+                suffix = (String) u[1];
+                break;
+            }
+        }
+        return d.stripTrailingZeros().toPlainString() + suffix;
     }
 
     public double price(String item) {

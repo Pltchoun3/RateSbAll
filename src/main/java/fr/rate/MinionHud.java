@@ -24,7 +24,7 @@ public final class MinionHud {
     public static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         RateConfig cfg = RateMod.config;
-        if (!cfg.minionHudEnabled || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen || RateHud.tabHeld(mc) || RateHud.inChest(mc)) return;
+        if (!cfg.minionHudEnabled || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen || RateHud.tabHeld(mc) || RateHud.inStorage(mc)) return;
         List<MinionScan.Group> groups = MinionScan.groups;
         if (groups.isEmpty()) return;
         draw(g, groups, MinionScan.nearby.size(), MinionScan.totalNet, MinionScan.totalFuel, MinionScan.anyEstimate,

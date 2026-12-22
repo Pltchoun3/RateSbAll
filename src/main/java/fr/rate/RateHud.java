@@ -21,7 +21,51 @@ public final class RateHud {
 
     /** Un morceau de texte placé dans la boîte (coordonnées avant mise à l'échelle). */
     /** @param keys clé de chaque ligne ("part" pour le titre), null si elle ne se masque pas ; {@code activity} = à qui sont ces lignes */
-    record Piece(int dx, int dy, List<String> lines, List<String> keys, RateConfig.Activity activity) {}
+    /** @param cols bord droit de chaque colonne après la première, compté depuis dx ; {@code width} : la ligne la plus longue */
+    record Piece(int dx, int dy, List<String> lines, List<String> keys, RateConfig.Activity activity, int[] cols, int width) {}
+
+    private static final int COL_GAP = 6;
+
+    /** Largeur d'un texte ; le gras compte pour 1 px de plus par lettre, même si un mod de police l'oublie. */
+    static int textWidth(Font font, String s) {
+        int bold = 0, chars = 0;
+        boolean b = false;
+        StringBuilder plain = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '§' && i + 1 < s.length()) {
+                char k = s.charAt(++i);
+                if (k == 'l') b = true;
+                else if ("0123456789abcdefr".indexOf(k) >= 0) b = false;
+                continue;
+            }
+            plain.append(c);
+            chars++;
+            if (b) bold++;
+        }
+        return bold == 0 ? font.width(s) : Math.max(font.width(s), font.width(plain.toString()) + bold);
+    }
+
+    static Piece piece(Font font, int dx, int dy, List<String> lines, List<String> keys, RateConfig.Activity activity) {
+        int[] max = new int[8];
+        int n = 0, free = 0;
+        for (String l : lines) {
+            String[] c = l.split(String.valueOf(Stats.COL), -1);
+            if (c.length == 1) { // titre ou texte seul : n'élargit pas les colonnes
+                free = Math.max(free, textWidth(font, l));
+                continue;
+            }
+            n = Math.max(n, c.length - 1);
+            for (int i = 0; i < c.length; i++) max[i] = Math.max(max[i], textWidth(font, c[i]));
+        }
+        int[] cols = new int[n];
+        int x = max[0];
+        for (int i = 0; i < n; i++) {
+            if (max[i + 1] > 0) x += COL_GAP + max[i + 1];
+            cols[i] = x;
+        }
+        return new Piece(dx, dy, lines, keys, activity, cols, Math.max(free, n == 0 ? 0 : x));
+    }
 
     /** Colonnes d'une session et l'activité à laquelle elles appartiennent. */
     record Block(RateConfig.Activity activity, List<Stats.Column> columns) {}
@@ -44,7 +88,7 @@ public final class RateHud {
         Minecraft mc = Minecraft.getInstance();
         if (!RateMod.config.hudEnabled || !active() || mc.gui.hud.isHidden() || mc.gui.screen() instanceof RateScreen
                 || mc.gui.screen() instanceof HudEditorScreen || tabHeld(mc)
-                || mc.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) return;
+                || inStorage(mc) || ownInventory(mc)) return; // dans ton inventaire, c'est InventoryHud qui le dessine
         drawParts(g, false, false, false);
     }
 
@@ -107,8 +151,9 @@ public final class RateHud {
                 if (!c.kind().equals(key)) continue;
                 List<String> lines = with(c.title(), c.lines()), keys = with("part", c.keys());
                 if (lines.size() > limit + 1) lines = new ArrayList<>(lines.subList(0, limit + 1));
-                pieces.add(new Piece(PAD, y, lines, keys, block.activity()));
-                maxW = Math.max(maxW, textWidth(font, lines) + PAD * 2);
+                Piece piece = piece(font, PAD, y, lines, keys, block.activity());
+                pieces.add(piece);
+                maxW = Math.max(maxW, piece.width() + PAD * 2);
                 y += lines.size() * lineH + BLOCK_GAP;
             }
         }
@@ -116,10 +161,24 @@ public final class RateHud {
         return new Layout(pieces, maxW, y - BLOCK_GAP + PAD - 1);
     }
 
-    /** Un coffre ou un menu est ouvert (tout sauf ton propre inventaire) : aucun HUD de Rate, sauf le panneau du minion. */
+    /** Coffre, enderchest, sac à dos ou minion ouvert : aucun HUD de Rate, sauf le panneau du minion. */
+    static boolean inStorage(Minecraft mc) {
+        return inChest(mc) && mc.gui.screen().getTitle() != null && fr.rate.core.Menus.isStorage(mc.gui.screen().getTitle().getString());
+    }
+
+    private static boolean ownInventory(Minecraft mc) {
+        return isInventory(mc.gui.screen());
+    }
+
+    /** Un coffre ou un menu est ouvert (tout sauf ton propre inventaire). */
     static boolean inChest(Minecraft mc) {
         Object s = mc.gui.screen();
-        return s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && !s.getClass().getSimpleName().equals("InventoryScreen");
+        return s instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && !isInventory(s);
+    }
+
+    /** Ton propre inventaire, y compris celui d'un autre mod qui le remplace (SkyblockInventoryScreen de Skyblocker). */
+    static boolean isInventory(Object screen) {
+        return screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen;
     }
 
     /** Tab enfoncé : on laisse toute la place à la liste des joueurs. */
@@ -188,12 +247,6 @@ public final class RateHud {
         return l;
     }
 
-    private static int textWidth(Font font, List<String> lines) {
-        int w = 0;
-        for (String l : lines) w = Math.max(w, font.width(l));
-        return w;
-    }
-
     /** (x, y) = coin haut-gauche de la boîte à l'écran. */
     static void draw(GuiGraphicsExtractor g, Layout layout, int x, int y, float scale, boolean forceBackground) {
         RateConfig cfg = RateMod.config;
@@ -219,14 +272,18 @@ public final class RateHud {
         }
         if ("CARDS".equals(style)) { // filet doré sous les titres
             for (Piece p : layout.pieces()) {
-                int tw = 0;
-                for (String l : p.lines()) tw = Math.max(tw, font.width(l));
+                int tw = p.width();
                 g.fill(p.dx(), p.dy() + lineH - 1, p.dx() + tw, p.dy() + lineH, 0x60FFB020);
             }
         }
         for (Piece p : layout.pieces()) {
             for (int i = 0; i < p.lines().size(); i++) {
-                g.text(font, p.lines().get(i), p.dx(), p.dy() + i * lineH, 0xFFFFFFFF, true);
+                String[] c = p.lines().get(i).split(String.valueOf(Stats.COL), -1);
+                int ty = p.dy() + i * lineH;
+                g.text(font, c[0], p.dx(), ty, 0xFFFFFFFF, true);
+                for (int k = 1; k < c.length; k++) { // chiffres alignés à droite de leur colonne
+                    if (!c[k].isEmpty()) g.text(font, c[k], p.dx() + p.cols()[k - 1] - font.width(c[k]), ty, 0xFFFFFFFF, true);
+                }
             }
         }
         g.pose().popMatrix();

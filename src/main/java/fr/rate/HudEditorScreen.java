@@ -132,6 +132,25 @@ public class HudEditorScreen extends Screen {
         public String name() { return "Animation"; }
     };
 
+    /** Barre d'options affichée dans l'inventaire (portée, tri, nombre d'objets, reset). */
+    private final Box optionsBox = new Box() {
+        private OptionsBar.Spot spot() { return OptionsBar.spot(font, current, width, height); }
+        public int x() { return spot().x(); }
+        public int y() { return spot().y(); }
+        public void move(int x, int y) { cfg().barX = Math.max(0, x); cfg().barY = Math.max(0, y); }
+        public float scale() { return cfg().barScale; }
+        public void setScale(float s) {
+            OptionsBar.Spot at = spot(); // fixée à sa place actuelle : elle ne saute pas en changeant de taille
+            cfg().barX = at.x();
+            cfg().barY = at.y();
+            cfg().barScale = s;
+        }
+        public int w() { return spot().w(); }
+        public int h() { return spot().h(); }
+        public void draw(GuiGraphicsExtractor g) { OptionsBar.draw(g, font, spot(), -9999, -9999, null); }
+        public String name() { return "Barre"; }
+    };
+
     private Box selected = rates;
     private boolean dragging;
     private double grabX, grabY;
@@ -151,6 +170,7 @@ public class HudEditorScreen extends Screen {
         for (PartBox p : List.of(general, mobs, loot)) if (p.visible()) out.add(p);
         if (cfg().dyeHudEnabled) out.add(dyes);
         if (cfg().minionHudEnabled) out.add(minionBox);
+        if (cfg().hudEnabled) out.add(optionsBox); // au-dessus : petite, elle doit rester facile à attraper
         return out;
     }
 
@@ -177,6 +197,9 @@ public class HudEditorScreen extends Screen {
         cfg().minionHudY = d.minionHudY;
         cfg().minionHudScale = d.minionHudScale;
         cfg().minionHudEnabled = d.minionHudEnabled;
+        cfg().barX = d.barX;
+        cfg().barY = d.barY;
+        cfg().barScale = d.barScale;
         cfg().animX = d.animX;
         cfg().animY = d.animY;
         cfg().animScale = d.animScale;
@@ -240,18 +263,18 @@ public class HudEditorScreen extends Screen {
         int r3 = ty + 43;
         activityPicker(g, tx + 8, r3);
         int n = cfg().hudHidden.size();
-        ui.button(tx + tw - 8 - 126, r3, 126, 16, "Lignes masquées (" + n + ")", listOpen, () -> listOpen = !listOpen);
+        ui.button(tx + tw - 8 - 126, r3, 126, 16, "Lignes masquées (" + n + ")", lines.open, () -> lines.open = !lines.open);
 
         int r4 = ty + 62;
         ui.button(tx + tw - 116, r4, 50, 16, "Réinit.", false, () -> { reset(); refresh(); });
         ui.button(tx + tw - 58, r4, 50, 16, "Terminé", true, this::onClose);
         int hw = tw - 8 - 124;
-        if (hint != null) {
-            g.text(font, fr.rate.ui.Ui.ellipsis(font, hint, hw), tx + 8, r4 + 4, 0xFFFF8080, false);
-        } else if (lastHidden != null && cfg().hudHidden.contains(lastHidden)) {
-            String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lastHidden) + " » masqué", hw - 56);
+        if (lines.hint != null) {
+            g.text(font, fr.rate.ui.Ui.ellipsis(font, lines.hint, hw), tx + 8, r4 + 4, 0xFFFF8080, false);
+        } else if (lines.canUndo()) {
+            String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lines.last) + " » masqué", hw - 56);
             g.text(font, t, tx + 8, r4 + 4, fr.rate.ui.Ui.TEXT, false);
-            ui.button(tx + 14 + font.width(t), r4, 48, 16, "Annuler", false, () -> restore(lastHidden));
+            ui.button(tx + 14 + font.width(t), r4, 48, 16, "Annuler", false, () -> restore(lines.last));
         } else if (selected == animBox) { // réglage propre à l'animation, à la place de l'aide
             ui.toggle(tx + 8, r4, 130, "Son de l'animation", cfg().rareSound, () -> {
                 cfg().rareSound = !cfg().rareSound;
@@ -274,7 +297,7 @@ public class HudEditorScreen extends Screen {
     private boolean overUi(double mx, double my) {
         int tw = barW(), tx = (width - tw) / 2;
         if (mx >= tx && mx < tx + tw && my >= height - BAR_H - 8 && my < height - 8) return true;
-        return listOpen && mx >= listX && mx < listX + LIST_W && my >= listY && my < listY + listH;
+        return lines.overList(mx, my);
     }
 
     // ------------------------------------------------------------------ activité montrée
@@ -330,107 +353,11 @@ public class HudEditorScreen extends Screen {
 
     // ------------------------------------------------------------------ croix et lignes masquées
 
-    /** Dernière ligne masquée (bouton Annuler) ; explication de la croix survolée. */
-    private String lastHidden, hint;
-    private boolean listOpen;
-    private int listX, listY, listH, listScroll;
-    private static final int LIST_W = 230, LIST_ROW = 15, LIST_MAX = 9;
+    private final HudLines lines = new HudLines();
 
     private void restore(String key) {
-        cfg().hudHidden.remove(key);
+        lines.restore(key);
         refresh();
-    }
-
-    /** Une petite croix juste après le texte de chaque ligne des 3 parties : clic = la ligne disparaît du HUD. */
-    private void crosses(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        hint = null;
-        boolean blocked = dragging || overUi(mouseX, mouseY);
-        for (RateHud.Placed p : current) {
-            float lineH = RateHud.lineHeight() * p.scale();
-            for (RateHud.Piece piece : p.layout().pieces()) {
-                for (int i = 0; i < piece.lines().size(); i++) {
-                    String key = piece.keys().get(i);
-                    if (key == null) continue;
-                    int cx = Math.min(p.x() + Math.round((piece.dx() + font.width(piece.lines().get(i))) * p.scale()), width - CROSS_W);
-                    int y0 = Math.round(p.y() + piece.dy() * p.scale() + i * lineH) - 1, y1 = Math.round(p.y() + piece.dy() * p.scale() + (i + 1) * lineH) - 1;
-                    boolean over = !blocked && mouseX >= cx && mouseX < cx + CROSS_W && mouseY >= y0 && mouseY < y1;
-                    if (over) {
-                        g.fill(p.x(), y0, p.x() + p.w(), y1, 0x50FF4040);
-                        g.fill(cx, y0, cx + CROSS_W, y1, 0xFFD03030);
-                    } else {
-                        g.fill(cx + 1, y0, cx + CROSS_W, y1, 0xD0121620);
-                    }
-                    int ix = cx + (CROSS_W - 5) / 2, iy = y0 + (y1 - y0 - 5) / 2, color = over ? 0xFFFFFFFF : 0xFFFF5555;
-                    for (int k = 0; k < 5; k++) {
-                        g.fill(ix + k, iy + k, ix + k + 1, iy + k + 1, color);
-                        g.fill(ix + 4 - k, iy + k, ix + 5 - k, iy + k + 1, color);
-                    }
-                    if (key.equals("part")) {
-                        if (over) hint = "Retirer toute la partie " + partName(p.key());
-                        ui.area(cx, y0, CROSS_W, y1 - y0, () -> {
-                            cfg().hudPart(p.key()).enabled = false; // se rallume avec l'interrupteur du même nom
-                            refresh();
-                        });
-                    } else {
-                        String hidden = Stats.hideKey(piece.activity(), key);
-                        if (over) hint = "Retirer « " + Stats.hiddenName(hidden) + " » (" + Stats.hiddenGroup(hidden) + ")";
-                        ui.area(cx, y0, CROSS_W, y1 - y0, () -> {
-                            cfg().hudHidden.add(hidden);
-                            lastHidden = hidden;
-                            refresh();
-                        });
-                    }
-                }
-            }
-        }
-    }
-
-    private static final int CROSS_W = 9;
-
-    private static String partName(String key) {
-        return switch (key) {
-            case "mobs" -> "Mobs";
-            case "loot" -> "Loot";
-            default -> "Général";
-        };
-    }
-
-    /** Liste des lignes masquées, au-dessus de la barre : clic sur une ligne = elle revient. */
-    private void hiddenList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        List<String> hidden = new java.util.ArrayList<>(cfg().hudHidden);
-        java.util.Collections.reverse(hidden); // les dernières masquées d'abord
-        int rows = Math.max(1, Math.min(LIST_MAX, hidden.size()));
-        listScroll = Math.max(0, Math.min(listScroll, hidden.size() - rows));
-        listH = 26 + rows * LIST_ROW + 4;
-        listX = (width - barW()) / 2 + barW() - LIST_W;
-        listY = height - BAR_H - 8 - 4 - listH;
-        ui.area(listX, listY, LIST_W, listH, () -> {});
-        fr.rate.ui.Ui.round(g, listX, listY, LIST_W, listH, 0xF8121620);
-        fr.rate.ui.Ui.outline(g, listX, listY, LIST_W, listH, fr.rate.ui.Ui.ACCENT);
-        g.text(font, "Clique pour remettre", listX + 8, listY + 9, fr.rate.ui.Ui.MUTED, false);
-        if (hidden.isEmpty()) {
-            g.text(font, "Aucune ligne masquée", listX + 8, listY + 29, fr.rate.ui.Ui.FAINT, false);
-            return;
-        }
-        ui.button(listX + LIST_W - 88, listY + 5, 80, 16, "Tout remettre", false, () -> {
-            cfg().hudHidden.clear();
-            refresh();
-        });
-        for (int i = 0; i < rows; i++) {
-            String h = hidden.get(i + listScroll);
-            int y = listY + 26 + i * LIST_ROW;
-            boolean over = mouseX >= listX + 4 && mouseX < listX + LIST_W - 4 && mouseY >= y && mouseY < y + LIST_ROW;
-            if (over) fr.rate.ui.Ui.round(g, listX + 4, y, LIST_W - 8, LIST_ROW, fr.rate.ui.Ui.CARD_HOVER);
-            String right = over ? "+ remettre" : Stats.hiddenGroup(h);
-            fr.rate.ui.Ui.right(g, font, right, listX + LIST_W - 8, y + 4, over ? fr.rate.ui.Ui.ACCENT : fr.rate.ui.Ui.FAINT);
-            g.text(font, fr.rate.ui.Ui.ellipsis(font, Stats.hiddenName(h), LIST_W - 24 - font.width(right)), listX + 8, y + 4, fr.rate.ui.Ui.TEXT, false);
-            ui.area(listX + 4, y, LIST_W - 8, LIST_ROW, () -> restore(h));
-        }
-        if (hidden.size() > rows) { // petite barre de défilement
-            int bh = rows * LIST_ROW, th = Math.max(8, bh * rows / hidden.size());
-            int y = listY + 26 + (bh - th) * listScroll / Math.max(1, hidden.size() - rows);
-            g.fill(listX + LIST_W - 3, y, listX + LIST_W - 1, y + th, fr.rate.ui.Ui.BORDER_HOVER);
-        }
     }
 
     // ------------------------------------------------------------------ rendu
@@ -463,9 +390,9 @@ public class HudEditorScreen extends Screen {
                         x, Math.min(y + h + 3, height - BAR_H - 20), 0xFFFFAA00, true);
             }
         }
-        crosses(g, mouseX, mouseY);
+        lines.crosses(ui, g, font, current, mouseX, mouseY, dragging || overUi(mouseX, mouseY), width, this::refresh);
         toolbar(g);
-        if (listOpen) hiddenList(g, mouseX, mouseY);
+        if (lines.open) lines.list(ui, g, font, (width - barW()) / 2 + barW() - HudLines.LIST_W, height - BAR_H - 12, true, mouseX, mouseY, this::refresh);
         ui.end();
     }
 
@@ -527,7 +454,7 @@ public class HudEditorScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (overUi(mouseX, mouseY)) {
-            if (listOpen) listScroll -= (int) Math.signum(scrollY);
+            if (lines.open) lines.scroll(scrollY);
             return true;
         }
         Box b = boxAt(mouseX, mouseY);

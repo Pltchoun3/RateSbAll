@@ -18,6 +18,9 @@ public class AnimationScreen extends BaseScreen {
 
     private static final int[] SPINS = {3000, 5000, 8000};
 
+    /** Une version précédente de Rate coupait déjà des animations : elles restent coupées. */
+    private final boolean mutedBefore = RateMod.dir != null && OtherMods.enabled(null, RateMod.dir.getParent());
+
     public AnimationScreen(Screen parent) {
         super("Rate", parent);
     }
@@ -61,6 +64,11 @@ public class AnimationScreen extends BaseScreen {
             backToGame();
         });
 
+        ui.button(x + w - 164, y, 88, 16, "Tester une dye", false, () -> {
+            RateMod.pendingTest = () -> RareDropAnimation.testDye(null);
+            backToGame();
+        });
+
         // roulette des slayers : activée ou non, durée, test
         int r2 = y + 22;
         ui.toggle(gx, r2 + 1, 150, "Roulette (slayers)", cfg().slayerRoulette, () -> cfg().slayerRoulette = !cfg().slayerRoulette);
@@ -72,12 +80,19 @@ public class AnimationScreen extends BaseScreen {
             backToGame();
         });
 
-        // animations de drop des autres mods : coupées au prochain lancement
+        // animations de drop des autres mods : gardées, sauf si l'utilisateur les coupe (effet au prochain lancement)
+        boolean mute = cfg().muteOtherMods != null ? cfg().muteOtherMods : mutedBefore;
         int r3 = y + 44, ox = gx, ow = (x + w - gx) / OtherMods.ALL.size();
         g.text(font, "Animations des autres mods §8(changement au prochain lancement du jeu)", gx, r3, Ui.MUTED, false);
         for (OtherMods.Mod m : OtherMods.ALL) {
-            boolean kept = cfg().keepAnimations.contains(m.id());
-            ui.toggle(ox, r3 + 12, ow - 10, m.name(), kept, () -> { if (!cfg().keepAnimations.remove(m.id())) cfg().keepAnimations.add(m.id()); });
+            boolean kept = !mute || cfg().keepAnimations.contains(m.id());
+            ui.toggle(ox, r3 + 12, ow - 10, m.name(), kept, () -> {
+                if (!mute) { // première coupure : seulement ce mod-là
+                    for (OtherMods.Mod o : OtherMods.ALL) cfg().keepAnimations.add(o.id());
+                }
+                cfg().muteOtherMods = true;
+                if (!cfg().keepAnimations.remove(m.id())) cfg().keepAnimations.add(m.id());
+            });
             ox += ow;
         }
 

@@ -620,6 +620,18 @@ public class Tracker {
         return n;
     }
 
+    /** Correction à la main (boutons − et + de l'inventaire) : ajoute ou retire des objets à la session en cours. */
+    public synchronized boolean adjustDrop(String activity, String item, long delta) {
+        Session s = open.get(activity);
+        if (s == null) return false;
+        long had = s.drops.getOrDefault(item, 0L), now = Math.max(0, had + delta);
+        if (now == had) return false;
+        if (now == 0) s.drops.remove(item);
+        else s.drops.put(item, now);
+        dropLog.accept("MANUEL  " + activity + " " + (delta > 0 ? "+" : "") + (now - had) + " " + item);
+        return true;
+    }
+
     /** Clôture les sessions inactives. */
     public synchronized void tick(long now) {
         List<String> toClose = new ArrayList<>();

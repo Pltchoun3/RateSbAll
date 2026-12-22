@@ -45,7 +45,8 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 | `/rate` | Open the main menu |
 | `/rate edit` | Move, resize and customize the HUD |
 | `/rate hud` | Show or hide the HUD |
-| `/rate prices` | Choose where item prices come from |
+| `/rate testdye` | Preview the dye drop animation |
+| `/rate prices` | Choose where item prices come from, or type your own price for any drop |
 | `/rate dyes` | Open the dye calculator |
 | `/rate import` | Rebuild past sessions from your game logs |
 | `/rate export` | Create an HTML report |
@@ -56,7 +57,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 ## Good to know
 
 - **No automation.** Rate reads the chat, menus and game state, then displays information. It does not click, move or play for you. It is not affiliated with or approved by Hypixel, so use it at your own risk.
-- **Other mods' animations.** To avoid overlaps, Rate turns off the rare drop effects of Skyblocker, CaribouStonks, SkyHanni, Feesh and RFU when the game starts, by editing those settings in their config files. You can bring each one back from Rate's animation screen (French: "Animations"). The original files are backed up in `config/rate/sauvegarde-mods`.
+- **Other mods' animations.** If they overlap with Rate's, you can turn off the rare drop effects of Skyblocker, CaribouStonks, SkyHanni, Feesh and RFU from Rate's animation screen ("Animations"). Nothing is changed unless you ask for it. Rate then edits only those settings in their config files the next time the game starts. The original files are backed up in `config/rate/sauvegarde-mods`.
 - **Your data stays on your computer**, in `config/rate`. Rate goes online only to download prices, item and mayor data, and item textures.
 
 ## Building from source

@@ -46,34 +46,54 @@ public final class OtherMods {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    /** Coupure activée ? Sans choix de l'utilisateur : seulement si une version précédente de Rate coupait déjà quelque chose. */
+    public static boolean enabled(Boolean choice, Path configDir) {
+        if (choice != null) return choice;
+        try {
+            return enabled(null, readCut(configDir.resolve("rate").resolve("other_mods.json")));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean enabled(Boolean choice, Map<String, Set<String>> cut) {
+        return choice != null ? choice : cut.values().stream().anyMatch(s -> !s.isEmpty());
+    }
+
+    private static Map<String, Set<String>> readCut(Path stateFile) throws IOException {
+        if (!Files.exists(stateFile)) return new LinkedHashMap<>();
+        Map<String, Set<String>> m = GSON.fromJson(Files.readString(stateFile, StandardCharsets.UTF_8), new TypeToken<Map<String, Set<String>>>() {}.getType());
+        return m != null ? m : new LinkedHashMap<>();
+    }
+
     /**
-     * Applique les choix de l'utilisateur ({@link RateConfig#keepAnimations}). Ne lève jamais d'exception : au pire, rien ne change.
+     * Applique les choix de l'utilisateur ({@link RateConfig#muteOtherMods}, {@link RateConfig#keepAnimations}). Ne lève jamais d'exception : au pire, rien ne change.
      * @return ce qui a été fait, pour le journal
      */
     public static List<String> apply(Path configDir) {
         List<String> log = new ArrayList<>();
         Path rate = configDir.resolve("rate"), stateFile = rate.resolve("other_mods.json");
         Set<String> keep = new HashSet<>();
+        Boolean choice = null;
         Map<String, Set<String>> cut = new LinkedHashMap<>(); // ce que Rate a coupé lui-même : seul ça est rallumé
         try {
             Path rules = rate.resolve("rules.json");
             if (Files.exists(rules)) {
                 JsonObject o = JsonParser.parseString(Files.readString(rules, StandardCharsets.UTF_8)).getAsJsonObject();
+                if (o.has("muteOtherMods") && o.get("muteOtherMods").isJsonPrimitive()) choice = o.get("muteOtherMods").getAsBoolean();
                 if (o.has("keepAnimations")) o.getAsJsonArray("keepAnimations").forEach(e -> keep.add(e.getAsString()));
             }
-            if (Files.exists(stateFile)) {
-                Map<String, Set<String>> m = GSON.fromJson(Files.readString(stateFile, StandardCharsets.UTF_8), new TypeToken<Map<String, Set<String>>>() {}.getType());
-                if (m != null) cut.putAll(m);
-            }
+            cut.putAll(readCut(stateFile));
         } catch (Exception e) {
             log.add("réglages de Rate illisibles : " + e);
             return log; // dans le doute on ne touche à rien
         }
+        boolean mute = enabled(choice, cut);
         for (Mod mod : ALL) {
             Path f = configDir.resolve(mod.file());
             if (!Files.isRegularFile(f)) continue;
             try {
-                boolean on = keep.contains(mod.id());
+                boolean on = !mute || keep.contains(mod.id());
                 Set<String> mine = cut.computeIfAbsent(mod.id(), k -> new java.util.TreeSet<>());
                 Set<String> targets = new HashSet<>(on ? mine : mod.paths());
                 if (targets.isEmpty()) continue;
