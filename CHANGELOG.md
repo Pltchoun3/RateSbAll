@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+
+### Fixed
+- **Drops listed twice, without a price:** RiccioFishingUtils rewrites rare drops as "Deep Sea Orb ... (Took 24 catches, ...)" and Rate counted that copy as another item. It is now ignored, and past sessions are cleaned up. A dye that was only saved under such a name gets its real name back.
+- The "other items." line of the sack messages is no longer counted as an item.
+
 ## 1.5.0
 
 ### Added

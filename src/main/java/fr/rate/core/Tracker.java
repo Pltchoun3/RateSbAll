@@ -225,6 +225,8 @@ public class Tracker {
             case "coins" -> s.coins += parseLong(group(m, "coins"), 0);
             case "drop" -> {
                 String item = normalizeItem(group(m, "item"));
+                boolean copy = TOOK.matcher(msg).find();
+                if (copy && item != null) item = TOOK.matcher(item).replaceFirst("").trim();
                 Matcher q = item == null ? null : QTY.matcher(item);
                 if (q != null && q.matches()) { // "(4x Hamster Wheel)"
                     qty = Long.parseLong(q.group(1));
@@ -233,7 +235,7 @@ public class Tracker {
                 if (item != null && !item.isEmpty()) {
                     Matcher p = PREFIX.matcher(msg);
                     String prefix = p.find() ? p.group(1).trim() : "";
-                    recordDrop(s, item, qty, parseLong(group(m, "mf"), -1), prefix);
+                    if (!seenTwice(s, item, copy)) recordDrop(s, item, qty, parseLong(group(m, "mf"), -1), prefix);
                 }
             }
             case "quest" -> { // lancement d'une quête de slayer : le tier vient de l'XP demandée
@@ -398,6 +400,32 @@ public class Tracker {
     private static final Pattern DYE_FOUND = Pattern.compile("^(?:[A-Z]+ )*WOW! (?:\\[[^\\]]+\\] )?(\\w{1,16}) (?:found|lootshared) an? (.+ Dye)!");
     /** Ton pseudo, donné par le mod (sert aussi à la lecture des logs). */
     public static java.util.function.Supplier<String> self = () -> null;
+    /** Fin ajoutée par RiccioFishingUtils quand il réécrit un drop : « (Took 24 catches, 30m 4s since last) ». */
+    private static final Pattern TOOK = Pattern.compile("\\s*\\(Took [\\d,]+ catch.*$");
+    /** Derniers drops, pour réunir le message du jeu et sa copie réécrite : {objet, heure, copie ?}. */
+    private final java.util.ArrayDeque<Object[]> recentDrops = new java.util.ArrayDeque<>();
+
+    /** « Piscary » (copie) et « Piscary VI » (jeu) sont le même objet. */
+    private static boolean sameDrop(String copy, String real) {
+        return real.equals(copy) || real.startsWith(copy + " ") && real.substring(copy.length() + 1).matches("[IVXL]+");
+    }
+
+    /** @return true si ce drop a déjà été compté avec l'autre version du message */
+    private boolean seenTwice(Session s, String item, boolean copy) {
+        recentDrops.removeIf(d -> lastNow - (Long) d[1] > 3000);
+        for (Object[] d : recentDrops) {
+            boolean other = (Boolean) d[2];
+            String o = (String) d[0];
+            if (other == copy || !(copy ? sameDrop(item, o) : sameDrop(o, item))) continue;
+            recentDrops.remove(d);
+            if (copy || o.equals(item)) return true;
+            s.drops.computeIfPresent(o, (k, v) -> v > 1 ? v - 1 : null); // la copie est arrivée d'abord, sans le niveau
+            return false;
+        }
+        recentDrops.add(new Object[]{item, lastNow, copy});
+        return false;
+    }
+
     private String lastDye;
     private long lastDyeAt;
 
@@ -563,6 +591,15 @@ public class Tracker {
                 s.mfSum.merge(item, parseLong(mf.group(1), 0) * e.getValue(), Long::sum);
                 s.mfCount.merge(item, e.getValue(), Long::sum);
             }
+        }
+        // sessions d'avant la 1.5.1 : « Deep Sea Orb (Took 24 catches… » en plus de « Deep Sea Orb », et « other items. »
+        drops.remove("other items.");
+        List<String> real = new ArrayList<>(), copies = new ArrayList<>();
+        for (String k : drops.keySet()) (TOOK.matcher(k).find() ? copies : real).add(k);
+        for (String k : copies) {
+            String base = TOOK.matcher(k).replaceFirst("").trim();
+            long n = drops.remove(k);
+            if (real.stream().noneMatch(o -> sameDrop(base, o))) drops.merge(base, n, Long::sum); // le message du jeu n'avait pas été lu (dyes)
         }
         s.drops = drops;
     }

@@ -38,7 +38,7 @@ public final class SackParser {
             Matcher m = LINE.matcher(line);
             if (!m.matches()) continue;
             String item = m.group(3).trim();
-            if (item.isEmpty() || item.endsWith(":")) continue;
+            if (item.isEmpty() || item.endsWith(":") || item.matches("(?i)(?:other|more)(?: other)? items?\\.?")) continue; // « 297 other items. » : liste coupée par le jeu
             int sign = m.group(1) != null ? (m.group(1).equals("-") ? -1 : 1) : section;
             if (sign == 0) continue;
             (sign > 0 ? added : removed).merge(item, Long.parseLong(m.group(2).replace(",", "")), Long::sum);
