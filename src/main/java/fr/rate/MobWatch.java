@@ -134,7 +134,7 @@ public final class MobWatch {
         });
         otherHooks = hooks;
         Vec3 look = mc.player.getLookAngle();
-        boolean ability = use, far = shot || ability, shoot = far || swung;
+        boolean ability = use, bow = shot, far = shot || ability, shoot = far || swung;
         Entity hit = struck;
         struck = null;
         use = shot = swung = false;
@@ -165,8 +165,11 @@ public final class MobWatch {
                     target = stand;
                 }
             }
-            if (target != null) SHARE.aim(target.getId(), "visé", now);
-            if (!far) hit = target;
+            // viser ne prouve pas que ça touche : à côté d'un autre joueur, seul un tir à l'arc compte (les capacités ont leur message)
+            if (target != null && (bow || !contested(target, players))) {
+                SHARE.aim(target.getId(), "visé", now);
+                if (!far) hit = target;
+            }
             // zone autour de toi : seulement les mobs qu'aucun autre joueur ne peut être en train de taper
             if (ability) for (Entity stand : tags.keySet()) if (stand != target && dist2(stand, mc.player) < 13 * 13 && !contested(stand, players)) SHARE.aim(stand.getId(), "zone", now);
         }

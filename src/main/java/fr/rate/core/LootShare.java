@@ -26,8 +26,10 @@ public final class LootShare {
     /** Au milieu d'autres joueurs, on attend un peu le nombre de dégâts avant de croire une perte de PV. */
     private static final long HOLD_MS = 250;
     /** Une capture : le mob naît à l'endroit du bouchon, juste avant ou juste après le message. */
-    private static final long BORN_BEFORE = 400, BORN_AFTER = 1000, SETTLE_MS = 400;
-    private static final double HOOK_RANGE = 5;
+    private static final long BORN_BEFORE = 300, BORN_AFTER = 500, SETTLE_MS = 400;
+    private static final double HOOK_RANGE = 2.5;
+    /** Le message de prise peut arriver deux fois (l'original, puis celui d'un mod) : c'est la même prise. */
+    private static final long SAME_CATCH_MS = 800;
     /** Un bouchon qui disparaît au moment où un mob naît : c'est ce joueur qui l'a pêché. */
     private static final long REEL_MS = 600;
     /** Le mob ressort du cocon après environ 6,4 s. */
@@ -121,6 +123,9 @@ public final class LootShare {
     private record Catch(String name, long at, double x, double y, double z) {}
 
     private final List<Catch> caught = new ArrayList<>();
+    private String lastCatch;
+    private long lastCatchAt;
+    private int lastCount;
     /** Bouchons des autres joueurs remontés il y a peu : {x, z, heure}. */
     private final List<double[]> reels = new ArrayList<>();
     /** Lignes de diagnostic à écrire. */
@@ -281,7 +286,11 @@ public final class LootShare {
 
     /** Tu viens de pêcher cette créature (message du chat). @param x place de ton bouchon, NaN si inconnue */
     public synchronized void caught(String creature, int count, double x, double y, double z, long now) {
-        for (int i = 0; i < count; i++) caught.add(new Catch(creature, now, x, y, z));
+        int already = creature.equals(lastCatch) && now - lastCatchAt < SAME_CATCH_MS ? lastCount : 0;
+        if (already == 0) lastCatchAt = now;
+        lastCatch = creature;
+        lastCount = Math.max(already, count);
+        for (int i = already; i < count; i++) caught.add(new Catch(creature, now, x, y, z));
     }
 
     // ---- cocons
@@ -472,6 +481,7 @@ public final class LootShare {
         splashes.clear();
         caught.clear();
         reels.clear();
+        lastCatch = null;
         notes.clear();
         cocoons.clear();
         myCocoons.clear();

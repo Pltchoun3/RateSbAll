@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.3
+
+### Fixed
+- **Loot share outline:** each catch was counted twice when another mod rewrites the catch message, so a friend's sea creature could take the extra one and turn green. A catch now counts once.
+- Aiming at a sea creature next to another player no longer counts as a hit. Melee hits, bow shots and abilities with a damage message still count.
+
 ## 1.3.2
 
 ### Fixed
