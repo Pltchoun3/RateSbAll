@@ -11,6 +11,8 @@ public class Session {
     public long lastEvent;
     /** Temps actif : somme des écarts entre événements, chaque écart plafonné au délai d'inactivité. */
     public long activeMs;
+    /** Temps passé à pêcher des créatures du Spooky Festival, et heure de la dernière. */
+    public long eventMs, eventLast;
     public Map<String, Long> counters = new LinkedHashMap<>();
     public Map<String, Long> drops = new LinkedHashMap<>();
     public long coins;

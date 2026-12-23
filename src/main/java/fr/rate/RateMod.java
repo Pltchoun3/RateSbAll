@@ -86,6 +86,10 @@ public class RateMod implements ClientModInitializer {
         }
         prices = new Prices(config);
         tracker = new Tracker(config, history, prices);
+        Tracker.self = () -> {
+            var me = net.minecraft.client.Minecraft.getInstance().player;
+            return me != null && MobWatch.read(me, "getName", true) instanceof net.minecraft.network.chat.Component c ? c.getString() : null;
+        };
         tracker.area = () -> EntityScan.tabArea(net.minecraft.client.Minecraft.getInstance());
         mayors = new Mayors(dir.resolve("mayors.json"));
         tracker.setMayors(mayors);
@@ -474,7 +478,7 @@ public class RateMod implements ClientModInitializer {
     static List<Session> sessionsFor(String activityOrGroup) {
         List<Session> list = new java.util.ArrayList<>();
         for (RateConfig.Activity a : config.activities) {
-            if (!a.id.equals(activityOrGroup) && !activityOrGroup.equals(a.group)) continue;
+            if (!a.id.equals(activityOrGroup) && (a.virtual || !activityOrGroup.equals(a.group))) continue;
             list.addAll(history.of(a.id));
             Session open = tracker.current(a.id);
             if (open != null) list.add(open);

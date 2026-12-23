@@ -37,7 +37,7 @@ public class HubScreen extends BaseScreen {
 
     static List<RateConfig.Activity> group(String group) {
         List<RateConfig.Activity> out = new ArrayList<>();
-        for (RateConfig.Activity a : RateMod.config.activities) if (group.equals(a.group)) out.add(a);
+        for (RateConfig.Activity a : RateMod.config.activities) if (group.equals(a.group) && !a.virtual) out.add(a);
         return out;
     }
 

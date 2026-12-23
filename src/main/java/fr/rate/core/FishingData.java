@@ -38,6 +38,8 @@ public final class FishingData {
     }
 
     public List<Location> locations = new ArrayList<>();
+    /** Loot propre aux créatures du Spooky Festival. */
+    public List<String> eventLoot = new ArrayList<>();
     public Map<String, String> ids = new LinkedHashMap<>();
     public List<String> baits = new ArrayList<>();
     /** Loot qui ne va dans aucun sack (équipement, pets, disques…) : suivi dans l'inventaire ({@link PickupWatch}). */

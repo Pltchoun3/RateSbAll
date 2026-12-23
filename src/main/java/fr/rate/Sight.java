@@ -19,7 +19,24 @@ final class Sight {
 
     static boolean sees(Minecraft mc, Entity body) {
         if (mc.level == null || mc.player == null) return false;
-        Vec3 eye = mc.player.getEyePosition();
+        if (!from(mc, mc.player.getEyePosition(), body)) return false;
+        Vec3 cam = camera(mc);
+        return cam == null || from(mc, cam, body);
+    }
+
+    /** En F5, la caméra n'est plus à la place de tes yeux : il faut aussi que ce soit visible de là. null en vue normale. */
+    private static Vec3 camera(Minecraft mc) {
+        Object type = MobWatch.read(mc.options, "getCameraType", true);
+        if (type == null || Boolean.TRUE.equals(MobWatch.read(type, "isFirstPerson", true))) return null;
+        Object r = MobWatch.read(mc, "gameRenderer", false);
+        Object c = r == null ? null : MobWatch.read(r, "mainCamera", true);
+        if (c == null && r != null) c = MobWatch.read(r, "getMainCamera", true);
+        Object p = c == null ? null : MobWatch.read(c, "position", true);
+        if (p == null && c != null) p = MobWatch.read(c, "getPosition", true);
+        return p instanceof Vec3 v ? v : null;
+    }
+
+    private static boolean from(Minecraft mc, Vec3 eye, Entity body) {
         double x = body.getX(), y = body.getY(), z = body.getZ(), w = body.getBbWidth() * 0.45, h = body.getBbHeight();
         double dx = x - eye.x, dz = z - eye.z, d = Math.hypot(dx, dz);
         if (dx * dx + dz * dz + (y - eye.y) * (y - eye.y) > RANGE * RANGE) return false;

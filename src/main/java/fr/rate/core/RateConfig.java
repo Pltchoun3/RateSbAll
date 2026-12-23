@@ -329,6 +329,8 @@ public class RateConfig {
         public List<String> sackLoot = new ArrayList<>();
         /** Groupe d'activités (ex. "slayer") pour les règles partagées. */
         public String group;
+        /** Vue calculée sur les autres activités ({@link Spooky}) : pas de session à elle, exclue des totaux. */
+        public boolean virtual;
         /** Slayers : XP de combat demandée -> tier ("10000" -> "IV"). */
         public Map<String, String> tierXp = new LinkedHashMap<>();
 
@@ -446,7 +448,8 @@ public class RateConfig {
                 c.version = CURRENT_VERSION;
                 c.save(file);
             }
-            c.activities.removeIf(a -> "spooky".equals(a.id)); // le Spooky Festival compte dans le tracker du lieu
+            c.activities.removeIf(a -> Spooky.ID.equals(a.id));
+            c.activities.add(spooky());
             c.updateFishingData();
             c.validate();
             return c;
@@ -482,6 +485,20 @@ public class RateConfig {
         a.tierXp.putAll(new java.util.TreeMap<>(tierXp));
         a.sackLoot.addAll(sack);
         a.knownLoot.addAll(loot);
+        return a;
+    }
+
+    /** Catégorie Spooky Festival (voir {@link Spooky}). */
+    private static Activity spooky() {
+        Activity a = new Activity();
+        a.id = Spooky.ID;
+        a.name = "Spooky";
+        a.group = "fishing";
+        a.virtual = true;
+        a.rateBase = "spawned";
+        a.hudKeys.add("spawned");
+        a.onlyKnownLoot = true;
+        a.knownLoot.addAll(FishingData.get().eventLoot);
         return a;
     }
 
@@ -594,6 +611,7 @@ public class RateConfig {
             a.sackLoot.addAll(l.loot);
             c.activities.add(a);
         }
+        c.activities.add(spooky());
         for (Map.Entry<String, String> e : fd.ids.entrySet()) c.itemIds.putIfAbsent(e.getKey(), e.getValue());
 
         // Règles partagées des slayers : appliquées à la session de slayer la plus récente.

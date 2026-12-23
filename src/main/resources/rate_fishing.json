@@ -3212,5 +3212,22 @@
   "Water Snake Shard",
   "Wetwing Shard",
   "Wiki Tiki Shard"
+ ],
+ "eventLoot": [
+  "Pumpkin",
+  "Enchanted Pumpkin",
+  "Polished Pumpkin",
+  "Pumpkin Guts",
+  "Green Candy",
+  "Purple Candy",
+  "Hay Bale",
+  "Werewolf Skin",
+  "Lucky Hoof",
+  "Deep Sea Orb",
+  "Phantom Rod",
+  "Spooky Hook",
+  "Soul Fragment",
+  "Vampire Fang",
+  "Midnight Dye"
  ]
 }

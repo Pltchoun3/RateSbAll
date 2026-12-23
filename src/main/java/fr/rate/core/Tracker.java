@@ -110,6 +110,16 @@ public class Tracker {
             emit("cocoon");
             return s.activity + " · cocon : " + mob;
         }
+        Matcher dye = DYE_FOUND.matcher(msg);
+        if (dye.find()) { // le jeu annonce les dyes à tout le monde, sans « RARE DROP! » : on ne compte que les tiennes
+            String me = self.get();
+            Session s = mostRecentOpen();
+            if (me == null || !me.equalsIgnoreCase(dye.group(1)) || s == null) return null;
+            RateConfig.Activity da = cfg.activity(s.activity);
+            if (da != null) advance(s, da, now);
+            recordDrop(s, normalizeItem(dye.group(2)), 1, -1, "WOW!");
+            return s.activity + " · dye " + dye.group(2);
+        }
         Matcher shard = SHARDS.matcher(msg);
         if (shard.find()) {
             String item = shard.group(3);
@@ -253,6 +263,11 @@ public class Tracker {
     private long lastNow;
 
     private void recordDrop(Session s, String item, long qty, long mf, String prefix) {
+        if (item.endsWith(" Dye")) { // annoncée deux fois (WOW! puis RARE DROP!) : une seule dye
+            if (item.equals(lastDye) && lastNow - lastDyeAt < 15_000) return;
+            lastDye = item;
+            lastDyeAt = lastNow;
+        }
         dropLog.accept("CHAT  " + s.activity + " +" + qty + " " + item + "  [" + prefix + "]");
         long[] c = chatCredit.computeIfAbsent(item, k -> new long[2]);
         c[0] += qty;
@@ -356,7 +371,8 @@ public class Tracker {
         if (dbl) doubleHookAt = 0;
         String actId = l.id;
         if (c.hotspot) actId = hotspotActivity(l.kind);
-        if (c.event) actId = eventActivity(now);
+        if (c.event) actId = eventActivity(now, "hub");
+        else if ("water".equals(l.id)) actId = eventActivity(now, "water"); // créatures classiques : elles vivent partout
         RateConfig.Activity a = cfg.activity(actId);
         if (a == null) return null;
         boolean fresh = !open.containsKey(a.id);
@@ -368,21 +384,32 @@ public class Tracker {
         if (dbl) s.counters.merge("doubleHooks", 1L, Long::sum);
         s.counters.merge("mob:" + c.name, n, Long::sum);
         s.counters.merge(c.dye + ":" + c.rarity, n, Long::sum);
+        if (c.event) {
+            if (s.eventLast > 0 && now > s.eventLast) s.eventMs += Math.min(now - s.eventLast, idleMs(a));
+            s.eventLast = now;
+        }
         if (c.dye2 != null) s.counters.merge(c.dye2 + ":" + c.rarity, n, Long::sum);
         emit("fishing.sc." + c.rarity);
         if (dbl) emit("fishing.double_hook");
         return a.name + " · " + c.name + (dbl ? " ×2 (double hook)" : "");
     }
 
+    /** « WOW! [MVP+] Pseudo found a Midnight Dye! », « SUPER WOW! … lootshared a … Dye! » */
+    private static final Pattern DYE_FOUND = Pattern.compile("^(?:[A-Z]+ )*WOW! (?:\\[[^\\]]+\\] )?(\\w{1,16}) (?:found|lootshared) an? (.+ Dye)!");
+    /** Ton pseudo, donné par le mod (sert aussi à la lecture des logs). */
+    public static java.util.function.Supplier<String> self = () -> null;
+    private String lastDye;
+    private long lastDyeAt;
+
     /** Île où tu es (« Area: … » du Tab), null si inconnue. Donnée par le mod. */
     public java.util.function.Supplier<String> area = () -> null;
 
-    /** Créature d'événement : le lieu où tu es, sinon ta session de pêche en cours, sinon le Hub. */
-    private String eventActivity(long now) {
+    /** Créature présente partout : le lieu où tu es, sinon ta session de pêche en cours, sinon le lieu donné. */
+    private String eventActivity(long now, String or) {
         String a = area.get();
         if (a != null && !a.isBlank()) return placeOf(a);
         Session s = recentFishing(now);
-        return s != null ? s.activity : "hub";
+        return s != null && !"crimson".equals(s.activity) ? s.activity : or;
     }
 
     /** Tracker de pêche d'une île. */
@@ -713,6 +740,7 @@ public class Tracker {
     }
 
     public synchronized Session current(String activity) {
+        if (Spooky.ID.equals(activity)) return Spooky.current(open.values());
         return open.get(activity);
     }
 

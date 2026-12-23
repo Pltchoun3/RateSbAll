@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "fr.rate.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["SoundManagerMixin", "ChatComponentMixin", "EntityRenderDispatcherMixin", "MinecraftMixin", "EntityRendererMixin"],
+  "client": ["SoundManagerMixin", "ChatComponentMixin", "EntityRenderDispatcherMixin", "MinecraftMixin", "EntityRendererMixin", "EntityMixin"],
   "injectors": {
     "defaultRequire": 0
   }

@@ -241,7 +241,7 @@ public final class MobWatch {
     private static final java.util.Map<String, java.util.Optional<java.lang.reflect.AccessibleObject>> READ = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** Champ ou méthode sans paramètre lu par son nom, null s'il n'existe pas dans cette version. */
-    private static Object read(Object o, String name, boolean method) {
+    static Object read(Object o, String name, boolean method) {
         try {
             var a = READ.computeIfAbsent(o.getClass().getName() + "." + name, k -> {
                 try {

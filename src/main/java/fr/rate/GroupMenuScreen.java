@@ -59,6 +59,7 @@ public class GroupMenuScreen extends BaseScreen {
         }
 
         List<RateConfig.Activity> acts = HubScreen.group(group);
+        if (RateMod.config.activity(fr.rate.core.Spooky.ID) != null && fishing) acts.add(RateMod.config.activity(fr.rate.core.Spooky.ID));
         int gap = 6, cols = fishing ? 4 : 3, rows = (acts.size() + cols - 1) / cols;
         int top = y + 24, actionsH = 22;
         int cw = (w - gap * (cols - 1)) / cols;

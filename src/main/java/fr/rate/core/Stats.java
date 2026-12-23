@@ -123,6 +123,7 @@ public final class Stats {
         t.closed = true;
         for (Session s : sessions) {
             t.activeMs += s.activeMs;
+            t.eventMs += s.eventMs;
             t.coins += s.coins;
             t.dropValue += s.dropValue;
             for (Map.Entry<String, Long> e : s.counters.entrySet()) t.counters.merge(e.getKey(), e.getValue(), Long::sum);

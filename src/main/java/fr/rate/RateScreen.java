@@ -128,7 +128,7 @@ public class RateScreen extends BaseScreen {
             scope = drawCalendar(g, a, metric, all, x + 8, cy + 6, w - 16, ch - 12, mouseX, mouseY);
             scopeName = MONTHS[month.getMonthValue() - 1];
         } else {
-            g.text(font, metric.label() + (view == 1 ? " par maire" : " par session §8· clic sur une barre pour l'effacer"), x + 8, cy + 6, Ui.TEXT, false);
+            g.text(font, metric.label() + (view == 1 ? " par maire" : a.virtual ? " par session" : " par session §8· clic sur une barre pour l'effacer"), x + 8, cy + 6, Ui.TEXT, false);
             drawChart(g, a, metric, all, live, x + 8, cy + 18, w - 16, ch - 30, mouseX, mouseY);
         }
 
@@ -142,7 +142,7 @@ public class RateScreen extends BaseScreen {
         // ---- actions
         int ay = y + h - 16;
         int bx = x;
-        if (RateMod.tracker.current(a.id) != null) { // remise à zéro de la session en cours (deux clics)
+        if (!a.virtual && RateMod.tracker.current(a.id) != null) { // remise à zéro de la session en cours (deux clics)
             boolean confirm = System.currentTimeMillis() < resetConfirm;
             bx = action(bx, ay, confirm ? "§cConfirmer le reset" : "Reset session", () -> {
                 if (System.currentTimeMillis() < resetConfirm) {
@@ -155,13 +155,13 @@ public class RateScreen extends BaseScreen {
             });
         }
         if ("slayer".equals(a.group)) bx = action(bx, ay, "Profit & coûts", () -> minecraft.gui.setScreen(new ProfitScreen(this, a.id)));
-        if ("fishing".equals(a.group)) bx = action(bx, ay, "Profit & appâts", () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
+        if ("fishing".equals(a.group) && !a.virtual) bx = action(bx, ay, "Profit & appâts", () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
         bx = action(bx, ay, "Prix des objets", () -> minecraft.gui.setScreen(new PricesScreen(this, a.id)));
         bx = action(bx, ay, "Animations", () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         action(bx, ay, "Dyes", () -> minecraft.gui.setScreen(new DyeScreen(this)));
         String eraseLabel = "§cEffacer " + a.name;
         int ew = font.width(eraseLabel) + 14;
-        ui.button(x + w - ew, ay, ew, 16, eraseLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.activity(this, a)));
+        if (!a.virtual) ui.button(x + w - ew, ay, ew, 16, eraseLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.activity(this, a)));
         if (tipSession != null) drawTip(g, a, mouseX, mouseY); // en dernier : par-dessus tout
     }
 
@@ -327,9 +327,9 @@ public class RateScreen extends BaseScreen {
                 g.text(font, lab, bx, y + plotH + 3, isLive ? Ui.GOOD : Ui.FAINT, false);
             }
             if (over) {
-                tip(s, infos.get(i), view == 0 ? "clic : effacer cette session" : null);
+                tip(s, infos.get(i), view == 0 && !a.virtual ? "clic : effacer cette session" : null);
             }
-            if (view == 0 && s.start > 0) { // vue par session : clic sur une barre = effacer cette session
+            if (view == 0 && s.start > 0 && !a.virtual) { // vue par session : clic sur une barre = effacer cette session
                 final long start = s.start;
                 ui.area(left + i * slot, y, slot, plotH, () -> minecraft.gui.setScreen(HardResetScreen.session(this, a, start)));
             }

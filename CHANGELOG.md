@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0
+
+### Added
+- **Spooky category** in the Fishing menu: rates of the Spooky Festival sea creatures and loot, from all your fishing places together. It is a view, so nothing is counted twice.
+
+### Changed
+- **Classic sea creatures** (Squid, Sea Witch, Catfish...) now count in the tracker of the place where you are fishing, instead of a second "Eau" tracker. Past sessions that were split in two are merged, after a backup.
+
+### Fixed
+- **Dyes not counted:** the game announces a dye with "WOW! ... found a Midnight Dye!" and no "RARE DROP!". Your own dyes are now counted from this message.
+- **Outline in third person (F5):** creatures hidden from the camera no longer get an outline, and the outline no longer turns white.
+
 ## 1.4.0
 
 ### Added

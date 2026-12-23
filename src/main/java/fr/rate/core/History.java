@@ -30,7 +30,47 @@ public class History {
                 if ("spooky".equals(s.activity)) s.activity = "hub"; // ancien tracker séparé du Spooky Festival
             }
             sessions.addAll(list);
+            mergeWater();
         }
+    }
+
+    /**
+     * Avant la 1.5, les créatures classiques (Squid, Sea Witch…) allaient dans « Eau » pendant que celles du lieu allaient dans
+     * le sien : deux sessions pour une seule partie de pêche. On les réunit dans celle du lieu quand elles se recouvrent.
+     */
+    private void mergeWater() {
+        List<Session> done = new ArrayList<>();
+        for (Session w : sessions) {
+            if (!"water".equals(w.activity)) continue;
+            Session best = null;
+            long most = 0;
+            for (Session s : sessions) {
+                FishingData.Location l = FishingData.get().location(s.activity);
+                if (s == w || l == null || "water".equals(l.id) || "crimson".equals(l.id)) continue;
+                long both = Math.min(s.end, w.end) - Math.max(s.start, w.start), small = Math.min(s.end - s.start, w.end - w.start);
+                if (both > most && both >= small * 0.7) {
+                    most = both;
+                    best = s;
+                }
+            }
+            if (best == null) continue;
+            Session t = Stats.total(List.of(best, w), best.activity);
+            best.counters = t.counters;
+            best.drops = t.drops;
+            best.mfSum = t.mfSum;
+            best.mfCount = t.mfCount;
+            best.coins = t.coins;
+            best.dropValue = t.dropValue;
+            best.activeMs = Math.max(best.activeMs, w.activeMs);
+            best.start = Math.min(best.start, w.start);
+            best.end = Math.max(best.end, w.end);
+            best.lastEvent = Math.max(best.lastEvent, w.lastEvent);
+            done.add(w);
+        }
+        if (done.isEmpty()) return;
+        backup();
+        sessions.removeAll(done);
+        save();
     }
 
     /** Ancienne activité "slayer" unique -> activité du boss (d'après les compteurs boss:Wolf, etc.). */
@@ -176,6 +216,7 @@ public class History {
     }
 
     public synchronized List<Session> of(String activity) {
+        if (Spooky.ID.equals(activity)) return Spooky.of(sessions);
         List<Session> out = new ArrayList<>();
         for (Session s : sessions) if (s.activity.equals(activity)) out.add(s);
         return out;
