@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+### Added
+- **Friend folders:** `/fr` opens your Hypixel friend list, sorted into folders you create. Opening it checks who is online with a single `/friend list`. The first time, click to read the other pages one at a time; Rate never sends commands in the background. Each friend has an "Inviter" button to invite them to your party. Online status then stays up to date on its own, from chat messages and the player list.
+- **Loot share outline:** sea creatures get a green outline that follows their shape once you have dealt 1% of their max health and are within 30 blocks, and a red one until then. It is never visible through walls. Mobs that hatch from a cocoon are green if they are yours and red otherwise. Mobs that split (Magma Slug, Water Hydra) keep their outline.
+- **Pause and reset per column:** each HUD part has its own pause and reset buttons in the inventory. Your session history is always kept in full.
+- **Hide sea creatures:** choose which sea creatures become invisible (never, in a party, or always). Your own catches can stay visible.
+
+### Changed
+- Dyes no longer use the slayer roulette. They have their own animation slot with its own position, size and length (10, 15 or 25 seconds).
+- The dye animation now shows a real 3D model that spins, and ends with a firework finale.
+
 ## 1.2.0
 
 ### Added

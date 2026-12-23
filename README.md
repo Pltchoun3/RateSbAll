@@ -45,6 +45,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 | `/rate` | Open the main menu |
 | `/rate edit` | Move, resize and customize the HUD |
 | `/rate hud` | Show or hide the HUD |
+| `/fr` | Sort your Hypixel friends into folders |
 | `/rate testdye` | Preview the dye drop animation |
 | `/rate prices` | Choose where item prices come from, or type your own price for any drop |
 | `/rate dyes` | Open the dye calculator |

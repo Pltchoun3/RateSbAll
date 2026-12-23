@@ -1,7 +1,6 @@
 package fr.rate;
 
 import fr.rate.core.FishingData;
-import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
 import fr.rate.ui.BaseScreen;
 import fr.rate.ui.Ui;
@@ -33,6 +32,20 @@ public class FishingMessagesScreen extends BaseScreen {
         return "§7· pêche : messages du chat";
     }
 
+    /** Créatures éteintes dans la liste. */
+    protected Set<String> hidden() {
+        return RateMod.config.hiddenCatches;
+    }
+
+    protected String help() {
+        return "Allumé = affiché dans le chat, éteint = caché (toujours compté)";
+    }
+
+    /** Réglages au-dessus de la liste. @return hauteur prise */
+    protected int options(GuiGraphicsExtractor g, int x, int y, int w) {
+        return 0;
+    }
+
     private static int color(String rarity) {
         return switch (rarity == null ? "" : rarity) {
             case "UNCOMMON" -> 0xFF55FF55;
@@ -46,16 +59,15 @@ public class FishingMessagesScreen extends BaseScreen {
 
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
-        RateConfig cfg = RateMod.config;
-        Set<String> hidden = cfg.hiddenCatches;
+        Set<String> hidden = hidden();
         ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
-        g.text(font, Ui.ellipsis(font, "Allumé = affiché dans le chat, éteint = caché (toujours compté)", w - 190), x + 60, y + 4, Ui.MUTED, false);
+        g.text(font, Ui.ellipsis(font, help(), w - 190), x + 60, y + 4, Ui.MUTED, false);
         String n = hidden.isEmpty() ? "" : hidden.size() + " caché(s) en tout";
         Ui.right(g, font, n, x + w, y + 4, Ui.ACCENT);
 
         // lieux, sur deux rangées
         List<FishingData.Location> places = FishingData.get().locations;
-        int perRow = (places.size() + 1) / 2, tw = w / perRow, ty = y + 22;
+        int perRow = (places.size() + 1) / 2, tw = w / perRow, ty = y + 22 + options(g, x, y + 22, w);
         FishingData.Location cur = places.get(0);
         for (int i = 0; i < places.size(); i++) {
             FishingData.Location l = places.get(i);

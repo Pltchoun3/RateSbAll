@@ -9,13 +9,13 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Animation d'un drop de dye : la dye surgit, tourne sur elle-même, et des feux d'artifice à ses couleurs éclatent derrière.
+ * Animation d'un drop de dye : la dye surgit en 3D, tourne sur elle-même, et des feux d'artifice à ses couleurs éclatent derrière.
  * Tout dépend du temps {@code t} et de la graine : la même image peut être redessinée à l'identique.
  */
 final class DyeAnimation {
-    static final long TOTAL = 6000;
-    private static final long POP = 450, HOLD_END = 5400, ROCKET = 380, BURST = 1300;
-    private static final float SCALE = 4.5f;
+    private static final long POP = 600, END = 700, ROCKET = 380, BURST = 1300, FINALE = 2200;
+    /** Demi-arête du cube, en pixels. */
+    private static final float HALF = 27;
 
     /** Un feu d'artifice : il monte, puis éclate à l'instant {@code at}. */
     private record Firework(long at, float x, float y, int color, int size, int sparks, float turn) {}
@@ -31,60 +31,75 @@ final class DyeAnimation {
         return d != null ? d.color() : RateMod.prices.rarityColor(item);
     }
 
-    private static List<Firework> show(long seed, int color) {
+    static long total() {
+        return Math.max(4000, RateMod.config.dyeAnimMs);
+    }
+
+    /** Charge les textures des dyes à l'avance : la vraie tête est prête dès le premier drop. */
+    static void preload() {
+        for (DyeCalc.Dye d : DyeCalc.dyes()) HeadFaces.cube(ItemIcons.texture(d.name()));
+    }
+
+    private static List<Firework> shown;
+    private static long shownKey = Long.MIN_VALUE;
+
+    private static List<Firework> show(long seed, int color, long total) {
+        long key = seed * 31 + color * 7L + total;
+        if (shown != null && shownKey == key) return shown;
         Random r = new Random(seed);
         int light = mix(color, 0xFFFFFF, 0.55f), bright = readable(color);
         int[] colors = {bright, light, 0xFFFFFF, bright, 0xFFD75E};
         List<Firework> out = new ArrayList<>();
-        long at = 500;
-        for (int i = 0; at < HOLD_END - 500; i++) {
+        long at = 600, stop = total - END - 500;
+        for (int i = 0; at < stop; i++) {
             float side = i % 2 == 0 ? -1 : 1; // un coup à gauche, un coup à droite : la dye et son nom restent lisibles
-            out.add(new Firework(at, side * (48 + r.nextFloat() * 72), -52 + r.nextFloat() * 62, colors[i % colors.length],
+            out.add(new Firework(at, side * (52 + r.nextFloat() * 78), -58 + r.nextFloat() * 72, colors[i % colors.length],
                     42 + r.nextInt(26), 22 + r.nextInt(9), r.nextFloat() * 6.28f));
-            at += i % 4 == 3 ? 130 : 260 + r.nextInt(170); // parfois deux d'affilée
+            boolean finale = at > stop - FINALE; // bouquet final
+            at += finale ? 90 + r.nextInt(60) : i % 4 == 3 ? 130 : 300 + r.nextInt(260);
         }
+        shown = out;
+        shownKey = key;
         return out;
     }
 
     /** Nombre de feux d'artifice déjà éclatés (pour le son). */
-    static int bursts(long seed, long t) {
+    static int bursts(String item, long seed, long t) {
         int n = 0;
-        for (Firework f : show(seed, 0)) if (t >= f.at()) n++;
+        for (Firework f : show(seed, color(item), total())) if (t >= f.at()) n++;
         return n;
     }
 
-    /** Dessine l'image au temps {@code t}, centrée sur (0, 0). {@code from} : taille de départ (la case de la roulette, ou 0). */
-    static void draw(GuiGraphicsExtractor g, Font font, String item, String name, String price, long t, long seed, float from) {
+    /** Dessine l'image au temps {@code t}, centrée sur (0, 0). */
+    static void draw(GuiGraphicsExtractor g, Font font, String item, String name, String price, long t, long seed) {
         int color = color(item);
-        float end = t < HOLD_END ? 1 : 1 - Math.min(1, (t - HOLD_END) / (float) (TOTAL - HOLD_END));
+        long total = total();
+        float end = t < total - END ? 1 : 1 - Math.min(1, (t - total + END) / (float) END);
 
-        for (Firework f : show(seed, color)) firework(g, f, t, end);
+        for (Firework f : show(seed, color, total)) firework(g, f, t, end);
         // éclat au moment où la dye surgit
-        if (t > 150) firework(g, new Firework(150, 0, 0, mix(color, 0xFFFFFF, 0.35f), 95, 44, 0), t, end);
+        if (t > 200) firework(g, new Firework(200, 0, 0, mix(color, 0xFFFFFF, 0.35f), 95, 44, 0), t, end);
 
-        float scale;
+        float size = end;
         if (t < POP) { // surgit avec un rebond
             float p = t / (float) POP - 1;
-            scale = from + (SCALE - from) * (1 + 2.9f * p * p * p + 1.9f * p * p);
-        } else {
-            scale = SCALE * end;
+            size = 1 + 2.9f * p * p * p + 1.9f * p * p;
         }
-        if (scale > 0.05f) {
-            // tourne sur elle-même : très vite au début, puis un tour toutes les 1,5 s
-            double turns = t / 1500.0 + 2.5 * (1 - Math.exp(-t / 500.0));
-            float cos = (float) Math.abs(Math.cos(turns * Math.PI * 2)); // de face, de profil, de dos…
-            float bob = t < POP ? 0 : (float) Math.sin((t - POP) / 350.0) * 2f;
+        if (size > 0.02f) {
+            // tourne sur elle-même : très vite au début (et à la fin), puis un tour toutes les 3 s
+            double turns = t / 3000.0 + 2.5 * (1 - Math.exp(-t / 700.0)) + (1 - end) * 1.5;
+            double tilt = 0.42 + 0.16 * Math.sin(t / 900.0);
+            float bob = t < POP ? 0 : (float) Math.sin((t - POP) / 500.0) * 2.5f;
+            HeadFaces.Cube cube = HeadFaces.cube(ItemIcons.texture(item));
             g.pose().pushMatrix();
             g.pose().translate(0, bob);
-            g.pose().scale(scale * Math.max(0.07f, cos), scale);
-            g.pose().translate(-8, -8);
-            ItemIcons.draw(g, item, color, 0, 0);
+            HeadCube.draw(g, cube != null ? cube : HeadCube.plain(color), HALF * size, turns * Math.PI * 2, tilt);
             g.pose().popMatrix();
         }
 
         float alpha = Math.min(1, Math.max(0, (t - POP) / 260f)) * end;
         if (alpha <= 0.03f) return;
-        float ty = SCALE * 8 + 10 + (1 - alpha) * 6;
+        float ty = HALF * 1.5f + 8 + (1 - alpha) * 6;
         // nom : un reflet passe sur les lettres
         float ns = 1.7f;
         int w = 0;

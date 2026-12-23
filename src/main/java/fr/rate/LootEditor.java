@@ -89,9 +89,10 @@ final class LootEditor {
         g.fill(x + 4, y + HEAD - 2, x + W - 4, y + HEAD - 1, Ui.BORDER);
 
         String id = s.activity;
+        Session shown = RateHud.sessionScope() ? RateHud.VIEW.view("loot", s) : s; // même nombre que dans la colonne
         for (int i = 0; i < rows; i++) {
             String item = items.get(i + scroll);
-            long n = s.drops.getOrDefault(item, 0L);
+            long n = shown.drops.getOrDefault(item, 0L);
             int ry = y + HEAD + i * ROW;
             if (ui.hover(x + 2, ry, W - 4, ROW)) g.fill(x + 2, ry, x + W - 2, ry + ROW, Ui.CARD_HOVER);
             g.text(font, (n > 0 ? RateMod.prices.rarityCode(item) : "§8") + Ui.ellipsis(font, item, W - 84), x + 6, ry + 3, 0xFFFFFFFF, false);

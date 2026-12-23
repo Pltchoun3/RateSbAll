@@ -26,6 +26,11 @@ final class CastDetector {
     private static int waited = -1;
     private static Object hook;
 
+    /** Ton bouchon, ou null si la ligne n'est pas lancée. */
+    static Object currentHook() {
+        return hookWasOut ? lastHook : null;
+    }
+
     private CastDetector() {}
 
     /** Appelé à chaque tick. */

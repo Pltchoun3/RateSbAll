@@ -132,6 +132,33 @@ public class HudEditorScreen extends Screen {
         public String name() { return "Animation"; }
     };
 
+    /** L'éditeur montre une animation à la fois : celle des drops, ou celle des dyes. */
+    private static boolean showDyeAnim;
+    private final Box dyeAnimBox = new Box() {
+        public int x() { return Math.round(width * cfg().dyeAnimX) - w() / 2; }
+        public int y() { return Math.round(height * cfg().dyeAnimY) - Math.round(RareDropAnimation.DYE_UP * scale()); }
+        public void move(int x, int y) {
+            cfg().dyeAnimX = (x + w() / 2) / (float) Math.max(1, width);
+            cfg().dyeAnimY = (y + Math.round(RareDropAnimation.DYE_UP * scale())) / (float) Math.max(1, height);
+        }
+        public float scale() { return cfg().dyeAnimScale; }
+        public void setScale(float s) { cfg().dyeAnimScale = s; }
+        public int w() { return Math.round(RareDropAnimation.DYE_W * scale()); }
+        public int h() { return Math.round((RareDropAnimation.DYE_UP + RareDropAnimation.DYE_DOWN) * scale()); }
+        public void draw(GuiGraphicsExtractor g) {
+            RareDropAnimation.drawDyeSample(g, font, width, height, selected == this);
+        }
+        public String name() { return "Anim. dyes"; }
+    };
+
+    /** Ouvre l'éditeur directement sur l'animation des dyes. */
+    static HudEditorScreen onDyes(Screen parent) {
+        HudEditorScreen s = new HudEditorScreen(parent);
+        showDyeAnim = true;
+        s.selected = s.dyeAnimBox;
+        return s;
+    }
+
     /** Barre d'options affichée dans l'inventaire (portée, tri, nombre d'objets, reset). */
     private final Box optionsBox = new Box() {
         private OptionsBar.Spot spot() { return OptionsBar.spot(font, current, width, height); }
@@ -166,7 +193,8 @@ public class HudEditorScreen extends Screen {
 
     private List<Box> boxes() {
         List<Box> out = new java.util.ArrayList<>();
-        if (cfg().rareAnimation) out.add(animBox); // en dessous : les HUD restent faciles à attraper
+        if (showDyeAnim) out.add(dyeAnimBox);
+        else if (cfg().rareAnimation || cfg().dyeAnimation) out.add(animBox); // en dessous : les HUD restent faciles à attraper
         for (PartBox p : List.of(general, mobs, loot)) if (p.visible()) out.add(p);
         if (cfg().dyeHudEnabled) out.add(dyes);
         if (cfg().minionHudEnabled) out.add(minionBox);
@@ -200,6 +228,9 @@ public class HudEditorScreen extends Screen {
         cfg().barX = d.barX;
         cfg().barY = d.barY;
         cfg().barScale = d.barScale;
+        cfg().dyeAnimX = d.dyeAnimX;
+        cfg().dyeAnimY = d.dyeAnimY;
+        cfg().dyeAnimScale = d.dyeAnimScale;
         cfg().animX = d.animX;
         cfg().animY = d.animY;
         cfg().animScale = d.animScale;
@@ -275,12 +306,16 @@ public class HudEditorScreen extends Screen {
             String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lines.last) + " » masqué", hw - 56);
             g.text(font, t, tx + 8, r4 + 4, fr.rate.ui.Ui.TEXT, false);
             ui.button(tx + 14 + font.width(t), r4, 48, 16, "Annuler", false, () -> restore(lines.last));
-        } else if (selected == animBox) { // réglage propre à l'animation, à la place de l'aide
-            ui.toggle(tx + 8, r4, 130, "Son de l'animation", cfg().rareSound, () -> {
+        } else if (selected == animBox || selected == dyeAnimBox) { // réglages propres aux animations, à la place de l'aide
+            ui.segmented(tx + 8, r4, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
+                showDyeAnim = i == 1;
+                selected = showDyeAnim ? dyeAnimBox : animBox;
+            });
+            ui.toggle(tx + 138, r4, 60, "Son", cfg().rareSound, () -> {
                 cfg().rareSound = !cfg().rareSound;
                 if (cfg().rareSound) RareDropAnimation.playSound(); // petit aperçu en le rallumant
             });
-            if (hw > 250) g.text(font, fr.rate.ui.Ui.ellipsis(font, cfg().rareSound ? "roulette et drop" : "coupé", hw - 146), tx + 148, r4 + 4, fr.rate.ui.Ui.FAINT, false);
+            if (hw > 290) g.text(font, fr.rate.ui.Ui.ellipsis(font, "glisser · molette : taille", hw - 206), tx + 208, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         } else {
             g.text(font, fr.rate.ui.Ui.ellipsis(font, "Croix : retirer une ligne · glisser : déplacer · molette : taille", hw),
                     tx + 8, r4 + 4, fr.rate.ui.Ui.FAINT, false);

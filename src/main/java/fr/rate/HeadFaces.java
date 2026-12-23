@@ -24,6 +24,17 @@ final class HeadFaces {
     /** Les trois faces visibles d'une tête en vue d'inventaire, 8×8 couleurs ARGB chacune. */
     record Head(int[] top, int[] front, int[] side) {}
 
+    /** Les six faces (devant, droite, derrière, gauche, dessus, dessous) et leur calque extérieur (transparent, ou null). */
+    record Cube(int[][] base, int[][] hat) {}
+
+    private static final Map<String, Cube> CUBES = new ConcurrentHashMap<>();
+
+    /** Tête complète pour la dessiner en 3D, ou null tant que l'image n'est pas prête. */
+    static Cube cube(String textures) {
+        if (textures == null || face(textures) == null) return null;
+        return CUBES.get(url(textures)[1]);
+    }
+
     private static final Map<String, Head> FACES = new ConcurrentHashMap<>();
     private static final Set<String> PENDING = ConcurrentHashMap.newKeySet();
     private static final Pattern URL = Pattern.compile("\"url\"\\s*:\\s*\"(https?://textures\\.minecraft\\.net/texture/([0-9a-fA-F]+))\"");
@@ -74,6 +85,7 @@ final class HeadFaces {
                 Files.createDirectories(file.getParent());
                 Files.write(file, png);
             }
+            CUBES.put(hash, faces(png)); // avant FACES : cube() attend FACES
             FACES.put(hash, extract(png));
         } catch (Throwable t) {
             lastError = t.toString();
@@ -86,6 +98,22 @@ final class HeadFaces {
         java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(png));
         if (img == null) throw new IllegalStateException("image illisible");
         return new Head(region(img, 8, 0), region(img, 8, 8), region(img, 16, 8));
+    }
+
+    private static final int[][] SPOTS = {{8, 8}, {16, 8}, {24, 8}, {0, 8}, {8, 0}, {16, 0}};
+
+    static Cube faces(byte[] png) throws Exception {
+        java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new ByteArrayInputStream(png));
+        if (img == null) throw new IllegalStateException("image illisible");
+        int[][] base = new int[6][64], hat = new int[6][64];
+        for (int f = 0; f < 6; f++) {
+            for (int i = 0; i < 64; i++) {
+                int x = SPOTS[f][0] + i % 8, y = SPOTS[f][1] + i / 8;
+                base[f][i] = img.getRGB(x, y) | 0xFF000000;
+                hat[f][i] = img.getWidth() >= 64 ? img.getRGB(x + 32, y) : 0;
+            }
+        }
+        return new Cube(base, hat);
     }
 
     private static int[] region(java.awt.image.BufferedImage img, int ox, int oy) {

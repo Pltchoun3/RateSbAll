@@ -110,14 +110,15 @@ public final class RateHud {
     static List<Placed> placed(boolean preview, boolean scrolled) {
         RateConfig cfg = RateMod.config;
         Stats.listStyle = "LIST".equals(cfg.hudStyle);
-        List<Block> blocks = blocks(preview, scrolled);
+        List<Block> blocks = blocks(preview, scrolled, null);
+        boolean live = sessionScope() && active() && !(preview && previewActivity != null);
         List<Placed> out = new ArrayList<>();
         int autoX = cfg.hudPart("general").x >= 0 ? cfg.hudPart("general").x : cfg.hudX;
         int autoY = cfg.hudPart("general").y >= 0 ? cfg.hudPart("general").y : cfg.hudY;
         for (String key : RateConfig.HUD_PARTS) {
             RateConfig.HudPart part = cfg.hudPart(key);
             if (!part.enabled) continue;
-            Layout l = partLayout(blocks, key);
+            Layout l = partLayout(live && VIEW.active(key) ? blocks(preview, scrolled, key) : blocks, key);
             if (l.isEmpty()) continue;
             float scale = part.scale * ("COMPACT".equals(cfg.hudStyle) ? 0.85f : 1f);
             int x = part.x >= 0 ? part.x : autoX, y = part.y >= 0 ? part.y : autoY;
@@ -193,7 +194,16 @@ public final class RateHud {
     /** Activité montrée dans l'éditeur (null = la session en cours, ou un exemple). */
     static String previewActivity;
 
-    static List<Block> blocks(boolean preview, boolean scrolled) {
+    /** Pause et remise à zéro de chaque colonne. */
+    static final fr.rate.core.PartView VIEW = new fr.rate.core.PartView();
+
+    /** Les boutons pause et reset ne valent que pour la session en cours. */
+    static boolean sessionScope() {
+        return "SESSION".equals(RateMod.config.hudScope);
+    }
+
+    /** @param part colonne à préparer : elle peut avoir été mise en pause ou remise à zéro ; null = toutes, telles quelles */
+    static List<Block> blocks(boolean preview, boolean scrolled, String part) {
         int lo = scrolled ? lootScroll : 0, tr = scrolled ? treasureScroll : 0;
         RateConfig cfg = RateMod.config;
         List<Block> blocks = new ArrayList<>();
@@ -206,8 +216,9 @@ public final class RateHud {
         for (Session s : RateMod.tracker.openSessions()) {
             RateConfig.Activity a = cfg.activity(s.activity);
             if (a == null) continue;
-            Session data = Stats.scoped(RateMod.history.of(s.activity), s, cfg.hudScope, eventStart);
-            blocks.add(new Block(a, columns(a, data, cfg, "SESSION".equals(cfg.hudScope) ? "" : "· " + Stats.scopeLabel(cfg.hudScope), lo, tr)));
+            Session data = part != null ? VIEW.view(part, s) : Stats.scoped(RateMod.history.of(s.activity), s, cfg.hudScope, eventStart);
+            List<Stats.Column> cols = columns(a, data, cfg, sessionScope() ? "" : "· " + Stats.scopeLabel(cfg.hudScope), lo, tr);
+            blocks.add(new Block(a, part != null ? marked(cols, part) : cols));
         }
         // Rien en cours (pas de Diana, slayer ni pêche) : le HUD ne s'affiche pas, quelle que soit la portée.
         if (blocks.isEmpty() && preview && !cfg.activities.isEmpty()) {
@@ -215,6 +226,21 @@ public final class RateHud {
             blocks.add(new Block(a, columns(a, previewData(a), cfg, "· aperçu", 0, 0)));
         }
         return blocks;
+    }
+
+    /** Colonne en pause signalée dans son titre ; colonne vide gardée, pour pouvoir reprendre ou voir qu'elle repart de zéro. */
+    private static List<Stats.Column> marked(List<Stats.Column> cols, String part) {
+        List<Stats.Column> out = new ArrayList<>();
+        for (Stats.Column c : cols) {
+            if (!c.kind().equals(part)) continue;
+            out.add(VIEW.paused(part) && out.isEmpty() ? new Stats.Column(c.title() + " §c§lPAUSE", c.lines(), c.kind(), c.keys()) : c);
+        }
+        if (out.isEmpty()) {
+            List<String> keys = new ArrayList<>();
+            keys.add(null);
+            out.add(new Stats.Column("§e§l" + HudLines.partName(part) + (VIEW.paused(part) ? " §c§lPAUSE" : ""), List.of("§8rien pour l'instant"), part, keys));
+        }
+        return out;
     }
 
     /** Pour l'éditeur : ton historique de cette activité, sinon un exemple. */

@@ -1,0 +1,52 @@
+package fr.rate;
+
+import fr.rate.core.FishingData;
+import fr.rate.core.Party;
+import fr.rate.core.RateConfig;
+import fr.rate.ui.Ui;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+
+import java.util.Set;
+
+/** Pêche : contour du lootshare autour des mobs, et sea creatures rendues invisibles. */
+public class FishingMobsScreen extends FishingMessagesScreen {
+    private static final String[] OUTLINE = {"OFF", "COMMON", "EPIC", "LEGENDARY"}, WHEN = {"NEVER", "PARTY", "ALWAYS"};
+
+    public FishingMobsScreen(Screen parent) {
+        super(parent);
+    }
+
+    @Override
+    protected String heading() {
+        return "§7· pêche : mobs à l'écran";
+    }
+
+    @Override
+    protected Set<String> hidden() {
+        return RateMod.config.hiddenMobs;
+    }
+
+    @Override
+    protected String help() {
+        return "Allumé = visible, éteint = invisible (toujours frappable)";
+    }
+
+    @Override
+    protected int options(GuiGraphicsExtractor g, int x, int y, int w) {
+        RateConfig cfg = RateMod.config;
+        g.text(font, "Contour lootshare", x, y + 4, Ui.TEXT, false);
+        ui.segmented(x + 110, y, 270, new String[]{"Éteint", "Tous", "Épique+", "Légendaire+"}, index(OUTLINE, cfg.shareOutline), i -> cfg.shareOutline = OUTLINE[i]);
+        g.text(font, Ui.ellipsis(font, "§cpas encore §8· §aassuré", w - 390), x + 390, y + 4, Ui.MUTED, false);
+        g.text(font, "Cacher les mobs", x, y + 23, Ui.TEXT, false);
+        ui.segmented(x + 110, y + 19, 180, new String[]{"Jamais", "En party", "Toujours"}, index(WHEN, cfg.hideMobsWhen), i -> cfg.hideMobsWhen = WHEN[i]);
+        ui.toggle(x + 300, y + 20, 130, "Garder les miens", cfg.keepOwnMobs, () -> cfg.keepOwnMobs = !cfg.keepOwnMobs);
+        if ("PARTY".equals(cfg.hideMobsWhen)) g.text(font, Ui.ellipsis(font, Party.in() ? "§aen party" : "§8pas en party", w - 442), x + 442, y + 23, Ui.MUTED, false);
+        return 40;
+    }
+
+    private static int index(String[] a, String v) {
+        for (int i = 0; i < a.length; i++) if (a[i].equals(v)) return i;
+        return 0;
+    }
+}

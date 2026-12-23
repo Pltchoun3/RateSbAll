@@ -18,6 +18,10 @@ final class InventoryHud {
 
     private static final HudLines LINES = new HudLines();
     private static final String OBJECTS = "± Objets";
+    /** Déplacer, −, +, pause, remise à zéro. */
+    private static final int ICONS = 5;
+    private static String resetKey;
+    private static long resetUntil;
     private static final int STRIP_H = 11, STRIP_B = 12;
 
     /** Partie en cours de déplacement (null = aucune), et où elle a été attrapée. */
@@ -65,17 +69,18 @@ final class InventoryHud {
     private static void strip(GuiGraphicsExtractor g, Font font, RateHud.Placed p, int screenW) {
         boolean loot = p.key().equals("loot");
         int objW = loot ? font.width(OBJECTS) + 8 : 0;
-        int w = STRIP_B * 3 + 2 + objW, x = Math.max(0, Math.min(p.x(), screenW - w)), y = stripBelow(p) ? p.y() + p.h() + 1 : p.y() - STRIP_H - 1;
+        int w = STRIP_B * ICONS + 2 + objW, x = Math.max(0, Math.min(p.x(), screenW - w)), y = stripBelow(p) ? p.y() + p.h() + 1 : p.y() - STRIP_H - 1;
         boolean moving = p.key().equals(dragKey);
         Ui.round(g, x, y, w, STRIP_H, 0xE6121620);
         Ui.outline(g, x, y, w, STRIP_H, moving ? Ui.ACCENT : Ui.BORDER);
         RateConfig.HudPart part = RateMod.config.hudPart(p.key());
         String name = HudLines.partName(p.key());
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < ICONS; i++) {
             int bx = x + 1 + i * STRIP_B, cx = bx + STRIP_B / 2, cy = y + STRIP_H / 2;
             boolean over = dragKey == null && UI.hover(bx, y, STRIP_B, STRIP_H) || moving && i == 0;
             if (over) g.fill(bx, y + 1, bx + STRIP_B, y + STRIP_H - 1, 0xFF3A4358);
-            int c = over ? 0xFFFFFFFF : Ui.TEXT;
+            boolean paused = RateHud.VIEW.paused(p.key()), sure = p.key().equals(resetKey) && System.currentTimeMillis() < resetUntil;
+            int c = i >= 3 && !RateHud.sessionScope() ? Ui.FAINT : i == 3 && paused || i == 4 && sure ? 0xFFFF5555 : over ? 0xFFFFFFFF : Ui.TEXT;
             switch (i) {
                 case 0 -> { // croix de déplacement
                     g.fill(cx - 3, cy, cx + 4, cy + 1, c);
@@ -86,19 +91,36 @@ final class InventoryHud {
                     g.fill(cx - 1, cy + 2, cx + 2, cy + 3, c);
                 }
                 case 1 -> g.fill(cx - 2, cy, cx + 3, cy + 1, c);
-                default -> {
+                case 2 -> {
                     g.fill(cx - 2, cy, cx + 3, cy + 1, c);
                     g.fill(cx, cy - 2, cx + 1, cy + 3, c);
+                }
+                case 3 -> {
+                    if (paused) for (int k = 0; k < 4; k++) g.fill(cx - 2 + k, cy - 3 + k, cx - 1 + k, cy + 4 - k, c); // ▶ reprendre
+                    else { // pause
+                        g.fill(cx - 2, cy - 3, cx, cy + 4, c);
+                        g.fill(cx + 1, cy - 3, cx + 3, cy + 4, c);
+                    }
+                }
+                default -> { // flèche qui tourne
+                    g.fill(cx - 2, cy - 3, cx + 1, cy - 2, c);
+                    g.fill(cx - 3, cy - 2, cx - 2, cy + 3, c);
+                    g.fill(cx - 2, cy + 3, cx + 3, cy + 4, c);
+                    g.fill(cx + 3, cy, cx + 4, cy + 3, c);
+                    g.fill(cx + 1, cy - 4, cx + 2, cy - 1, c);
+                    g.fill(cx + 2, cy - 3, cx + 3, cy - 2, c);
                 }
             }
             if (over && !moving) tip = switch (i) {
                 case 0 -> "Glisser pour déplacer « " + name + " »";
                 case 1 -> "Plus petit (" + Math.round(part.scale * 100) + " %)";
-                default -> "Plus grand (" + Math.round(part.scale * 100) + " %)";
+                case 2 -> "Plus grand (" + Math.round(part.scale * 100) + " %)";
+                case 3 -> !RateHud.sessionScope() ? "Pause : seulement avec la période « Session »" : paused ? "Reprendre « " + name + " »" : "Mettre « " + name + " » en pause";
+                default -> !RateHud.sessionScope() ? "Reset : seulement avec la période « Session »" : sure ? "Reclique pour confirmer" : "Remettre « " + name + " » à zéro (l'historique est gardé)";
             };
         }
         if (loot) { // corriger les objets à la main
-            int ox = x + 1 + STRIP_B * 3;
+            int ox = x + 1 + STRIP_B * ICONS;
             boolean over = dragKey == null && UI.hover(ox, y, objW, STRIP_H);
             if (over || LootEditor.open) g.fill(ox, y + 1, ox + objW, y + STRIP_H - 1, LootEditor.open ? Ui.ACCENT_BG : 0xFF3A4358);
             g.text(font, OBJECTS, ox + 4, y + 2, LootEditor.open ? Ui.ACCENT : Ui.TEXT, false);
@@ -112,6 +134,19 @@ final class InventoryHud {
         });
         UI.area(x + 1 + STRIP_B, y, STRIP_B, STRIP_H, () -> scale(part, -0.1f));
         UI.area(x + 1 + STRIP_B * 2, y, STRIP_B, STRIP_H, () -> scale(part, 0.1f));
+        UI.area(x + 1 + STRIP_B * 3, y, STRIP_B, STRIP_H, () -> {
+            if (RateHud.sessionScope()) RateHud.VIEW.togglePause(p.key(), RateMod.tracker.openSessions());
+        });
+        UI.area(x + 1 + STRIP_B * 4, y, STRIP_B, STRIP_H, () -> {
+            if (!RateHud.sessionScope()) return;
+            if (p.key().equals(resetKey) && System.currentTimeMillis() < resetUntil) {
+                RateHud.VIEW.reset(p.key(), RateMod.tracker.openSessions());
+                resetKey = null;
+            } else {
+                resetKey = p.key();
+                resetUntil = System.currentTimeMillis() + 3000;
+            }
+        });
     }
 
     private static String tip;

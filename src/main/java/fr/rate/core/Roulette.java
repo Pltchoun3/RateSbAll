@@ -46,6 +46,7 @@ public final class Roulette {
             for (String item : history.drops.keySet()) if (price.applyAsDouble(item) >= 100_000) out.add(item);
         }
         if (out.size() < 6) out.addAll(RIFTSTALKER);
+        out.removeIf(i -> i.endsWith(" Dye")); // les dyes ont leur propre animation
         return new ArrayList<>(out);
     }
 

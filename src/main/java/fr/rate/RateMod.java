@@ -45,6 +45,7 @@ public class RateMod implements ClientModInitializer {
     public static Tracker tracker;
     public static Mayors mayors;
     /** Minions de l'île et fichiers de rates par type (config/rate/minions). */
+    static fr.rate.core.Friends friends;
     public static fr.rate.core.MinionBook minions;
 
     /** Écran à ouvrir au prochain tick (le chat se ferme juste après une commande). */
@@ -110,6 +111,12 @@ public class RateMod implements ClientModInitializer {
                 config.itemIds.putIfAbsent(fr.rate.core.MinionFuel.infernoKey(gr, sp), fr.rate.core.MinionFuel.infernoId(gr, sp));
             }
         }
+        friends = new fr.rate.core.Friends(dir.resolve("friends.json"));
+        try {
+            friends.load();
+        } catch (Exception e) {
+            System.err.println("[Rate] friends.json illisible : " + e);
+        }
         Sounds.init();
         fr.rate.core.Tracker.dropLog = DropLog::write;
         tracker.setOnEvent(Sounds::alert);
@@ -126,6 +133,8 @@ public class RateMod implements ClientModInitializer {
                 MinionWatch.onChat(message.getString());
                 SackReader.read(message, System.currentTimeMillis());
                 String text = message.getString();
+                MobWatch.onChat(text, System.currentTimeMillis());
+                friends.onChat(text, System.currentTimeMillis());
                 InventoryWatch.PICKUPS.onChat(text, System.currentTimeMillis());
                 String result = tracker.onMessage(text, System.currentTimeMillis());
                 if (result != null && result.startsWith("RNG Meter")) saveConfig();
@@ -148,6 +157,7 @@ public class RateMod implements ClientModInitializer {
                 pendingScreen = null;
             }
             CastDetector.tick(client);
+            MobWatch.tick(client);
             MinionWatch.tick(client);
             if (tickCounter % 10 == 0) {
                 InventoryWatch.tick(client);
@@ -158,6 +168,9 @@ public class RateMod implements ClientModInitializer {
             if (++tickCounter % 20 == 0) { // une fois par seconde
                 long now = System.currentTimeMillis();
                 tracker.tick(now);
+                if (tickCounter == 200) DyeAnimation.preload();
+                if (tickCounter % 400 == 0) friends.saveIfDirty();
+                if (tickCounter % 60 == 0) friends.lobby(EntityScan.tabPlayers(client), now); // lecture seule, aucune commande
                 ScoreboardReader.scan(client);
                 CastDetector.updateBaitLine(client);
                 MinionScan.scan(client, now);
@@ -168,11 +181,16 @@ public class RateMod implements ClientModInitializer {
             }
         });
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> tracker.closeAll());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            tracker.closeAll();
+            MobWatch.reset();
+            friends.unknown();
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             tracker.closeAll();
             minions.saveIfDirty();
             Sounds.book.saveIfDirty();
+            friends.saveIfDirty();
         });
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
@@ -206,6 +224,7 @@ public class RateMod implements ClientModInitializer {
     /** Appelé juste avant l'affichage d'une ligne du chat : true = ne pas l'afficher. */
     public static boolean hideInChat(net.minecraft.network.chat.Component message) {
         try {
+            if (message != null && friends != null && friends.hideReply(message.getString(), System.currentTimeMillis())) return true;
             return message != null && fr.rate.core.CatchMessages.hidden(message.getString(), config);
         } catch (RuntimeException e) {
             return false; // jamais bloquer le chat
@@ -246,7 +265,29 @@ public class RateMod implements ClientModInitializer {
         return c;
     }
 
+    private static boolean onHypixel() {
+        try {
+            Minecraft mc = Minecraft.getInstance();
+            Object server = mc.getClass().getMethod("getCurrentServer").invoke(mc);
+            return server != null && String.valueOf(server.getClass().getField("ip").get(server)).toLowerCase(java.util.Locale.ROOT).contains("hypixel");
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    /** Envoie une commande au serveur : uniquement en réponse à un clic du joueur. */
+    static void sendCommand(String command) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection != null) connection.sendCommand(command);
+    }
+
     private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        dispatcher.register(literal("fr").executes(ctx -> {
+            // une commande tapée = une seule demande : la page 1 suffit pour savoir qui est en ligne
+            if (onHypixel() && friends.ask(System.currentTimeMillis())) pendingTest = () -> sendCommand("friend list 1");
+            pendingScreen = () -> new FriendsScreen(null);
+            return 1;
+        }));
         dispatcher.register(literal("rate")
                 .executes(ctx -> {
                     pendingScreen = () -> new HubScreen(null);
@@ -542,7 +583,7 @@ public class RateMod implements ClientModInitializer {
             saveConfig();
         }
         RateConfig.Activity a = config.activity(e.activity());
-        if (config.rareAnimation && fr.rate.core.RareDrops.isRare(e, a, prices)) {
+        if ((DyeAnimation.isDye(e.item()) ? config.dyeAnimation : config.rareAnimation) && fr.rate.core.RareDrops.isRare(e, a, prices)) {
             Minecraft.getInstance().execute(() -> RareDropAnimation.trigger(e));
         }
     }

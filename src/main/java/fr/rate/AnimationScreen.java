@@ -16,7 +16,7 @@ public class AnimationScreen extends BaseScreen {
     private static final double[] VALUES = {0, 100_000, 500_000, 1_000_000, 5_000_000, 10_000_000};
     private static final String[] LABELS = {"Off", "100k", "500k", "1M", "5M", "10M"};
 
-    private static final int[] SPINS = {3000, 5000, 8000};
+    private static final int[] SPINS = {3000, 5000, 8000}, DYE_MS = {10_000, 15_000, 25_000};
 
     /** Une version précédente de Rate coupait déjà des animations : elles restent coupées. */
     private final boolean mutedBefore = RateMod.dir != null && OtherMods.enabled(null, RateMod.dir.getParent());
@@ -64,11 +64,6 @@ public class AnimationScreen extends BaseScreen {
             backToGame();
         });
 
-        ui.button(x + w - 164, y, 88, 16, "Tester une dye", false, () -> {
-            RateMod.pendingTest = () -> RareDropAnimation.testDye(null);
-            backToGame();
-        });
-
         // roulette des slayers : activée ou non, durée, test
         int r2 = y + 22;
         ui.toggle(gx, r2 + 1, 150, "Roulette (slayers)", cfg().slayerRoulette, () -> cfg().slayerRoulette = !cfg().slayerRoulette);
@@ -80,9 +75,21 @@ public class AnimationScreen extends BaseScreen {
             backToGame();
         });
 
+        // dyes : animation à part (jamais la roulette)
+        int rd = y + 44;
+        ui.toggle(gx, rd + 1, 150, "Dyes", cfg().dyeAnimation, () -> cfg().dyeAnimation = !cfg().dyeAnimation);
+        int lsel = 0;
+        for (int i = 0; i < DYE_MS.length; i++) if (Math.abs(DYE_MS[i] - cfg().dyeAnimMs) < 500) lsel = i;
+        ui.segmented(gx + 166, rd, 170, new String[]{"10 s", "15 s", "25 s"}, lsel, i -> cfg().dyeAnimMs = DYE_MS[i]);
+        ui.button(x + w - 170, rd, 56, 16, "Placer", false, () -> minecraft.gui.setScreen(HudEditorScreen.onDyes(this)));
+        ui.button(x + w - 110, rd, 110, 16, "Tester une dye", false, () -> {
+            RateMod.pendingTest = () -> RareDropAnimation.testDye(null);
+            backToGame();
+        });
+
         // animations de drop des autres mods : gardées, sauf si l'utilisateur les coupe (effet au prochain lancement)
         boolean mute = cfg().muteOtherMods != null ? cfg().muteOtherMods : mutedBefore;
-        int r3 = y + 44, ox = gx, ow = (x + w - gx) / OtherMods.ALL.size();
+        int r3 = y + 66, ox = gx, ow = (x + w - gx) / OtherMods.ALL.size();
         g.text(font, "Animations des autres mods §8(changement au prochain lancement du jeu)", gx, r3, Ui.MUTED, false);
         for (OtherMods.Mod m : OtherMods.ALL) {
             boolean kept = !mute || cfg().keepAnimations.contains(m.id());
@@ -97,7 +104,7 @@ public class AnimationScreen extends BaseScreen {
         }
 
         // en-tête du tableau
-        int ty = y + 76;
+        int ty = y + 98;
         int cName = x + 10, cOn = x + w * 24 / 100, cVal = x + w * 38 / 100, cRng = x + w - 150;
         Ui.card(g, x, ty, w, h - (ty - y));
         g.text(font, "Activité", cName, ty + 7, Ui.FAINT, false);

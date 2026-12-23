@@ -48,6 +48,17 @@ public class RateConfig {
     /** Barre d'options du HUD dans l'inventaire : place (-1 = automatique, sous le HUD) et taille. Se règle dans l'éditeur. */
     public int barX = -1, barY = -1;
     public float barScale = 1f;
+    /** Animation des dyes : à part des autres drops, avec sa propre place, sa taille et sa durée. */
+    public boolean dyeAnimation = true;
+    public float dyeAnimX = 0.5f, dyeAnimY = 0.36f, dyeAnimScale = 1f;
+    public int dyeAnimMs = 15_000;
+    /** Contour des sea creatures selon le lootshare : OFF, ou la rareté minimale (COMMON = toutes). */
+    public String shareOutline = "COMMON";
+    /** Sea creatures rendues invisibles, et quand : NEVER, PARTY (en party) ou ALWAYS. */
+    public java.util.Set<String> hiddenMobs = new java.util.LinkedHashSet<>();
+    public String hideMobsWhen = "PARTY";
+    /** Ne jamais cacher les mobs que tu as pêchés toi-même. */
+    public boolean keepOwnMobs = true;
     /** Durée du défilement de la roulette. */
     public int rouletteMs = 5000;
     public int hudX = 4;

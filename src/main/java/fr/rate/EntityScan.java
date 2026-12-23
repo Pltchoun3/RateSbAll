@@ -168,6 +168,27 @@ final class EntityScan {
         return null;
     }
 
+    private static final java.util.regex.Pattern TAB_PLAYER = java.util.regex.Pattern.compile("^\\[\\d+\\] (\\w{1,16})\\b.*");
+
+    /** Joueurs de ton lobby SkyBlock, lus dans la liste Tab (« [287] Pseudo »). */
+    static List<String> tabPlayers(Minecraft mc) {
+        List<String> out = new ArrayList<>();
+        try {
+            Object conn = mc.getConnection();
+            if (conn == null) return out;
+            Object players = conn.getClass().getMethod("getListedOnlinePlayers").invoke(conn);
+            if (!(players instanceof java.util.Collection<?> list)) return out;
+            for (Object pi : list) {
+                if (!(call(call(pi, "getTabListDisplayName"), "getString") instanceof String str)) continue;
+                java.util.regex.Matcher m = TAB_PLAYER.matcher(fr.rate.core.Tracker.clean(str));
+                if (m.matches()) out.add(m.group(1));
+            }
+        } catch (Throwable ignored) {
+            // liste des joueurs illisible
+        }
+        return out;
+    }
+
     /** Petit armor stand (comme les minions). */
     static boolean isSmall(Object e) {
         return Boolean.TRUE.equals(call(e, "isSmall"));

@@ -76,6 +76,7 @@ public class GroupMenuScreen extends BaseScreen {
         ui.button(x + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         ui.button(x + 336, ay, 40, 16, "Sons", false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
         if (fishing) ui.button(x + 380, ay, 64, 16, "Messages", false, () -> minecraft.gui.setScreen(new FishingMessagesScreen(this)));
+        if (fishing) ui.button(x + 448, ay, 110, 16, "Mobs et lootshare", false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
         ui.button(x + 242, ay, 90, 16, "Prix des objets", false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
     }
 

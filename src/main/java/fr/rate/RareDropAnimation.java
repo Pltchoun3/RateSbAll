@@ -39,7 +39,7 @@ public final class RareDropAnimation {
 
         /** Durée totale. */
         long total() {
-            return lead() + (dye() ? DyeAnimation.TOTAL : TOTAL);
+            return dye() ? DyeAnimation.total() : lead() + TOTAL;
         }
     }
 
@@ -61,6 +61,10 @@ public final class RareDropAnimation {
 
     /** Ajoute un drop à la file d'animation (thread du jeu). */
     static void trigger(DropEvent e) {
+        if (DyeAnimation.isDye(e.item())) { // les dyes ont leur propre animation, jamais la roulette
+            if (RateMod.config.dyeAnimation) add(e, false);
+            return;
+        }
         RateConfig.Activity a = RateMod.config.activity(e.activity());
         add(e, RateMod.config.slayerRoulette && a != null && "slayer".equals(a.group));
     }
@@ -143,7 +147,7 @@ public final class RareDropAnimation {
                 else playSound();
             }
         } else if (current.dye()) { // un éclat par feu d'artifice
-            int n = DyeAnimation.bursts(current.queuedAt(), t - current.lead());
+            int n = DyeAnimation.bursts(current.e().item(), current.queuedAt(), t);
             if (n > lastBurst && RateMod.config.rareSound) Sounds.alert("dye_firework", 0.85 + (n * 7 % 5) * 0.08);
             lastBurst = n;
         }
@@ -166,12 +170,24 @@ public final class RareDropAnimation {
     /** Dessine l'image de l'animation au temps {@code t} (ms). Séparé pour pouvoir prévisualiser. */
     static void draw(GuiGraphicsExtractor g, Font font, Anim a, long t, int sw, int sh) {
         RateConfig cfg = RateMod.config;
+        if (a.dye()) {
+            drawDye(g, font, a.e().item(), a.name(), a.price(), t, a.queuedAt(), sw, sh);
+            return;
+        }
         g.pose().pushMatrix(); // place et taille choisies dans l'éditeur des HUD
         g.pose().translate(Math.round(sw * cfg.animX), Math.round(sh * cfg.animY));
         g.pose().scale(cfg.animScale, cfg.animScale);
         if (t < a.lead()) drawRoulette(g, a, t, 0, 0);
-        else if (a.dye()) DyeAnimation.draw(g, font, a.e().item(), a.name(), a.price(), t - a.lead(), a.queuedAt(), a.roulette() == null ? 0 : ICON);
         else drawReveal(g, font, a, t - a.lead());
+        g.pose().popMatrix();
+    }
+
+    private static void drawDye(GuiGraphicsExtractor g, Font font, String item, String name, String price, long t, long seed, int sw, int sh) {
+        RateConfig cfg = RateMod.config;
+        g.pose().pushMatrix();
+        g.pose().translate(Math.round(sw * cfg.dyeAnimX), Math.round(sh * cfg.dyeAnimY));
+        g.pose().scale(cfg.dyeAnimScale, cfg.dyeAnimScale);
+        DyeAnimation.draw(g, font, item, name, price, t, seed);
         g.pose().popMatrix();
     }
 
@@ -316,6 +332,16 @@ public final class RareDropAnimation {
     // ---- éditeur des HUD
     /** Place prise autour du centre, à la taille 100 % : la roulette en largeur, l'objet et son texte en hauteur. */
     static final int BOX_W = 232, BOX_UP = 38, BOX_DOWN = 74;
+    /** Animation des dyes, à la taille 100 %. */
+    static final int DYE_W = 260, DYE_UP = 78, DYE_DOWN = 84;
+    private static long dyeStart;
+
+    static void drawDyeSample(GuiGraphicsExtractor g, Font font, int sw, int sh, boolean play) {
+        long now = System.currentTimeMillis();
+        if (now - dyeStart > DyeAnimation.total()) dyeStart = now;
+        drawDye(g, font, "Aquamarine Dye", "Aquamarine Dye", "350M coins", play ? now - dyeStart : 3000, 42, sw, sh);
+    }
+
     private static Anim sample;
     private static long sampleStart;
 
