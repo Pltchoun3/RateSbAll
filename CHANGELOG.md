@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+### Fixed
+- **Loot share outline turning green by itself:** hits from other players are no longer counted as yours. Only the mob you actually hit counts, and when both the lost health and the damage number are visible, the smaller one is used. A bobber floating next to a mob no longer counts as a hit.
+- **Double hooks in a crowd:** your catches are now matched to the sea creatures that appeared at your bobber, not to the first one with the same name.
+
 ## 1.3.0
 
 ### Added

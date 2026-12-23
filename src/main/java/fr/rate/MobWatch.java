@@ -54,18 +54,28 @@ public final class MobWatch {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (SHARE.onChat(text, mc.player.getX(), mc.player.getY(), mc.player.getZ(), now)) return;
-        if (text.contains("Double Hook!")) {
+        if (fr.rate.core.Tracker.clean(text).startsWith("It's a Double Hook!")) {
             doubleHook = now;
             return;
         }
         String c = CatchMessages.creature(text);
-        if (c != null) SHARE.caught(c, now - doubleHook < 1000 || text.contains("DOUBLE HOOK") ? 2 : 1, now);
+        if (c == null) return;
+        // ligne déjà relancée quand le message arrive : c'est la place du bouchon précédent qui compte
+        boolean again = now - hookBorn < 1500 && now - oldAt < 3000, known = again || now - hookAt < 3000;
+        double x = again ? oldX : hookX, y = again ? oldY : hookY, z = again ? oldZ : hookZ;
+        SHARE.caught(c, now - doubleHook < 3000 || text.contains("DOUBLE HOOK") ? 2 : 1, known ? x : Double.NaN, y, z, now);
+        doubleHook = 0; // un double hook = une seule prise
     }
 
     private static long doubleHook;
 
     static void reset() {
         SHARE.clear();
+        use = shot = swung = false;
+        hookAt = oldAt = hookBorn = 0;
+        hookSeen = null;
+        struck = null;
+        lastHooked = null;
         CHECKED.clear();
         outlines = java.util.Map.of();
         hidden = Set.of();
@@ -73,11 +83,22 @@ public final class MobWatch {
 
     static void tick(Minecraft mc) {
         if (broken) return;
-        if (mc.player != null && mc.gui.screen() == null) { // bouton maintenu : compte comme des coups répétés
-            boolean rod = holdsRod(mc); // lancer la ligne balance aussi le bras : avec une canne, seul le clic gauche compte
-            if (mc.options.keyAttack.isDown() || !rod && swinging(mc.player)) attackAt = System.currentTimeMillis();
-            if (!rod && mc.options.keyUse.isDown()) useAt = System.currentTimeMillis();
+        if (CastDetector.currentHook() instanceof Entity h) {
+            if (h != hookSeen) {
+                oldX = hookX;
+                oldY = hookY;
+                oldZ = hookZ;
+                oldAt = hookAt;
+                hookBorn = System.currentTimeMillis();
+                hookSeen = h;
+            }
+            hookX = h.getX();
+            hookY = h.getY();
+            hookZ = h.getZ();
+            hookAt = System.currentTimeMillis();
         }
+        // clic droit maintenu : la capacité se répète. Le clic gauche maintenu, lui, ne frappe qu'une fois.
+        if (mc.player != null && mc.gui.screen() == null && mc.options.keyUse.isDown() && !holdsRod(mc)) use = true;
         if ((++ticks & 1) != 0) return;
         RateConfig cfg = RateMod.config;
         boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg);
@@ -106,48 +127,66 @@ public final class MobWatch {
             }
         }
         Vec3 look = mc.player.getLookAngle();
-        boolean use = now - useAt < 450, attack = use || now - attackAt < 250;
+        boolean ability = use, far = shot || ability, shoot = far || swung;
+        Entity hit = struck;
+        struck = null;
+        use = shot = swung = false;
         for (Entity s : all) if (s instanceof ArmorStand && !s.hasCustomName() && dist2(s, mc.player) < 40 * 40 && isCocoon(s)) SHARE.cocoon(s.getX(), s.getY(), s.getZ(), now);
-        List<LootShare.Mob> seen = new ArrayList<>();
-        LootShare.Mob target = null;
         java.util.Map<Integer, Integer> out = new java.util.HashMap<>();
         java.util.Map<Integer, Entity> byId = new java.util.HashMap<>();
         for (Entity e : all) byId.put(e.getId(), e);
         Set<Integer> hid = new HashSet<>();
         List<Entity> numbers = new ArrayList<>();
+        java.util.Map<Entity, LootShare.Tag> tags = new java.util.LinkedHashMap<>();
+        java.util.Map<Entity, Entity> bodies = new java.util.HashMap<>();
         for (Entity stand : stands) {
             String name = stand.getCustomName().getString();
             LootShare.Tag tag = LootShare.tag(name);
-            if (tag == null) {
-                if (LootShare.splash(name) > 0) numbers.add(stand);
-                continue;
+            if (tag != null) {
+                tags.put(stand, tag);
+                bodies.put(stand, body(stand, tag.name(), byId, all));
+            } else if (LootShare.splash(name) > 0) numbers.add(stand);
+        }
+        // d'abord tes coups, ensuite les PV : la perte de PV peut arriver dans le même instant
+        if (shoot) {
+            Entity target = null;
+            double best = Double.MAX_VALUE;
+            for (Entity stand : tags.keySet()) {
+                double off = aimed(mc, look, stand, bodies.get(stand), far ? 40 : 8);
+                if (off < best) {
+                    best = off;
+                    target = stand;
+                }
             }
+            if (target != null) SHARE.aim(target.getId(), "visé", now);
+            if (!far) hit = target;
+            // zone autour de toi : seulement les mobs qu'aucun autre joueur ne peut être en train de taper
+            if (ability) for (Entity stand : tags.keySet()) if (stand != target && dist2(stand, mc.player) < 13 * 13 && !contested(stand, players)) SHARE.aim(stand.getId(), "zone", now);
+        }
+        // Cleave : les voisins du mob frappé, avec la même prudence
+        if (hit != null) for (Entity stand : tags.keySet()) {
+            double d = dist2(stand, hit);
+            if (stand != hit && bodies.get(stand) != hit && d < 5 * 5 && !contested(stand, players)) SHARE.aim(stand.getId(), "zone", now);
+        }
+        Entity caughtBody = hookedIn();
+        if (caughtBody != null && caughtBody != lastHooked) SHARE.strike(caughtBody.getX(), caughtBody.getY(), caughtBody.getZ(), now);
+        lastHooked = caughtBody;
+        for (Entity stand : tags.keySet()) {
+            LootShare.Tag tag = tags.get(stand);
             boolean alone = true;
             for (Entity p : players) if (dist2(p, stand) < 35 * 35) alone = false;
             LootShare.Mob m = SHARE.see(stand.getId(), tag, stand.getX(), stand.getY(), stand.getZ(), alone, now);
-            Entity body = body(stand, m.name, byId, all);
+            Entity body = bodies.get(stand);
             List<Entity> parts = parts(stand, body, m.name, byId);
-            seen.add(m);
-            if (hooked(stand, body)) SHARE.aim(m.id, now);
-            if (attack && aimed(mc, look, stand, body)) {
-                SHARE.aim(m.id, now);
-                target = m;
-            }
             if (hide && cfg.hiddenMobs.contains(m.name.replaceFirst("^Baby ", "")) && !(m.own && cfg.keepOwnMobs)) {
                 hid.add(stand.getId());
                 for (Entity p : parts) hid.add(p.getId());
                 continue;
             }
             if (outline && body != null && LootShare.atLeast(m.rarity, cfg.shareOutline) && mc.player.hasLineOfSight(body)) {
-int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN : RED;
+                int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN : RED;
                 for (Entity p : parts) out.put(p.getId(), color);
             }
-        }
-        for (LootShare.Mob m : seen) { // coups de zone : capacité autour de toi (Implosion…), ou voisins du mob frappé (Cleave)
-            double dx = m.x - mc.player.getX(), dy = m.y - mc.player.getY(), dz = m.z - mc.player.getZ();
-            boolean near = use && dx * dx + dy * dy + dz * dz < 13 * 13;
-            boolean beside = target != null && Math.abs(m.x - target.x) < 4 && Math.abs(m.z - target.z) < 4;
-            if (near || beside) SHARE.aim(m.id, now);
         }
         for (Entity n : numbers) SHARE.onSplash(n.getId(), LootShare.splash(n.getCustomName().getString()), n.getX(), n.getY(), n.getZ(), now);
         for (String l : SHARE.report(now)) DropLog.write(l);
@@ -156,28 +195,76 @@ int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN :
         hidden = hid;
     }
 
-    private static volatile long useAt, attackAt;
+    /** Capacité (clic droit) ou tir à l'arc depuis le dernier passage. */
+    private static volatile boolean use, shot;
+    /** Coup dans le vide : la « Swing Range » de SkyBlock touche plus loin que le jeu normal. */
+    private static volatile boolean swung;
+    private static volatile Entity struck;
+    /** Dernière place connue de ton bouchon : c'est là que naît ce que tu pêches. */
+    private static double hookX, hookY, hookZ, oldX, oldY, oldZ;
+    private static long hookAt, oldAt, hookBorn;
+    private static Entity hookSeen;
+    private static Entity lastHooked;
 
     /** Clic du joueur en jeu (mixin) : attaque, ou capacité de l'objet tenu. */
-    public static void clicked(boolean use) {
+    public static void clicked(boolean right) {
         Minecraft mc = Minecraft.getInstance();
-        if (broken || mc.player == null || mc.gui.screen() != null || use && holdsRod(mc)) return;
-        if (use) useAt = System.currentTimeMillis();
-        else attackAt = System.currentTimeMillis();
+        if (broken || mc.player == null || mc.gui.screen() != null) return;
+        if (right) {
+            if (!holdsRod(mc)) use = true;
+            return;
+        }
+        Object hit = read(mc, "hitResult", false);
+        if (hit != null && read(hit, "getEntity", true) instanceof Entity e) {
+            SHARE.strike(e.getX(), e.getY(), e.getZ(), System.currentTimeMillis());
+            struck = e;
+        }
+        else if (mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.BowItem) shot = true;
+        else swung = true;
+    }
+
+    private static final java.util.Map<String, java.util.Optional<java.lang.reflect.AccessibleObject>> READ = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Champ ou méthode sans paramètre lu par son nom, null s'il n'existe pas dans cette version. */
+    private static Object read(Object o, String name, boolean method) {
+        try {
+            var a = READ.computeIfAbsent(o.getClass().getName() + "." + name, k -> {
+                try {
+                    java.lang.reflect.AccessibleObject x = method ? o.getClass().getMethod(name) : o.getClass().getField(name);
+                    return java.util.Optional.of(x);
+                } catch (ReflectiveOperationException e) {
+                    return java.util.Optional.empty();
+                }
+            }).orElse(null);
+            return a == null ? null : a instanceof Method m ? m.invoke(o) : ((java.lang.reflect.Field) a).get(o);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Mob accroché à ton bouchon (et non un mob qui nage simplement à côté). */
+    private static Entity hookedIn() {
+        Object h = CastDetector.currentHook();
+        return h != null && read(h, "getHookedIn", true) instanceof Entity e ? e : null;
+    }
+
+    /** Un autre joueur est à côté de ce mob ou le regarde : ses dégâts peuvent être les siens. */
+    private static boolean contested(Entity stand, List<Entity> players) {
+        for (Entity p : players) {
+            double d2 = dist2(p, stand);
+            if (d2 < 12 * 12) return true;
+            if (d2 > 40 * 40) continue;
+            Vec3 l = p.getLookAngle();
+            double d = Math.sqrt(d2), dot = (stand.getX() - p.getX()) * l.x + (stand.getY() - p.getY() - 1.6) * l.y + (stand.getZ() - p.getZ()) * l.z;
+            if (dot / d > 0.94) return true;
+        }
+        return false;
     }
 
     /** Canne à pêche en main : le clic gauche frappe (compté), le clic droit lance ou remonte la ligne (pas un coup). */
     private static boolean holdsRod(Minecraft mc) {
         var held = mc.player.getMainHandItem();
         return held != null && !held.isEmpty() && held.getHoverName().getString().contains("Rod");
-    }
-
-    /** Ton bouchon est accroché à ce mob. */
-    private static boolean hooked(Entity stand, Entity body) {
-        if (!(CastDetector.currentHook() instanceof Entity h)) return false;
-        Entity e = body == null ? stand : body;
-        double r = Math.max(0.6, e.getBbWidth() / 2) + 0.4;
-        return Math.abs(h.getX() - e.getX()) < r && Math.abs(h.getZ() - e.getZ()) < r && h.getY() > e.getY() - 0.5 && h.getY() < stand.getY() + 0.5;
     }
 
     /** Tête du cocon (la même que les larves du Rift ; texture relevée par SkyHanni). */
@@ -195,45 +282,20 @@ int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN :
         return yes;
     }
 
-    private static java.lang.reflect.Field swingField;
-    private static Method swingMethod;
-    private static boolean swingSearched;
-
-    /** Le bras frappe. Champ « swinging » en 26.2, absent en 26.3 : cherché par son nom, sinon les touches de la souris suffisent. */
-    private static boolean swinging(Object player) {
-        try {
-            if (!swingSearched) {
-                swingSearched = true;
-                try {
-                    swingField = player.getClass().getField("swinging");
-                } catch (NoSuchFieldException gone) {
-                    for (Method m : player.getClass().getMethods()) {
-                        if (m.getName().equals("isSwinging") && m.getParameterCount() == 0
-                                || m.getName().equals("getAttackAnim") && m.getParameterCount() == 1 && m.getParameterTypes()[0] == float.class) swingMethod = m;
-                    }
-                }
-            }
-            if (swingField != null) return swingField.getBoolean(player);
-            Object v = swingMethod == null ? null : swingMethod.getParameterCount() == 0 ? swingMethod.invoke(player) : swingMethod.invoke(player, 1f);
-            return Boolean.TRUE.equals(v) || v instanceof Float f && f > 0;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    /** Le mob est au bout de ton viseur (cône de 12°, 40 blocs, plus large de près). */
-    private static boolean aimed(Minecraft mc, Vec3 look, Entity stand, Entity body) {
+    /** Écart entre ton viseur et le mob (0 = plein centre), infini s'il n'est pas visé ou trop loin. */
+    private static double aimed(Minecraft mc, Vec3 look, Entity stand, Entity body, double reach) {
         Vec3 eye = mc.player.getEyePosition();
         double x = stand.getX() - eye.x, z = stand.getZ() - eye.z;
         double low = (body == null ? stand.getY() - 1.5 : body.getY()) - eye.y, high = stand.getY() - eye.y;
+        double best = Double.MAX_VALUE, wide = body == null ? 1 : body.getBbWidth() / 2 + 0.6;
         for (int i = 0; i <= 2; i++) { // pieds, milieu, tête
             double y = low + (high - low) * i / 2, d = Math.sqrt(x * x + y * y + z * z);
-            if (d > 40) continue;
-            if (d < 1.5) return true;
-            double cos = (x * look.x + y * look.y + z * look.z) / d;
-            if (cos > 0 && Math.sqrt(Math.max(0, 1 - cos * cos)) * d < Math.max(Math.max(1.3, body == null ? 0 : body.getBbWidth() / 2 + 0.6), d * 0.2)) return true;
+            if (d > reach) continue;
+            if (d < 1.5) return 0;
+            double cos = (x * look.x + y * look.y + z * look.z) / d, off = Math.sqrt(Math.max(0, 1 - cos * cos)) * d;
+            if (cos > 0 && off < Math.max(1.2, wide) + d * 0.04) best = Math.min(best, off / d);
         }
-        return false;
+        return best;
     }
 
     /**

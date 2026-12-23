@@ -22,7 +22,12 @@ import java.util.regex.Pattern;
 public final class LootShare {
     public static final double RANGE = 30, SHARE = 0.01;
     /** Après un coup : temps pendant lequel un nombre de dégâts sur ce mob est considéré comme le tien. */
-    private static final long ARMED_MS = 1100, CATCH_MS = 4000, FORGET_MS = 10_000;
+    private static final long DIRECT_MS = 600, ARMED_MS = 1100, FORGET_MS = 10_000;
+    /** Au milieu d'autres joueurs, on attend un peu le nombre de dégâts avant de croire une perte de PV. */
+    private static final long HOLD_MS = 250;
+    /** Une capture : le mob naît à l'endroit du bouchon, juste avant ou juste après le message. */
+    private static final long BORN_BEFORE = 700, BORN_AFTER = 2500, SETTLE_MS = 400;
+    private static final double HOOK_RANGE = 6;
     /** Le mob ressort du cocon après environ 6,4 s. */
     private static final long HATCH_MIN = 3000, HATCH_MAX = 12_000;
     private static final double ABILITY_RANGE = 13;
@@ -38,7 +43,40 @@ public final class LootShare {
         private boolean reported;
         public double x, y, z;
         public long first, last;
-        private long armedAt = -1, dropAt = -1;
+        /** Où le mob est apparu. */
+        private double bx, by, bz;
+        private long dropAt = -1;
+        /** Ton dernier coup : jusqu'à quand il compte, PV perdus et nombre affiché ensuite, et ce qui a déjà été ajouté. */
+        private long armedUntil = -1, armDropAt;
+        private double armDrop = -1, armSplash = -1, armCredit;
+        /** D'où viennent tes dégâts (diagnostic). */
+        private final java.util.Set<String> why = new java.util.TreeSet<>();
+        private String how = "";
+
+        /**
+         * Ajoute les dégâts de ton dernier coup. Une seule perte de PV et un seul nombre par coup, et le plus petit des deux :
+         * la perte de PV peut contenir les coups des autres.
+         */
+        private void settle(boolean sure) {
+            double v = armDrop >= 0 && armSplash >= 0 ? Math.min(armDrop, armSplash) : armSplash >= 0 ? armSplash : armDrop >= 0 && sure ? armDrop : -1;
+            if (v < 0 || v == armCredit) return;
+            mine += v - armCredit;
+            armCredit = v;
+            why.add(how);
+        }
+
+        private void arm(long now, long until, String by) {
+            // clics rapides : on laisse au nombre de dégâts du coup d'avant le temps d'arriver
+            if (armDrop >= 0 && armSplash < 0 && now - armDropAt < HOLD_MS) {
+                armedUntil = until;
+                return;
+            }
+            settle(true); // le coup d'avant
+            armedUntil = until;
+            armDrop = armSplash = -1;
+            armCredit = 0;
+            how = by;
+        }
 
         Mob(int id, String name, String rarity, long now) {
             this.id = id;
@@ -77,8 +115,14 @@ public final class LootShare {
     private static List<FishingData.Creature> creatures;
 
     private final Map<Integer, Mob> mobs = new LinkedHashMap<>();
-    /** Tes captures dont le mob n'a pas encore été vu : {nom, heure}. */
-    private final List<Object[]> caught = new ArrayList<>();
+    /** Une de tes captures, dont le mob n'a pas encore été trouvé. x = NaN : bouchon inconnu. */
+    private record Catch(String name, long at, double x, double y, double z) {}
+
+    private final List<Catch> caught = new ArrayList<>();
+    /** Capacité dont tous les mobs touchés n'ont pas encore été trouvés. */
+    private int abilityLeft;
+    private double abilityEach, abilityX, abilityY, abilityZ;
+    private long abilityUntil = -1;
     private final Map<Integer, Long> splashes = new LinkedHashMap<>();
 
     /** « [Lv600] ♆⚙♣ Lord Jawbus 69M/100M❤ » → Lord Jawbus ; null si ce n'est pas une sea creature. */
@@ -147,6 +191,9 @@ public final class LootShare {
             m = new Mob(id, t.name(), t.rarity(), now);
             mobs.put(id, m);
             m.hp = t.hp();
+            m.bx = x;
+            m.by = y;
+            m.bz = z;
             hatch(m, x, y, z, now);
             split(m, x, y, z, now);
         }
@@ -155,29 +202,63 @@ public final class LootShare {
         m.z = z;
         m.last = now;
         m.max = Math.max(m.max, t.max());
-        if (!m.own && !m.hatched && now - m.first < CATCH_MS) claim(m, now);
+        if (!caught.isEmpty()) claim(now);
         if (t.hp() < m.hp) {
+            double lost = m.hp - t.hp();
             m.dropAt = now;
-            if (alone || m.armedAt >= 0 && now - m.armedAt <= ARMED_MS) m.mine += m.hp - t.hp();
+            if (alone) {
+                m.mine += lost;
+                m.why.add("seul");
+            } else if (abilityLeft > 0 && now <= abilityUntil && m.dist2(abilityX, abilityY, abilityZ) <= ABILITY_RANGE * ABILITY_RANGE) {
+                abilityLeft--;
+                m.mine += abilityEach;
+                m.why.add("capacité");
+            } else if (now <= m.armedUntil && m.armDrop < 0) {
+                m.armDrop = lost;
+                m.armDropAt = now;
+            }
         }
+        // mob « à coups » : la perte de PV est déjà le coup, pas besoin d'attendre
+        m.settle(m.max < 1000 || now - m.armDropAt >= HOLD_MS);
         m.hp = t.hp();
         return m;
     }
 
-    private void claim(Mob m, long now) {
-        caught.removeIf(c -> now - (Long) c[1] > CATCH_MS);
+    /**
+     * Relie tes captures aux mobs : même nom, apparu au moment du message, le plus près de ton bouchon.
+     * On laisse un court instant aux autres candidats, pour ne pas prendre le mob d'un voisin.
+     */
+    private void claim(long now) {
         for (int i = 0; i < caught.size(); i++) {
-            Object[] c = caught.get(i);
-            if (!c[0].equals(m.name) || m.first < (Long) c[1] - CATCH_MS / 2) continue;
-            m.own = true;
-            caught.remove(i);
-            return;
+            Catch c = caught.get(i);
+            if (now - c.at > BORN_AFTER + SETTLE_MS) {
+                caught.remove(i--);
+                continue;
+            }
+            boolean known = !Double.isNaN(c.x);
+            Mob best = null;
+            double bd = known ? HOOK_RANGE * HOOK_RANGE : Double.MAX_VALUE;
+            int candidates = 0;
+            for (Mob m : mobs.values()) {
+                if (m.own || m.hatched || !m.name.equals(c.name) || m.first < c.at - BORN_BEFORE || m.first > c.at + BORN_AFTER) continue;
+                candidates++;
+                double d = known ? (m.bx - c.x) * (m.bx - c.x) + (m.bz - c.z) * (m.bz - c.z) : 0;
+                if (d < bd) {
+                    bd = d;
+                    best = m;
+                }
+            }
+            long same = caught.stream().filter(o -> o.name.equals(c.name)).count();
+            if (best == null || !known && candidates > same) continue; // bouchon inconnu et plusieurs mobs possibles : on ne devine pas
+            if (now - c.at < SETTLE_MS && (!known || bd > 1.5 * 1.5)) continue;
+            best.own = true;
+            caught.remove(i--);
         }
     }
 
-    /** Tu viens de pêcher cette créature (message du chat). */
-    public synchronized void caught(String creature, int count, long now) {
-        for (int i = 0; i < count; i++) caught.add(new Object[]{creature, now});
+    /** Tu viens de pêcher cette créature (message du chat). @param x place de ton bouchon, NaN si inconnue */
+    public synchronized void caught(String creature, int count, double x, double y, double z, long now) {
+        for (int i = 0; i < count; i++) caught.add(new Catch(creature, now, x, y, z));
     }
 
     // ---- cocons
@@ -276,15 +357,28 @@ public final class LootShare {
             if (m.reported || now - m.last < 600) continue;
             m.reported = true;
             out.add(String.format(java.util.Locale.ROOT, "LOOTSHARE  %s  %s  PV %.0f/%.0f  tes dégâts %.0f (%.2f %%)%s%s", m.name, m.qualified() ? "VERT" : "ROUGE",
-                    m.hp, m.max, m.mine, 100 * m.mine / Math.max(1, m.max), m.own ? "  à toi" : "", m.hatched ? "  cocon" : ""));
+                    m.hp, m.max, m.mine, 100 * m.mine / Math.max(1, m.max), m.own ? "  à toi" : "", (m.hatched ? "  cocon" : "") + (m.why.isEmpty() ? "" : "  par " + String.join("+", m.why))));
         }
         return out;
     }
 
-    /** Tu frappes ce mob, ou une capacité de zone peut le toucher. */
-    public synchronized void aim(int id, long now) {
+    /** Coup direct au corps à corps sur l'entité placée ici : le mob dont l'étiquette est juste au-dessus. */
+    public synchronized void strike(double x, double y, double z, long now) {
+        Mob best = null;
+        double bd = 2.5 * 2.5;
+        for (Mob m : mobs.values()) {
+            double d = (m.x - x) * (m.x - x) + (m.z - z) * (m.z - z);
+            if (now - m.last > 500 || d >= bd || m.y < y - 1.5 || m.y > y + 8) continue;
+            bd = d;
+            best = m;
+        }
+        if (best != null) best.arm(now, now + DIRECT_MS, "coup");
+    }
+
+    /** Ce mob est la cible d'un tir ou d'une capacité, ou peut être touché par ta zone. */
+    public synchronized void aim(int id, String how, long now) {
         Mob m = mobs.get(id);
-        if (m != null) m.armedAt = now;
+        if (m != null) m.arm(now, now + ARMED_MS, how);
     }
 
     /** Un nombre de dégâts vient d'apparaître. */
@@ -299,8 +393,9 @@ public final class LootShare {
                 best = m;
             }
         }
-        if (best == null || best.armedAt < 0 || now - best.armedAt > ARMED_MS) return;
-        best.mine += amount;
+        if (best == null || now > best.armedUntil || best.armSplash >= 0) return;
+        best.armSplash = amount;
+        best.settle(false);
     }
 
     /** Message de dégâts d'une capacité. @return true si c'en était un */
@@ -318,9 +413,22 @@ public final class LootShare {
         double each = number(m.group(2).replaceAll("\\.$", "")) / Math.max(1, n);
         List<Mob> near = new ArrayList<>();
         for (Mob mob : mobs.values()) if (now - mob.last < 1500 && mob.dist2(px, py, pz) <= ABILITY_RANGE * ABILITY_RANGE) near.add(mob);
-        // plus de mobs autour que de touchés : d'abord ceux qui viennent de perdre des PV, puis les plus proches
-        near.sort(Comparator.comparingInt((Mob mob) -> mob.dropAt >= 0 && now - mob.dropAt < 700 ? 0 : 1).thenComparingDouble(mob -> mob.dist2(px, py, pz)));
-        for (int i = 0; i < Math.min(n, near.size()); i++) near.get(i).mine += each;
+        near.sort(Comparator.comparingDouble(mob -> mob.dist2(px, py, pz)));
+        // plus de mobs autour que de touchés : seulement ceux qui perdent des PV à ce moment-là, les plus proches d'abord
+        boolean all = near.size() <= n;
+        int left = n;
+        for (Mob mob : near) {
+            if (left == 0 || !all && (mob.dropAt < 0 || now - mob.dropAt > 400)) continue;
+            left--;
+            mob.mine += each;
+            mob.why.add("capacité");
+        }
+        abilityLeft = all ? 0 : left;
+        abilityEach = each;
+        abilityX = px;
+        abilityY = py;
+        abilityZ = pz;
+        abilityUntil = now + 400;
         return true;
     }
 
@@ -341,6 +449,7 @@ public final class LootShare {
         caught.clear();
         cocoons.clear();
         myCocoons.clear();
+        abilityLeft = 0;
     }
 
     private static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
