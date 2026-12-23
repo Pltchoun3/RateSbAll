@@ -86,6 +86,7 @@ public class RateMod implements ClientModInitializer {
         }
         prices = new Prices(config);
         tracker = new Tracker(config, history, prices);
+        tracker.area = () -> EntityScan.tabArea(net.minecraft.client.Minecraft.getInstance());
         mayors = new Mayors(dir.resolve("mayors.json"));
         tracker.setMayors(mayors);
         tracker.setOnClose(RateMod::announce);

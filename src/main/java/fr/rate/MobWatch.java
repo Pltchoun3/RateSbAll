@@ -181,19 +181,22 @@ public final class MobWatch {
         Entity caughtBody = hookedIn();
         if (caughtBody != null && caughtBody != lastHooked) SHARE.strike(caughtBody.getX(), caughtBody.getY(), caughtBody.getZ(), now);
         lastHooked = caughtBody;
+        LootShare.Aura aura = aura(mc, now);
         for (Entity stand : tags.keySet()) {
             LootShare.Tag tag = tags.get(stand);
             boolean alone = true;
             for (Entity p : players) if (dist2(p, stand) < 35 * 35) alone = false;
             LootShare.Mob m = SHARE.see(stand.getId(), tag, stand.getX(), stand.getY(), stand.getZ(), alone, now);
             Entity body = bodies.get(stand);
+            Entity at = body == null ? stand : body;
+            SHARE.aura(stand.getId(), aura != null && dist2(at, mc.player) <= aura.range() * aura.range(), aura, now);
             List<Entity> parts = parts(stand, body, m.name, byId);
             if (hide && cfg.hiddenMobs.contains(m.name.replaceFirst("^Baby ", "")) && !(m.own && cfg.keepOwnMobs)) {
                 hid.add(stand.getId());
                 for (Entity p : parts) hid.add(p.getId());
                 continue;
             }
-            if (outline && body != null && LootShare.atLeast(m.rarity, cfg.shareOutline) && mc.player.hasLineOfSight(body)) {
+            if (outline && body != null && LootShare.atLeast(m.rarity, cfg.shareOutline) && Sight.sees(mc, body)) {
                 int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN : RED;
                 for (Entity p : parts) out.put(p.getId(), color);
             }
@@ -252,6 +255,26 @@ public final class MobWatch {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    private static LootShare.Aura aura;
+    private static long auraReadAt;
+
+    /** Aura de l'armure portée (Blaze, Frozen Blaze), relue chaque seconde ; null sans l'armure complète. */
+    private static LootShare.Aura aura(Minecraft mc, long now) {
+        if (now - auraReadAt < 1000) return aura;
+        auraReadAt = now;
+        List<String> names = new ArrayList<>();
+        StringBuilder lore = new StringBuilder();
+        for (String slot : new String[]{"HEAD", "CHEST", "LEGS", "FEET"}) {
+            net.minecraft.world.item.ItemStack st = EntityScan.armor(mc.player, slot);
+            if (st == null) return aura = null;
+            names.add(st.getHoverName().getString());
+            if (lore.length() > 0) continue;
+            net.minecraft.world.item.component.ItemLore l = st.get(net.minecraft.core.component.DataComponents.LORE);
+            if (l != null) for (net.minecraft.network.chat.Component c : l.lines()) lore.append(c.getString()).append(' ');
+        }
+        return aura = LootShare.Aura.of(names, lore.toString());
     }
 
     /** Mob accroché à ton bouchon (et non un mob qui nage simplement à côté). */

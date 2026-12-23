@@ -356,6 +356,7 @@ public class Tracker {
         if (dbl) doubleHookAt = 0;
         String actId = l.id;
         if (c.hotspot) actId = hotspotActivity(l.kind);
+        if (c.event) actId = eventActivity(now);
         RateConfig.Activity a = cfg.activity(actId);
         if (a == null) return null;
         boolean fresh = !open.containsKey(a.id);
@@ -367,9 +368,36 @@ public class Tracker {
         if (dbl) s.counters.merge("doubleHooks", 1L, Long::sum);
         s.counters.merge("mob:" + c.name, n, Long::sum);
         s.counters.merge(c.dye + ":" + c.rarity, n, Long::sum);
+        if (c.dye2 != null) s.counters.merge(c.dye2 + ":" + c.rarity, n, Long::sum);
         emit("fishing.sc." + c.rarity);
         if (dbl) emit("fishing.double_hook");
         return a.name + " · " + c.name + (dbl ? " ×2 (double hook)" : "");
+    }
+
+    /** Île où tu es (« Area: … » du Tab), null si inconnue. Donnée par le mod. */
+    public java.util.function.Supplier<String> area = () -> null;
+
+    /** Créature d'événement : le lieu où tu es, sinon ta session de pêche en cours, sinon le Hub. */
+    private String eventActivity(long now) {
+        String a = area.get();
+        if (a != null && !a.isBlank()) return placeOf(a);
+        Session s = recentFishing(now);
+        return s != null ? s.activity : "hub";
+    }
+
+    /** Tracker de pêche d'une île. */
+    static String placeOf(String area) {
+        String a = area.toLowerCase(java.util.Locale.ROOT);
+        if (a.equals("hub")) return "hub";
+        if (a.contains("dwarven")) return "mines";
+        if (a.contains("hollows")) return "hollows";
+        if (a.contains("bayou")) return "bayou";
+        if (a.contains("jerry")) return "winter";
+        if (a.contains("galatea")) return "moonglade";
+        if (a.contains("lotus")) return "lotus";
+        if (a.contains("torrhus")) return "torrhus";
+        if (a.contains("crimson")) return "crimson";
+        return "water";
     }
 
     /** Hotspot : même lieu que la session de pêche en cours du même type d'eau, sinon Hub (eau) ou Crimson (lave). */

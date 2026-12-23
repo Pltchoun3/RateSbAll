@@ -22,6 +22,10 @@ public final class FishingData {
         /** Catégorie de dye : aq (Aquamarine), mag (Carmine), ice (Iceberg). */
         public String dye;
         public boolean hotspot;
+        /** Créature d'événement (Spooky Festival) : pêchée partout, comptée dans le tracker du lieu où tu es. */
+        public boolean event;
+        /** Deuxième dye possible : mid (Midnight). */
+        public String dye2;
     }
 
     public static class Location {

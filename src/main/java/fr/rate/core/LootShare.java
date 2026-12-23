@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  *   <li>les PV (ou les coups) qu'un mob perd juste après que tu l'as frappé, et les dégâts affichés sur lui ;</li>
  *   <li>toute la perte de PV quand aucun autre joueur n'est autour.</li>
  * </ul>
- * Cocons : le mob qui en sort n'a pas de lootshare. Il est à toi (vert) ou à quelqu'un d'autre (rouge, quoi que tu fasses).
+ * Cocons : le mob qui en sort est à celui qui a fait le cocon, pas à celui qui l'a pêché. Il donne du lootshare comme les
+ * autres. Log du 23/12, message LOOT SHARE à la mort (Hub Guardian, Water Hydra) : 10 sur 12 pour un mob de cocon frappé,
+ * 251 sur 287 pour un mob normal frappé, 7 sur 78 pour les miens (témoin). Donc à un autre = rouge jusqu'à 1 % de dégâts.
  * Mobs « à coups » (chaque coup enlève 1 PV, ex. 35 PV) : 1 % fait moins d'un PV, un seul coup suffit.
  */
 public final class LootShare {
@@ -33,7 +35,7 @@ public final class LootShare {
     /** Un bouchon qui disparaît au moment où un mob naît : c'est ce joueur qui l'a pêché. */
     private static final long REEL_MS = 600;
     /** Le mob ressort du cocon après environ 6,4 s. */
-    private static final long HATCH_MIN = 3000, HATCH_MAX = 12_000;
+    private static final long HATCH_MIN = 5000, HATCH_MAX = 9000;
     private static final double ABILITY_RANGE = 13;
 
     public static final class Mob {
@@ -44,12 +46,17 @@ public final class LootShare {
         public boolean own;
         /** Sorti d'un cocon. */
         public boolean hatched;
+        /** Le cocon d'où il semble sorti. */
+        private Cocoon from;
         private boolean reported;
         public double x, y, z;
         public long first, last;
         /** Où le mob est apparu. */
         private double bx, by, bz;
         private long dropAt = -1;
+        /** Aura d'armure : début de la seconde en cours (-1 = hors de portée), dégâts dus et déjà ajoutés. */
+        private long auraAt = -1;
+        private double auraDue, auraDone;
         /** Ton dernier coup : jusqu'à quand il compte, PV perdus et nombre affiché ensuite, et ce qui a déjà été ajouté. */
         private long armedUntil = -1, armDropAt;
         private double armDrop = -1, armSplash = -1, armCredit;
@@ -62,6 +69,9 @@ public final class LootShare {
          * la perte de PV peut contenir les coups des autres.
          */
         private void settle(boolean sure) {
+            // un nombre plus grand que ses PV alors qu'il reste debout sans rien perdre : mob « à coups », ce coup n'a pas compté
+            // (ou c'est celui d'un autre). Log du 23/12 à 16:56 : vert sans lootshare.
+            if (armDrop < 0 && armSplash >= hp) return;
             double v = armDrop >= 0 && armSplash >= 0 ? Math.min(armDrop, armSplash) : armSplash >= 0 ? armSplash : armDrop >= 0 && sure ? armDrop : -1;
             if (v < 0 || v == armCredit) return;
             mine += v - armCredit;
@@ -95,7 +105,7 @@ public final class LootShare {
         }
 
         public boolean qualified() {
-            return own || !hatched && mine >= need();
+            return own || mine >= need();
         }
 
         /** Le loot est assuré si le mob meurt maintenant : assez de dégâts, et assez près. */
@@ -252,7 +262,9 @@ public final class LootShare {
             double bd = known ? HOOK_RANGE * HOOK_RANGE : Double.MAX_VALUE;
             int candidates = 0;
             for (Mob m : mobs.values()) {
-                if (m.own || m.hatched || !m.name.equals(c.name) || m.first < c.at - BORN_BEFORE || m.first > c.at + BORN_AFTER) continue;
+                if (m.own && !m.hatched || !m.name.equals(c.name) || m.first < c.at - BORN_BEFORE || m.first > c.at + BORN_AFTER) continue;
+                // cocon resté là où tu pêches : un mob né pile sur ton bouchon à l'instant du message est ta prise, pas le mob du cocon
+                if (m.hatched && (!known || Math.hypot(m.bx - c.x, m.bz - c.z) > 0.7 || Math.abs(m.first - c.at) > 250)) continue;
                 candidates++;
                 double d = known ? (m.bx - c.x) * (m.bx - c.x) + (m.bz - c.z) * (m.bz - c.z) : 0;
                 if (known && reeledByOther(m, d)) continue;
@@ -264,10 +276,20 @@ public final class LootShare {
             long same = caught.stream().filter(o -> o.name.equals(c.name)).count();
             if (best == null || !known && candidates > same) continue; // bouchon inconnu et plusieurs mobs possibles : on ne devine pas
             if (now - c.at < SETTLE_MS && (!known || candidates > 1 || bd > 0.7 * 0.7)) continue;
+            Cocoon back = best.hatched ? best.from : null;
             best.own = true;
+            best.hatched = false;
+            best.from = null;
+            if (back != null) giveBack(back, best, now);
             notes.add(String.format(java.util.Locale.ROOT, "PRISE  %s  à %.1f blocs du bouchon, %+d ms, %d possible(s)", c.name, known ? Math.sqrt(bd) : -1, best.first - c.at, candidates));
             caught.remove(i--);
         }
+    }
+
+    /** Ce cocon n'était pas celui de ta prise : il est au vrai mob, déjà sorti ou à venir. */
+    private void giveBack(Cocoon c, Mob not, long now) {
+        cocoons.add(c);
+        for (Mob m : mobs.values()) if (m != not && !m.own && !m.hatched && m.first >= not.first) hatch(m, m.bx, m.by, m.bz, m.first);
     }
 
     /** Le bouchon d'un autre joueur a été remonté plus près de ce mob que le mien, à l'instant où il est né. */
@@ -311,7 +333,7 @@ public final class LootShare {
     public synchronized void cocoon(double x, double y, double z, long now) {
         for (Cocoon c : cocoons) if (Math.abs(c.x - x) < 1.2 && Math.abs(c.z - z) < 1.2) return; // plusieurs morceaux, un seul cocon
         Mob mob = nearestDying(null, x, z, 3.5, now);
-        if (mob != null) add(mob.name, mob.own, x, y, z, now);
+        if (mob != null) add(mob.name, false, x, y, z, now);
     }
 
     private void add(String name, boolean own, double x, double y, double z, long now) {
@@ -342,9 +364,19 @@ public final class LootShare {
     }
 
     private void myCocoon(String name, double px, double pz, long now) {
+        // le message arrive en même temps que le cocon : le plus récent, puis le plus proche de toi
+        Cocoon best = null;
+        double score = Double.MAX_VALUE;
         for (Cocoon c : cocoons) {
             if (c.own || !c.mob.equals(name) || now - c.at > 2500) continue;
-            c.own = true;
+            double d = (now - c.at) / 100.0 + Math.hypot(c.x - px, c.z - pz) / 10;
+            if (d < score) {
+                score = d;
+                best = c;
+            }
+        }
+        if (best != null) {
+            best.own = true;
             return;
         }
         myCocoons.removeIf(o -> now - (Long) o[1] > 10_000);
@@ -356,10 +388,13 @@ public final class LootShare {
 
     private void hatch(Mob m, double x, double y, double z, long now) {
         cocoons.removeIf(c -> now - c.at > HATCH_MAX);
+        // un autre joueur vient de remonter sa ligne ici : c'est sa prise, pas le mob d'un cocon
+        for (double[] h : reels) if (Math.abs(h[2] - now) <= 250 && Math.hypot(h[0] - x, h[1] - z) < 0.7) return;
         for (int i = 0; i < cocoons.size(); i++) {
             Cocoon c = cocoons.get(i);
             if (!c.mob.equals(m.name) || now - c.at < HATCH_MIN || Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3 || Math.abs(c.y - y) > 6) continue;
             m.hatched = true;
+            m.from = c;
             m.own = c.own;
             cocoons.remove(i);
             return;
@@ -390,9 +425,62 @@ public final class LootShare {
             if (m.reported || now - m.last < 600) continue;
             m.reported = true;
             out.add(String.format(java.util.Locale.ROOT, "LOOTSHARE  %s  %s  PV %.0f/%.0f  tes dégâts %.0f (%.2f %%)%s%s", m.name, m.qualified() ? "VERT" : "ROUGE",
-                    m.hp, m.max, m.mine, 100 * m.mine / Math.max(1, m.max), m.own ? "  à toi" : "", (m.hatched ? "  cocon" : "") + (m.why.isEmpty() ? "" : "  par " + String.join("+", m.why))));
+                    m.hp, m.max, m.mine, 100 * m.mine / Math.max(1, m.max), m.own ? "  à toi" : "", (m.hatched ? "  cocon" : "") + (m.why.isEmpty() ? "" : "  par " + String.join("+", m.why))
+                    + (m.armDrop < 0 && m.armSplash >= m.hp ? String.format(java.util.Locale.ROOT, "  (%.0f affichés sans PV perdu)", m.armSplash) : "")));
         }
         return out;
+    }
+
+    /** Aura de la Blaze / Frozen Blaze armor : dégâts par seconde aux mobs proches. */
+    public record Aura(double range, double base, double pct, double max) {
+        private static final Pattern RANGE_P = Pattern.compile("(\\d+) blocks?"), BASE = Pattern.compile("([\\d,]+) base"),
+                PCT = Pattern.compile("([\\d.]+)% of their max"), MAX = Pattern.compile("([\\d,]+) (?:max )?damage(?: cap|/s)", Pattern.CASE_INSENSITIVE);
+
+        /** @param names les 4 pièces portées ; @param lore description d'une pièce. null si ce n'est pas l'armure complète */
+        public static Aura of(List<String> names, String lore) {
+            if (names.size() != 4) return null;
+            boolean frozen = true;
+            for (String n : names) {
+                if (n == null || !n.contains("Blaze ")) return null;
+                frozen &= n.contains("Frozen Blaze");
+            }
+            String l = lore.replaceAll("§.", "").replaceAll("\\s+", " ");
+            int i = l.indexOf("Blazing Aura");
+            if (i >= 0) l = l.substring(i);
+            return new Aura(find(RANGE_P, l, 5), find(BASE, l, frozen ? 300 : 0), find(PCT, l, 3) / 100, find(MAX, l, 500));
+        }
+
+        private static double find(Pattern p, String s, double or) {
+            Matcher m = p.matcher(s);
+            return m.find() ? Double.parseDouble(m.group(1).replace(",", "")) : or;
+        }
+
+        double perSecond(double maxHp) {
+            return Math.min(max, base + pct * maxHp);
+        }
+    }
+
+    /**
+     * Dégâts de ton aura, une fois par seconde passée à portée du mob. Jamais plus que ce que le mob a perdu en tout
+     * (à l'arrondi près pour les PV affichés en millions). Mobs « à coups » : on ne sait pas si l'aura leur enlève 1 PV, on ne compte rien.
+     */
+    public synchronized void aura(int id, boolean near, Aura a, long now) {
+        Mob m = mobs.get(id);
+        if (m == null) return;
+        if (!near || a == null || m.max < 40) {
+            m.auraAt = -1;
+            return;
+        }
+        if (m.auraAt < 0) m.auraAt = now;
+        while (now - m.auraAt >= 1000) {
+            m.auraAt += 1000;
+            m.auraDue += a.perSecond(m.max);
+        }
+        double sure = Math.min(m.auraDue, m.max - m.hp + (m.max >= 1e6 ? m.max * 0.05 : 0));
+        if (sure <= m.auraDone) return;
+        m.mine += sure - m.auraDone;
+        m.auraDone = sure;
+        m.why.add("aura");
     }
 
     /** Coup direct au corps à corps sur l'entité placée ici : le mob dont l'étiquette est juste au-dessus. */

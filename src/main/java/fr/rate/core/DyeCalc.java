@@ -49,6 +49,8 @@ public final class DyeCalc {
         out.add(fishing("Aquamarine Dye", "aq", 0x7FFFD4, 10_000_000, 5_000_000, 2_500_000, 500_000, 50_000, 25_000));
         out.add(fishing("Carmine Dye", "mag", 0x960018, 10_000_000, 5_000_000, 2_500_000, 500_000, 50_000, 25_000));
         out.add(fishing("Iceberg Dye", "ice", 0x71A6D2, 2_500_000, 1_000_000, 500_000, 100_000, 25_000, 10_000));
+        // Spooky Festival : chances des pages Scarecrow, Nightmare, Werewolf, Phantom Fisher et Grim Reaper.
+        out.add(fishing("Midnight Dye", "mid", 0x50216C, 1_000_000, 1_000_000, 1_000_000, 100_000, 50_000, 10_000));
         out.add(new Dye("Treasure Dye", "fishing", false, List.of(
                 new Source("Good Catch", "treasure:GOOD", 1_000_000),
                 new Source("Great Catch", "treasure:GREAT", 100_000),

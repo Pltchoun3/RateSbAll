@@ -189,6 +189,37 @@ final class EntityScan {
         return out;
     }
 
+    /** Île où tu es, lue dans le Tab (« Area: Hub »), ou null. */
+    static String tabArea(Minecraft mc) {
+        try {
+            Object conn = mc.getConnection();
+            if (conn == null || !(conn.getClass().getMethod("getListedOnlinePlayers").invoke(conn) instanceof java.util.Collection<?> list)) return null;
+            for (Object pi : list) {
+                if (!(call(call(pi, "getTabListDisplayName"), "getString") instanceof String str)) continue;
+                String s = fr.rate.core.Tracker.clean(str).trim();
+                if (s.startsWith("Area: ")) return s.substring(6).trim();
+            }
+        } catch (Throwable ignored) {
+            // Tab illisible
+        }
+        return null;
+    }
+
+    /** Pièce d'armure portée (« HEAD », « CHEST », « LEGS », « FEET »), ou null. */
+    static ItemStack armor(Object e, String slot) {
+        try {
+            for (Method m : e.getClass().getMethods()) {
+                if (!m.getName().equals("getItemBySlot") || m.getParameterCount() != 1 || !m.getParameterTypes()[0].isEnum()) continue;
+                @SuppressWarnings({"unchecked", "rawtypes"})
+                Object s = Enum.valueOf((Class) m.getParameterTypes()[0], slot);
+                return m.invoke(e, s) instanceof ItemStack st && !st.isEmpty() ? st : null;
+            }
+        } catch (Throwable ignored) {
+            // armure illisible
+        }
+        return null;
+    }
+
     /** Petit armor stand (comme les minions). */
     static boolean isSmall(Object e) {
         return Boolean.TRUE.equals(call(e, "isSmall"));

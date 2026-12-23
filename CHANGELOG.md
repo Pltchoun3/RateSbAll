@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+
+### Added
+- **Spooky Festival:** Scarecrow, Nightmare, Werewolf, Phantom Fisher, Grim Reaper and Jumpin' Jack now count in the tracker of the place where you are fishing (Hub, Mines...), with their loot, instead of a separate tracker.
+- **Midnight Dye** in the dye tracker, with the chances of the Spooky sea creatures.
+- **Frozen Blaze and Blaze armor:** the damage of the aura now counts for loot share.
+
+### Fixed
+- **Loot share outline on cocoons:** when someone else cocoons a sea creature that you caught, it is no longer shown as yours when it comes out.
+- **Hitting a creature from a cocoon:** it now turns green once you have dealt enough damage, like any other sea creature, since the game does give loot share for it.
+- **Your catch shown in red:** when a cocoon was close to your bobber, a sea creature that you had just caught could be taken for the one coming out of the cocoon. The same fix applies to creatures caught by other players.
+- **Water Hydra and Hub Guardian turning green too early:** on creatures that lose one health point per hit, a damage number alone no longer counts. The creature must actually lose health from your hit.
+- **Missing outline:** a sea creature that is partly hidden (leaves, a corner, a low wall) now gets its outline as soon as any part of it is visible. Creatures fully behind a wall still have none.
+
 ## 1.3.3
 
 ### Fixed

@@ -27,6 +27,7 @@ public class History {
             for (Session s : list) {
                 Tracker.repair(s);
                 splitSlayer(s);
+                if ("spooky".equals(s.activity)) s.activity = "hub"; // ancien tracker séparé du Spooky Festival
             }
             sessions.addAll(list);
         }

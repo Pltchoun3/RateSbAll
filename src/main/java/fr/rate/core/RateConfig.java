@@ -446,6 +446,7 @@ public class RateConfig {
                 c.version = CURRENT_VERSION;
                 c.save(file);
             }
+            c.activities.removeIf(a -> "spooky".equals(a.id)); // le Spooky Festival compte dans le tracker du lieu
             c.updateFishingData();
             c.validate();
             return c;

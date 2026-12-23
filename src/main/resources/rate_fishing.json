@@ -88,6 +88,60 @@
      "rarity": "EPIC",
      "dye": "aq",
      "hotspot": true
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -226,7 +280,22 @@
     "Wiki Tiki Shard",
     "Leech Sucker",
     "Soggy Skull",
-    "Walker Scute"
+    "Walker Scute",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -303,6 +372,60 @@
      "rarity": "UNCOMMON",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -437,7 +560,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -486,6 +624,60 @@
      "rarity": "MYTHIC",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -650,7 +842,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -994,6 +1201,60 @@
      "rarity": "LEGENDARY",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -1117,7 +1378,23 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Shredded Line",
+    "Midnight Dye"
    ]
   },
   {
@@ -1152,6 +1429,60 @@
      "rarity": "UNCOMMON",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -1287,7 +1618,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -1336,6 +1682,60 @@
      "rarity": "MYTHIC",
      "dye": "ice",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -1493,200 +1893,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
-   ]
-  },
-  {
-   "id": "spooky",
-   "name": "Spooky",
-   "kind": "water",
-   "creatures": [
-    {
-     "name": "Scarecrow",
-     "message": "Phew! It's only a Scarecrow.",
-     "rarity": "COMMON",
-     "dye": "aq",
-     "hotspot": false
-    },
-    {
-     "name": "Nightmare",
-     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
-     "rarity": "RARE",
-     "dye": "aq",
-     "hotspot": false
-    },
-    {
-     "name": "Werewolf",
-     "message": "It must be a full moon, a Werewolf appears.",
-     "rarity": "EPIC",
-     "dye": "aq",
-     "hotspot": false
-    },
-    {
-     "name": "Phantom Fisher",
-     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
-     "rarity": "LEGENDARY",
-     "dye": "aq",
-     "hotspot": false
-    },
-    {
-     "name": "Grim Reaper",
-     "message": "This can't be! The manifestation of death himself!",
-     "rarity": "LEGENDARY",
-     "dye": "aq",
-     "hotspot": false
-    },
-    {
-     "name": "Jumpin' Jack",
-     "message": "Watch out! It's Jumpin' Jack.",
-     "rarity": "COMMON",
-     "dye": "aq",
-     "hotspot": false
-    }
-   ],
-   "loot": [
-    "Fairy's Fedora",
-    "Fairy's Polo",
-    "Fairy's Trousers",
-    "Fairy's Galoshes",
-    "Clay Ball",
-    "Prismarine Crystals",
-    "Prismarine Shard",
-    "Enchanted Pufferfish",
-    "Raw Cod",
-    "Raw Salmon",
-    "Tropical Fish",
-    "Pufferfish",
-    "Enchanted Raw Cod",
-    "Enchanted Raw Salmon",
-    "Enchanted Cooked Cod",
-    "Glistening Scale",
-    "Wilted Rose",
-    "Enchanted Tropical Fish",
-    "Enchanted Wet Sponge",
-    "Enchanted Sponge",
-    "Water Orb",
-    "Sea Lantern",
-    "Golden Apple",
-    "Music Disc - 13",
-    "Music Disc - Cat",
-    "Music Disc - Ward",
-    "Music Disc - 11",
-    "Music Disc - Wait",
-    "Music Disc - Blocks",
-    "Music Disc - Strad",
-    "Music Disc - Stal",
-    "Music Disc - Mellohi",
-    "Music Disc - Mall",
-    "Music Disc - Far",
-    "Music Disc - Chirp",
-    "Sponge",
-    "Enchanted Golden Apple",
-    "Enchanted Diamond",
-    "Enchanted Gold Ingot Gold",
-    "Enchanted Iron Ingot",
-    "Enchanted Clay Ball",
-    "Guardian Pet",
-    "Music Rune I",
-    "Ink Sac",
-    "Enchanted Ink Sac",
-    "Lily Pad",
-    "Red Mushroom",
-    "Agarimoo Tongue",
-    "Rotten Flesh",
-    "Squid Boots",
-    "Uncommon Fishing Growth Boost",
-    "Rare Fishing Growth Boost",
-    "Epic Fishing Growth Boost",
-    "Bone",
-    "Enchanted Bone",
-    "Raw Rabbit",
-    "Rabbit Hide",
-    "Rabbit's Foot",
-    "Enchanted Raw Rabbit",
-    "Raw Mutton",
-    "White Wool",
-    "Enchanted Raw Mutton",
-    "Enchanted Cooked Mutton",
-    "Enchanted Feather",
-    "Enchanted Rotten Flesh",
-    "RARE",
-    "Enchanted Carrot",
-    "Enchanted Rabbit Foot",
-    "Rabbit Hat",
-    "Lucky Clover Core",
-    "Enchanted Prismarine Shard",
-    "Enchanted Prismarine Crystals",
-    "Fish Affinity Talisman",
-    "Water Hydra Head",
-    "Hydra Heart",
-    "Enchanted Lily Pad",
-    "Emperor's Skull",
-    "Flying Fish Pet",
-    "Shredder",
-    "Shredded Line",
-    "Chum",
-    "Squid Pet",
-    "Bone Dye",
-    "Bouncy Beach Ball",
-    "Giant Bouncy Beach Ball",
-    "Sea Lumies",
-    "Enchanted Sea Lumies",
-    "Mangcore",
-    "Ent Shard",
-    "Tadgang Shard",
-    "Loch Emperor Shard",
-    "Bogged Shard",
-    "Inkling Shard",
-    "Water Hydra Shard",
-    "Carrot King Shard",
-    "Cod Shard",
-    "Verdant Shard",
-    "Azure Shard",
-    "Salmon Shard",
-    "Piranha Shard",
-    "Eel Shard",
-    "Nessie Shard",
-    "Wetwing Shard",
-    "Sea Witch Shard",
-    "Mound of Seagrass",
-    "Vibrant Coral",
-    "Gill Membrane",
-    "Mangrove Log",
-    "Enchanted Mangrove Log",
-    "Fig Log",
-    "Enchanted Fig Log",
-    "Wet Book",
-    "Wet Water",
-    "Epic Foraging Growth Boost",
-    "Flexbone",
-    "Fish the Fish",
-    "Swamp the Fish",
-    "Plasma",
-    "Ink Splat",
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
     "Green Candy",
-    "Hay Bale",
     "Purple Candy",
-    "Lucky Hoof",
+    "Hay Bale",
     "Werewolf Skin",
+    "Lucky Hoof",
     "Deep Sea Orb",
     "Phantom Rod",
     "Spooky Hook",
     "Soul Fragment",
     "Vampire Fang",
-    "Grand Experience Bottle",
-    "Titanic Experience Bottle",
-    "Bobbin' Scriptures",
-    "Aquamarine Dye",
-    "Sulphur",
-    "Corrupted Fragment",
-    "Treasure Dye",
-    "Shinyfish Shard",
-    "Old Leather Boot",
-    "Moby-Duck",
-    "Busted Belt Buckle",
-    "Rusty Coin",
-    "Can of Worms"
+    "Midnight Dye"
    ]
   },
   {
@@ -1721,6 +1943,60 @@
      "rarity": "LEGENDARY",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -1861,7 +2137,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -1910,6 +2201,60 @@
      "rarity": "MYTHIC",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -2100,7 +2445,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -2156,6 +2516,60 @@
      "rarity": "MYTHIC",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -2291,7 +2705,22 @@
     "Busted Belt Buckle",
     "Rusty Coin",
     "Can of Worms",
-    "Stridersurfer Shard"
+    "Stridersurfer Shard",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   },
   {
@@ -2340,6 +2769,60 @@
      "rarity": "MYTHIC",
      "dye": "aq",
      "hotspot": false
+    },
+    {
+     "name": "Scarecrow",
+     "message": "Phew! It's only a Scarecrow.",
+     "rarity": "UNCOMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Nightmare",
+     "message": "You hear trotting from beneath the waves, you caught a Nightmare.",
+     "rarity": "RARE",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Werewolf",
+     "message": "It must be a full moon, a Werewolf appears.",
+     "rarity": "EPIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Phantom Fisher",
+     "message": "The spirit of a long lost Phantom Fisher has come to haunt you.",
+     "rarity": "LEGENDARY",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Grim Reaper",
+     "message": "This can't be! The manifestation of death himself!",
+     "rarity": "MYTHIC",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
+    },
+    {
+     "name": "Jumpin' Jack",
+     "message": "Watch out! It's Jumpin' Jack.",
+     "rarity": "COMMON",
+     "dye": "aq",
+     "hotspot": false,
+     "event": true,
+     "dye2": "mid"
     }
    ],
    "loot": [
@@ -2501,7 +2984,22 @@
     "Moby-Duck",
     "Busted Belt Buckle",
     "Rusty Coin",
-    "Can of Worms"
+    "Can of Worms",
+    "Pumpkin",
+    "Enchanted Pumpkin",
+    "Polished Pumpkin",
+    "Pumpkin Guts",
+    "Green Candy",
+    "Purple Candy",
+    "Hay Bale",
+    "Werewolf Skin",
+    "Lucky Hoof",
+    "Deep Sea Orb",
+    "Phantom Rod",
+    "Spooky Hook",
+    "Soul Fragment",
+    "Vampire Fang",
+    "Midnight Dye"
    ]
   }
  ],
@@ -2663,7 +3161,8 @@
   "Sublime Silk",
   "Distant Echo",
   "Isopod Husk",
-  "Reinforced Netting"
+  "Reinforced Netting",
+  "Midnight Dye"
  ],
  "shards": [
   "Abyssal Lanternfish Shard",
