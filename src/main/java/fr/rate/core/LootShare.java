@@ -26,8 +26,10 @@ public final class LootShare {
     /** Au milieu d'autres joueurs, on attend un peu le nombre de dégâts avant de croire une perte de PV. */
     private static final long HOLD_MS = 250;
     /** Une capture : le mob naît à l'endroit du bouchon, juste avant ou juste après le message. */
-    private static final long BORN_BEFORE = 700, BORN_AFTER = 2500, SETTLE_MS = 400;
-    private static final double HOOK_RANGE = 6;
+    private static final long BORN_BEFORE = 400, BORN_AFTER = 1000, SETTLE_MS = 400;
+    private static final double HOOK_RANGE = 5;
+    /** Un bouchon qui disparaît au moment où un mob naît : c'est ce joueur qui l'a pêché. */
+    private static final long REEL_MS = 600;
     /** Le mob ressort du cocon après environ 6,4 s. */
     private static final long HATCH_MIN = 3000, HATCH_MAX = 12_000;
     private static final double ABILITY_RANGE = 13;
@@ -119,6 +121,10 @@ public final class LootShare {
     private record Catch(String name, long at, double x, double y, double z) {}
 
     private final List<Catch> caught = new ArrayList<>();
+    /** Bouchons des autres joueurs remontés il y a peu : {x, z, heure}. */
+    private final List<double[]> reels = new ArrayList<>();
+    /** Lignes de diagnostic à écrire. */
+    private final List<String> notes = new ArrayList<>();
     /** Capacité dont tous les mobs touchés n'ont pas encore été trouvés. */
     private int abilityLeft;
     private double abilityEach, abilityX, abilityY, abilityZ;
@@ -232,6 +238,7 @@ public final class LootShare {
         for (int i = 0; i < caught.size(); i++) {
             Catch c = caught.get(i);
             if (now - c.at > BORN_AFTER + SETTLE_MS) {
+                notes.add("PRISE  " + c.name + "  mob pas trouvé");
                 caught.remove(i--);
                 continue;
             }
@@ -243,6 +250,7 @@ public final class LootShare {
                 if (m.own || m.hatched || !m.name.equals(c.name) || m.first < c.at - BORN_BEFORE || m.first > c.at + BORN_AFTER) continue;
                 candidates++;
                 double d = known ? (m.bx - c.x) * (m.bx - c.x) + (m.bz - c.z) * (m.bz - c.z) : 0;
+                if (known && reeledByOther(m, d)) continue;
                 if (d < bd) {
                     bd = d;
                     best = m;
@@ -250,10 +258,25 @@ public final class LootShare {
             }
             long same = caught.stream().filter(o -> o.name.equals(c.name)).count();
             if (best == null || !known && candidates > same) continue; // bouchon inconnu et plusieurs mobs possibles : on ne devine pas
-            if (now - c.at < SETTLE_MS && (!known || bd > 1.5 * 1.5)) continue;
+            if (now - c.at < SETTLE_MS && (!known || candidates > 1 || bd > 0.7 * 0.7)) continue;
             best.own = true;
+            notes.add(String.format(java.util.Locale.ROOT, "PRISE  %s  à %.1f blocs du bouchon, %+d ms, %d possible(s)", c.name, known ? Math.sqrt(bd) : -1, best.first - c.at, candidates));
             caught.remove(i--);
         }
+    }
+
+    /** Le bouchon d'un autre joueur a été remonté plus près de ce mob que le mien, à l'instant où il est né. */
+    private boolean reeledByOther(Mob m, double mine) {
+        for (double[] h : reels) {
+            if (Math.abs(h[2] - m.first) <= REEL_MS && (m.bx - h[0]) * (m.bx - h[0]) + (m.bz - h[1]) * (m.bz - h[1]) < mine) return true;
+        }
+        return false;
+    }
+
+    /** Un autre joueur vient de remonter sa ligne ici. */
+    public synchronized void reeled(double x, double z, long now) {
+        reels.removeIf(h -> now - h[2] > FORGET_MS);
+        reels.add(new double[]{x, z, now});
     }
 
     /** Tu viens de pêcher cette créature (message du chat). @param x place de ton bouchon, NaN si inconnue */
@@ -352,7 +375,8 @@ public final class LootShare {
 
     /** Lignes de diagnostic des mobs qui viennent de disparaître : ce que Rate avait compté pour toi. */
     public synchronized List<String> report(long now) {
-        List<String> out = new ArrayList<>();
+        List<String> out = new ArrayList<>(notes);
+        notes.clear();
         for (Mob m : mobs.values()) {
             if (m.reported || now - m.last < 600) continue;
             m.reported = true;
@@ -447,6 +471,8 @@ public final class LootShare {
         mobs.clear();
         splashes.clear();
         caught.clear();
+        reels.clear();
+        notes.clear();
         cocoons.clear();
         myCocoons.clear();
         abilityLeft = 0;

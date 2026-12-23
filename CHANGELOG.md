@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+### Fixed
+- **Loot share outline when fishing side by side:** a sea creature caught by a friend next to you is no longer taken for yours. Rate now also checks whose bobber was reeled in when the creature appeared.
+
 ## 1.3.1
 
 ### Fixed

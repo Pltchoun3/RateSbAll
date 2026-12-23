@@ -74,6 +74,7 @@ public final class MobWatch {
         use = shot = swung = false;
         hookAt = oldAt = hookBorn = 0;
         hookSeen = null;
+        otherHooks = java.util.Map.of();
         struck = null;
         lastHooked = null;
         CHECKED.clear();
@@ -117,15 +118,21 @@ public final class MobWatch {
 
     private static void scan(Minecraft mc, RateConfig cfg, boolean outline, boolean hide, long now) {
         List<Entity> all = new ArrayList<>(), players = new ArrayList<>(), stands = new ArrayList<>();
+        java.util.Map<Integer, double[]> hooks = new java.util.HashMap<>();
         for (Object o : EntityScan.entities(mc)) {
             if (!(o instanceof Entity e)) continue;
             all.add(e);
+            if (e.getClass().getSimpleName().equals("FishingHook") && e != CastDetector.currentHook() && read(e, "getPlayerOwner", true) != mc.player) hooks.put(e.getId(), new double[]{e.getX(), e.getZ()});
             if (e instanceof ArmorStand) {
                 if (e.hasCustomName()) stands.add(e);
             } else if (e instanceof Player && e != mc.player && e.getUUID().version() == 4) {
                 players.add(e); // vrais joueurs (les PNJ et mobs « joueurs » ont un autre type d'identifiant)
             }
         }
+        otherHooks.forEach((id, h) -> {
+            if (!hooks.containsKey(id)) SHARE.reeled(h[0], h[1], now);
+        });
+        otherHooks = hooks;
         Vec3 look = mc.player.getLookAngle();
         boolean ability = use, far = shot || ability, shoot = far || swung;
         Entity hit = struck;
@@ -204,6 +211,8 @@ public final class MobWatch {
     private static double hookX, hookY, hookZ, oldX, oldY, oldZ;
     private static long hookAt, oldAt, hookBorn;
     private static Entity hookSeen;
+    /** Bouchons des autres joueurs au dernier passage. */
+    private static java.util.Map<Integer, double[]> otherHooks = java.util.Map.of();
     private static Entity lastHooked;
 
     /** Clic du joueur en jeu (mixin) : attaque, ou capacité de l'objet tenu. */
