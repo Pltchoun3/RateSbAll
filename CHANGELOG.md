@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0
+
+### Added
+- **Most profitable minion** (button in the Minions menu): ranks every minion by daily profit for your own setup. Pick the tier, fuel, both upgrades, storage, hopper, how often you collect and how you sell, or let Rate find the best fuel and upgrades for each minion. External bonuses are included: beacon, Scorched Power Crystal, Mithril Infusion, Free Will, Postcard, crystals, Potato accessories, pets and the mayor. Click a minion to see the details. Rate also compares the tiers: what each one costs to craft, what it earns and how long it takes to pay for itself. "Le plus rentable" picks the best tier for the number of days you choose. Fuel can be limited to the ones that last 24 hours or more, or forever.
+- **Drag and drop in the HUD:** in your inventory or in the HUD editor, drag a line (Profit, a sea creature, an item...) higher or lower, or into another column. "Ordre d'origine" puts everything back. Drag the title of a column to move the whole column. Outside the general column, Profit always stays on the last line.
+- **Real profit with Whale Bait boxes:** when the session dropped everything needed for a Box of Whale Bait, the Loot column shows how many you can craft. The profit uses the best sell order, the box or its 160 Whale Bait, if it beats selling the ingredients. The ingredients used are removed from the list. It can be turned off in the fishing costs screen.
+- **"Tout" in the Fishing menu:** rates, loot, charts and profit of all your fishing sessions, from every place together.
+
+### Changed
+- Sea creatures in the HUD use the color of their rarity.
+
+### Fixed
+- Wrong speed of the Fishing Minion X and XII.
+
 ## 1.5.1
 
 ### Fixed

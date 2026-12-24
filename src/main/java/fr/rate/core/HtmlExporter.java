@@ -23,6 +23,7 @@ public final class HtmlExporter {
         JsonObject data = new JsonObject();
         JsonArray acts = new JsonArray();
         for (RateConfig.Activity a : cfg.activities) {
+            if (a.virtual) continue; // vues : leurs sessions sont déjà dans les autres
             JsonObject o = new JsonObject();
             o.addProperty("id", a.id);
             o.addProperty("name", a.name);

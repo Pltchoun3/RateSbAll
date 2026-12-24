@@ -79,6 +79,16 @@ public class RateConfig {
     public String hudStyle = "CARDS";
     /** Lignes du HUD retirées avec la croix dans l'éditeur : « groupe/clé » (ex. "fishing/loot:Raw Cod"). */
     public java.util.Set<String> hudHidden = new java.util.LinkedHashSet<>();
+    /** Place choisie à la main pour une ligne du HUD : la colonne et le rang dans cette colonne. */
+    public static class HudPlace {
+        public String part;
+        public int index;
+    }
+
+    /** Lignes glissées ailleurs : « groupe/clé » (ex. "fishing/g:profit") → place. */
+    public Map<String, HudPlace> hudPlaces = new LinkedHashMap<>();
+    /** Compte dans le profit les Box of Whale Bait fabricables avec les drops de la session. */
+    public boolean whaleBoxCraft = true;
     public static final List<String> HUD_PARTS = List.of("general", "mobs", "loot");
 
     public HudPart hudPart(String key) {
@@ -156,6 +166,8 @@ public class RateConfig {
     public int minionHudRange = 20;
     /** Capsaicin Eyedrops sur tes Inferno Minions (+30 % de chance des objets rares). */
     public boolean minionEyedrops = false;
+    /** Configuration du calculateur « Minion rentable ». */
+    public MinionProfit.Setup minionSetup = new MinionProfit.Setup();
 
     /** Kills des sessions effacées (effacement partiel) : ils comptent toujours pour la progression des dyes. */
     public Map<String, Long> dyeKillOffset = new LinkedHashMap<>();
@@ -448,9 +460,10 @@ public class RateConfig {
                 c.version = CURRENT_VERSION;
                 c.save(file);
             }
-            c.activities.removeIf(a -> Spooky.ID.equals(a.id));
+            c.activities.removeIf(a -> Spooky.ID.equals(a.id) || AllFishing.ID.equals(a.id));
             c.activities.add(spooky());
             c.updateFishingData();
+            c.activities.add(allFishing(c.activities));
             c.validate();
             return c;
         }
@@ -499,6 +512,28 @@ public class RateConfig {
         a.hudKeys.add("spawned");
         a.onlyKnownLoot = true;
         a.knownLoot.addAll(FishingData.get().eventLoot);
+        return a;
+    }
+
+    /** Toute la pêche réunie (voir {@link AllFishing}) : le loot de tous les lieux. */
+    private static Activity allFishing(List<Activity> places) {
+        Activity a = new Activity();
+        a.id = AllFishing.ID;
+        a.name = "Tout";
+        a.group = "fishing";
+        a.virtual = true;
+        a.rateBase = "spawned";
+        a.onlyKnownLoot = true;
+        java.util.Set<String> loot = new java.util.LinkedHashSet<>(), hud = new java.util.LinkedHashSet<>();
+        for (Activity p : places) {
+            if (!"fishing".equals(p.group)) continue;
+            loot.addAll(p.knownLoot);
+            loot.addAll(p.sackLoot);
+            hud.addAll(p.hudKeys);
+            a.onlyKnownLoot &= p.onlyKnownLoot;
+        }
+        a.knownLoot.addAll(loot);
+        a.hudKeys.addAll(hud);
         return a;
     }
 
@@ -612,6 +647,7 @@ public class RateConfig {
             c.activities.add(a);
         }
         c.activities.add(spooky());
+        c.activities.add(allFishing(c.activities));
         for (Map.Entry<String, String> e : fd.ids.entrySet()) c.itemIds.putIfAbsent(e.getKey(), e.getValue());
 
         // Règles partagées des slayers : appliquées à la session de slayer la plus récente.

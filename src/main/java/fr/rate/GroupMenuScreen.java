@@ -60,8 +60,13 @@ public class GroupMenuScreen extends BaseScreen {
 
         List<RateConfig.Activity> acts = HubScreen.group(group);
         if (RateMod.config.activity(fr.rate.core.Spooky.ID) != null && fishing) acts.add(RateMod.config.activity(fr.rate.core.Spooky.ID));
+        RateConfig.Activity all = fishing ? RateMod.config.activity(fr.rate.core.AllFishing.ID) : null;
         int gap = 6, cols = fishing ? 4 : 3, rows = (acts.size() + cols - 1) / cols;
         int top = y + 24, actionsH = 22;
+        if (all != null) {
+            banner(g, all, x, top, w, 32, mouseX, mouseY);
+            top += 32 + gap;
+        }
         int cw = (w - gap * (cols - 1)) / cols;
         int ch = Math.min(96, (h - (top - y) - actionsH - gap * (rows - 1)) / Math.max(1, rows));
         for (int i = 0; i < acts.size(); i++) {
@@ -79,6 +84,42 @@ public class GroupMenuScreen extends BaseScreen {
         if (fishing) ui.button(x + 380, ay, 64, 16, "Messages", false, () -> minecraft.gui.setScreen(new FishingMessagesScreen(this)));
         if (fishing) ui.button(x + 448, ay, 110, 16, "Mobs et lootshare", false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
         ui.button(x + 242, ay, 90, 16, "Prix des objets", false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
+    }
+
+    /** « Tout » : toute la pêche réunie, sur toute la largeur. */
+    private void banner(GuiGraphicsExtractor g, RateConfig.Activity a, int x, int y, int w, int h, int mouseX, int mouseY) {
+        boolean data = RateScreen.hasData(a), over = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
+        Ui.round(g, x, y, w, h, over ? Ui.CARD_HOVER : Ui.CARD);
+        Ui.outline(g, x, y, w, h, over ? Ui.ACCENT : Ui.BORDER);
+        g.fill(x + 1, y + 1, x + 3, y + h - 1, data ? Ui.ACCENT : 0xFF3A4152);
+        ItemIcons.draw(g, "Fishing Rod", 0xFFB020, x + 9, y + 8);
+        g.text(font, "§lTout", x + 30, y + 7, data ? Ui.TEXT : Ui.MUTED, false);
+        int left = x + 30 + Math.max(font.width("§lTout"), font.width("tous les lieux")) + 14;
+        List<Session> list = data ? HubScreen.sessionsOf(List.of(a)) : List.of();
+        g.text(font, "§8tous les lieux", x + 30, y + 18, Ui.FAINT, false);
+        ui.area(x, y, w, h, () -> minecraft.gui.setScreen(new RateScreen(a.id, this)));
+        if (!data) {
+            g.text(font, "§8pas encore joué", left, y + 12, Ui.FAINT, false);
+            return;
+        }
+        Session t = Stats.total(list, a.id);
+        double cpc = Stats.castsPerCatch(t);
+        java.util.Locale l = java.util.Locale.ROOT;
+        String[][] cells = {
+                {"Profit net", Ui.money(Stats.profit(t, RateMod.prices)) + " §8" + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h"},
+                {"SC", t.get("spawned") + " §8" + Stats.fmt(Stats.perHour(t, "spawned")) + "/h"},
+                {"Temps", Stats.duration(t.activeMs) + " §8" + list.size() + " sess."},
+                {"Double hook", t.get("doubleHooks") + String.format(l, " §8%.1f%%", Stats.doubleHookPct(t))},
+                {"Loot share · Cocon", t.get("lootShare") + " · " + t.get("cocooned")},
+                {"Lancers/SC", cpc > 0 ? String.format(l, "%.1f", cpc) : "—"}};
+        int cx = left;
+        for (String[] c : cells) { // autant de chiffres que la largeur le permet
+            int cw = Math.max(font.width(c[0]), font.width(c[1]));
+            if (cx + cw > x + w - 8) break;
+            g.text(font, c[0], cx, y + 7, Ui.MUTED, false);
+            g.text(font, c[1], cx, y + 18, Ui.TEXT, false);
+            cx += Math.max(cw + 16, (x + w - 8 - left) / cells.length);
+        }
     }
 
     private static String firstWithData(List<RateConfig.Activity> acts) {

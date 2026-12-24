@@ -179,6 +179,7 @@ public class HudEditorScreen extends Screen {
     };
 
     private Box selected = rates;
+    private final RowDrag row = new RowDrag();
     private boolean dragging;
     private double grabX, grabY;
 
@@ -216,6 +217,7 @@ public class HudEditorScreen extends Screen {
         cfg().hudColumns = d.hudColumns;
         cfg().hudParts.clear();
         cfg().hudHidden.clear();
+        cfg().hudPlaces.clear();
         cfg().hudStyle = d.hudStyle;
         cfg().dyeHudX = d.dyeHudX;
         cfg().dyeHudY = d.dyeHudY;
@@ -306,6 +308,9 @@ public class HudEditorScreen extends Screen {
             String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lines.last) + " » masqué", hw - 56);
             g.text(font, t, tx + 8, r4 + 4, fr.rate.ui.Ui.TEXT, false);
             ui.button(tx + 14 + font.width(t), r4, 48, 16, "Annuler", false, () -> restore(lines.last));
+        } else if (!cfg().hudPlaces.isEmpty() && selected instanceof PartBox) {
+            ui.button(tx + 8, r4, 86, 16, "Ordre d'origine", false, () -> { cfg().hudPlaces.clear(); refresh(); });
+            g.text(font, fr.rate.ui.Ui.ellipsis(font, "Glisse une ligne où tu veux · titre : la colonne", hw - 94), tx + 100, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         } else if (selected == animBox || selected == dyeAnimBox) { // réglages propres aux animations, à la place de l'aide
             ui.segmented(tx + 8, r4, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
                 showDyeAnim = i == 1;
@@ -317,7 +322,7 @@ public class HudEditorScreen extends Screen {
             });
             if (hw > 290) g.text(font, fr.rate.ui.Ui.ellipsis(font, "glisser · molette : taille", hw - 206), tx + 208, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         } else {
-            g.text(font, fr.rate.ui.Ui.ellipsis(font, "Croix : retirer une ligne · glisser : déplacer · molette : taille", hw),
+            g.text(font, fr.rate.ui.Ui.ellipsis(font, "Glisse une ligne où tu veux · titre ou bord : toute la colonne · molette : taille", hw),
                     tx + 8, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         }
     }
@@ -425,9 +430,10 @@ public class HudEditorScreen extends Screen {
                         x, Math.min(y + h + 3, height - BAR_H - 20), 0xFFFFAA00, true);
             }
         }
-        lines.crosses(ui, g, font, current, mouseX, mouseY, dragging || overUi(mouseX, mouseY), width, this::refresh);
+        lines.crosses(ui, g, font, current, mouseX, mouseY, dragging || row.moving() || overUi(mouseX, mouseY), width, this::refresh);
         toolbar(g);
         if (lines.open) lines.list(ui, g, font, (width - barW()) / 2 + barW() - HudLines.LIST_W, height - BAR_H - 12, true, mouseX, mouseY, this::refresh);
+        row.render(g, font, current, mouseX, mouseY, dragging || overUi(mouseX, mouseY) || !(boxAt(mouseX, mouseY) instanceof PartBox));
         ui.end();
     }
 
@@ -450,6 +456,7 @@ public class HudEditorScreen extends Screen {
         Box b = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT ? boxAt(event.x(), event.y()) : null;
         if (b != null) {
             selected = b;
+            if (b instanceof PartBox && row.press(current, event.x(), event.y())) return true;
             dragging = true;
             grabX = event.x() - b.x();
             grabY = event.y() - b.y();
@@ -479,6 +486,10 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (row.held() && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
+            if (row.release(current, event.x(), event.y())) refresh();
+            return true;
+        }
         if (dragging && event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) {
             dragging = false;
             return true;

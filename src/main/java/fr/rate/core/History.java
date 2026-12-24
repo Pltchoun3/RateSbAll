@@ -217,6 +217,7 @@ public class History {
 
     public synchronized List<Session> of(String activity) {
         if (Spooky.ID.equals(activity)) return Spooky.of(sessions);
+        if (AllFishing.ID.equals(activity)) return AllFishing.of(sessions);
         List<Session> out = new ArrayList<>();
         for (Session s : sessions) if (s.activity.equals(activity)) out.add(s);
         return out;

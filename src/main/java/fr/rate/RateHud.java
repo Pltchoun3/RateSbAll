@@ -151,7 +151,16 @@ public final class RateHud {
             for (Stats.Column c : block.columns()) {
                 if (!c.kind().equals(key)) continue;
                 List<String> lines = with(c.title(), c.lines()), keys = with("part", c.keys());
-                if (lines.size() > limit + 1) lines = new ArrayList<>(lines.subList(0, limit + 1));
+                if (lines.size() > limit + 1) {
+                    int last = lines.size() - 1;
+                    boolean profit = "g:profit".equals(keys.get(last)); // tout en bas : il ne doit pas être coupé
+                    lines = new ArrayList<>(lines.subList(0, limit + (profit ? 0 : 1)));
+                    keys = new ArrayList<>(keys.subList(0, lines.size()));
+                    if (profit) {
+                        lines.add(c.lines().get(last - 1));
+                        keys.add("g:profit");
+                    }
+                }
                 Piece piece = piece(font, PAD, y, lines, keys, block.activity());
                 pieces.add(piece);
                 maxW = Math.max(maxW, piece.width() + PAD * 2);

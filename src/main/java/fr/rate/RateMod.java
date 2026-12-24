@@ -557,7 +557,7 @@ public class RateMod implements ClientModInitializer {
             return a != null && "fishing".equals(a.group);
         });
         for (RateConfig.Activity a : config.activities) {
-            if (!"fishing".equals(a.group)) continue;
+            if (!"fishing".equals(a.group) || a.virtual) continue;
             Session live = tracker.current(a.id);
             if (live != null) {
                 fr.rate.core.History.clearLoot(live);

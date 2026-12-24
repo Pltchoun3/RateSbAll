@@ -60,7 +60,7 @@ final class OptionsBar {
         RateConfig cfg = RateMod.config;
         float s = cfg.barScale;
         int w = Math.round(width(font) * s), h = Math.round(H * s);
-        int full = h + (cfg.hudHidden.isEmpty() && off().isEmpty() ? 0 : Math.round((H + 1) * s));
+        int full = h + (cfg.hudHidden.isEmpty() && cfg.hudPlaces.isEmpty() && off().isEmpty() ? 0 : Math.round((H + 1) * s));
         if (cfg.barX >= 0 && cfg.barY >= 0) {
             int fx = Math.max(0, Math.min(cfg.barX, screenW - w)), fy = Math.max(0, Math.min(cfg.barY, screenH - h));
             return new Spot(fx, fy, w, h, full, fy + full > screenH);
@@ -145,6 +145,11 @@ final class OptionsBar {
             String label = n + (n > 1 ? " masquées" : " masquée");
             int w = font.width(label) + 8;
             chip(cx, ry + 1, w, label, lines.open, "Lignes masquées : choisir lesquelles remettre", () -> lines.open = !lines.open);
+            cx += w + GAP;
+        }
+        if (!cfg.hudPlaces.isEmpty()) {
+            int w = font.width("Ordre d'origine") + 8;
+            chip(cx, ry + 1, w, "Ordre d'origine", false, "Remettre à leur place les lignes déplacées (" + cfg.hudPlaces.size() + ")", () -> cfg.hudPlaces.clear());
             cx += w + GAP;
         }
         if (lines.canUndo()) chip(cx, ry + 1, font.width("Annuler") + 8, "Annuler", false, "Remettre la dernière ligne masquée", () -> lines.restore(lines.last));

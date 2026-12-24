@@ -73,6 +73,8 @@ public class Prices {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private volatile Map<String, Double> bzSell = Map.of();
     private volatile Map<String, Double> bzOffer = Map.of();
+    /** Quantité achetée en 7 jours, par ID. */
+    private volatile Map<String, Double> bzWeekly = Map.of();
     private volatile Map<String, Double> ah = Map.of();
     private volatile Map<String, Double> npc = Map.of();
     private volatile Map<String, String> nameToId = Map.of();
@@ -217,16 +219,44 @@ public class Prices {
     }
 
     void parseBazaar(String body) {
-        Map<String, Double> sell = new HashMap<>(), offer = new HashMap<>();
+        Map<String, Double> sell = new HashMap<>(), offer = new HashMap<>(), weekly = new HashMap<>();
         JsonObject products = JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("products");
         for (Map.Entry<String, JsonElement> e : products.entrySet()) {
             JsonObject qs = e.getValue().getAsJsonObject().getAsJsonObject("quick_status");
             if (qs == null) continue;
             if (qs.has("sellPrice")) sell.put(e.getKey(), qs.get("sellPrice").getAsDouble());
             if (qs.has("buyPrice")) offer.put(e.getKey(), qs.get("buyPrice").getAsDouble());
+            if (qs.has("buyMovingWeek")) weekly.put(e.getKey(), qs.get("buyMovingWeek").getAsDouble());
         }
         bzSell = sell;
         bzOffer = offer;
+        bzWeekly = weekly;
+        updates++;
+    }
+
+    private volatile int updates;
+
+    /** Change à chaque nouvelle liste de prix du Bazaar. */
+    public int version() {
+        return updates;
+    }
+
+    // ---- prix par ID exact (minions), -1 si inconnu
+
+    public double bazaarSell(String id) {
+        return bzSell.getOrDefault(id, -1.0);
+    }
+
+    public double bazaarOffer(String id) {
+        return bzOffer.getOrDefault(id, -1.0);
+    }
+
+    public double bazaarWeekly(String id) {
+        return bzWeekly.getOrDefault(id, -1.0);
+    }
+
+    public double npcById(String id) {
+        return npc.getOrDefault(id, -1.0);
     }
 
     void parseAh(String body) {
@@ -333,7 +363,12 @@ public class Prices {
 
     /** Code couleur du jeu pour cette rareté ; bleu clair si elle est inconnue. */
     public String rarityCode(String name) {
-        return switch (rarity(name)) {
+        return tierCode(rarity(name), "§b");
+    }
+
+    /** Code couleur du jeu pour une rareté, {@code other} si elle est inconnue. */
+    public static String tierCode(String tier, String other) {
+        return switch (tier) {
             case "COMMON" -> "§f";
             case "UNCOMMON" -> "§a";
             case "RARE" -> "§9";
@@ -341,7 +376,7 @@ public class Prices {
             case "LEGENDARY" -> "§6";
             case "MYTHIC" -> "§d";
             case "SPECIAL", "VERY SPECIAL", "VERY_SPECIAL" -> "§c";
-            default -> "§b";
+            default -> other;
         };
     }
 

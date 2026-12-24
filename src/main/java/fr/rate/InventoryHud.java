@@ -26,6 +26,8 @@ final class InventoryHud {
 
     /** Partie en cours de déplacement (null = aucune), et où elle a été attrapée. */
     private static String dragKey;
+    /** Ligne en cours de déplacement. */
+    private static final RowDrag ROW = new RowDrag();
     private static int grabX, grabY, mouseX, mouseY;
     /** Le clic en cours a été pris par le HUD : son relâchement ne doit pas atteindre l'inventaire (sinon l'objet tenu serait jeté). */
     private static boolean pressed;
@@ -36,6 +38,7 @@ final class InventoryHud {
     static boolean release() {
         boolean mine = pressed;
         pressed = false;
+        if (ROW.held() && ROW.release(RateHud.lastPlaced, mouseX, mouseY)) RateMod.saveConfig();
         if (dragKey != null) {
             dragKey = null;
             RateMod.saveConfig();
@@ -45,6 +48,7 @@ final class InventoryHud {
 
     /** Nouvel écran ouvert : rien en cours. */
     static void reset() {
+        ROW.cancel();
         release();
         LINES.open = false;
         LootEditor.open = false;
@@ -192,9 +196,15 @@ final class InventoryHud {
             UI.end();
             return;
         }
+        if (ROW.moving()) {
+            ROW.render(g, font, parts, mouseX, mouseY, false);
+            UI.end();
+            return;
+        }
         OptionsBar.Spot bar = OptionsBar.spot(font, parts, screenW, screenH);
         boolean overBar = bar.contains(mouseX, mouseY), overList = LINES.overList(mouseX, mouseY) || LootEditor.over(mouseX, mouseY);
         // avant la barre et la liste : elles passent par-dessus les croix
+        ROW.render(g, font, parts, mouseX, mouseY, tip != null || overList || overBar);
         LINES.crosses(UI, g, font, parts, mouseX, mouseY, tip != null || overList || overBar, screenW, RateMod::saveConfig);
         OptionsBar.draw(g, font, bar, overList ? -9999 : mouseX, mouseY, LINES);
         if (OptionsBar.tip != null) tip = OptionsBar.tip;
@@ -260,12 +270,23 @@ final class InventoryHud {
         return Math.max(0, Math.min(v, Math.max(0, max)));
     }
 
+    /** Une ligne se glisse vers une autre place ; le titre d'une colonne déplace toute la colonne. */
+    private static boolean grab(double x, double y) {
+        if (ROW.press(RateHud.lastPlaced, x, y)) return true;
+        RateHud.Placed p = RowDrag.titleAt(RateHud.lastPlaced, x, y);
+        if (p == null) return false;
+        dragKey = p.key();
+        grabX = (int) x - p.x();
+        grabY = (int) y - p.y();
+        return true;
+    }
+
     /** @return true si le clic a touché une option (il ne doit alors pas atteindre l'inventaire). */
     static boolean click(double x, double y) {
         mouseX = (int) x;
         mouseY = (int) y;
         pressed = RateMod.config.hudEnabled && RateHud.active() && !RateHud.inChest(Minecraft.getInstance()) 
-                && (!LINES.overList(x, y) && !LootEditor.over(x, y) && OptionsBar.click(x, y) || UI.click(x, y));
+                && (!LINES.overList(x, y) && !LootEditor.over(x, y) && OptionsBar.click(x, y) || UI.click(x, y) || grab(x, y));
         return pressed;
     }
 }

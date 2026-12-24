@@ -49,7 +49,8 @@ public class RateScreen extends BaseScreen {
             if (!a.group.equals(o.group)) continue;
             // pêche : 12 lieux, on ne garde que ceux où tu as pêché (et le lieu affiché)
             if ("fishing".equals(a.group) && !o.id.equals(a.id) && !hasData(o)) continue;
-            out.add(o);
+            if (fr.rate.core.AllFishing.ID.equals(o.id)) out.add(0, o);
+            else out.add(o);
         }
         return out;
     }
@@ -155,7 +156,7 @@ public class RateScreen extends BaseScreen {
             });
         }
         if ("slayer".equals(a.group)) bx = action(bx, ay, "Profit & coûts", () -> minecraft.gui.setScreen(new ProfitScreen(this, a.id)));
-        if ("fishing".equals(a.group) && !a.virtual) bx = action(bx, ay, "Profit & appâts", () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
+        if ("fishing".equals(a.group) && (!a.virtual || a.id.equals(fr.rate.core.AllFishing.ID))) bx = action(bx, ay, "Profit & appâts", () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
         bx = action(bx, ay, "Prix des objets", () -> minecraft.gui.setScreen(new PricesScreen(this, a.id)));
         bx = action(bx, ay, "Animations", () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         action(bx, ay, "Dyes", () -> minecraft.gui.setScreen(new DyeScreen(this)));

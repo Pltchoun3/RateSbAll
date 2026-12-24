@@ -69,6 +69,7 @@ public class MinionScreen extends BaseScreen {
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         ui.button(x, y, 52, 16, "◀ Menu", false, this::onClose);
         ui.button(x + w - 110, y, 110, 16, "Prix & réglages", false, () -> minecraft.gui.setScreen(new MinionFuelScreen(this)));
+        ui.button(x + w - 222, y, 106, 16, "★ Minion rentable", true, () -> minecraft.gui.setScreen(new MinionProfitScreen(this)));
 
         List<Card> cards = cards();
         int total = 0;
@@ -86,9 +87,10 @@ public class MinionScreen extends BaseScreen {
         for (MinionBook.Minion m : RateMod.minions.island()) waiting += RateMod.prices.value(m.storage) + RateMod.prices.value(m.chest);
         int[] tab = MinionScan.tab;
         String count = tab != null ? tab[0] + "/" + tab[1] : String.valueOf(total);
-        g.text(font, "§7Sur ton île : §f" + count + " minion" + (total > 1 || tab != null ? "s" : "")
-                + (any ? " §7· net " + Ui.money(net) + "§7/j" : "") + (waiting > 0 ? " §7· à récolter §f≈ " + Stats.fmt(waiting) : ""),
-                x + 60, y + 4, Ui.MUTED, false);
+        String line = "§7Sur ton île : §f" + count + " minion" + (total > 1 || tab != null ? "s" : "")
+                + (any ? " §7· net " + Ui.money(net) + "§7/j" : "") + (waiting > 0 ? " §7· à récolter §f≈ " + Stats.fmt(waiting) : "");
+        boolean below = font.width(line) > w - 60 - 228; // pas la place à côté des boutons : dessous
+        g.text(font, Ui.ellipsis(font, line, w - 4), below ? x : x + 60, below ? y + 20 : y + 4, Ui.MUTED, false);
 
         // état du scan de l'île (diagnostic : config/rate/minion_scan.txt)
         g.text(font, "§8Scan : " + MinionScan.status, x, y + h - 9, Ui.FAINT, false);
@@ -103,6 +105,7 @@ public class MinionScreen extends BaseScreen {
                     "§7À chaque visite, ce qu'il a produit depuis la dernière part dans le fichier de son type",
                     "§7(config/rate/minions/<type>.json), gardé même si tu retires le minion de l'île.",
                     "",
+                    "§7« Minion rentable » : compare tous les minions, même ceux que tu n'as pas.",
                     "§7Pense à mettre le prix de ton carburant (achat ou craft) dans « Prix & réglages »."}) {
                 g.text(font, l, x + 8, ly, Ui.TEXT, false);
                 ly += 12;
@@ -112,7 +115,7 @@ public class MinionScreen extends BaseScreen {
 
         int cols = w >= 520 ? 3 : 2, gap = 6;
         int cw = (w - gap * (cols - 1)) / cols, ch = 62;
-        int top = y + 24;
+        int top = y + (below ? 32 : 24);
         for (int i = 0; i < cards.size(); i++) {
             int cx = x + (i % cols) * (cw + gap), cy = top + (i / cols) * (ch + gap);
             if (cy + ch > y + h) break;

@@ -13,6 +13,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 - **Slayers:** bosses per hour, tiers, quest costs and net profit for each boss
 - **Fishing:** sea creatures, treasures, shards, double hooks, loot share and bait used, by location
 - **Minions:** daily profit, storage and fuel, with a dedicated Inferno Minion calculator
+- **Most profitable minion:** ranks all minions by daily profit for your tier, fuel, upgrades and island bonuses (average drops from Herodirk's Minion Calculator)
 - **Dyes:** drop chance and progress based on your own kills
 
 **HUD**

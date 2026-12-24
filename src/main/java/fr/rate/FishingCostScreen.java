@@ -48,7 +48,9 @@ public class FishingCostScreen extends BaseScreen {
         ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
         int tx = x + 58;
         List<RateConfig.Activity> spots = new ArrayList<>();
-        for (RateConfig.Activity o : HubScreen.group("fishing")) if (o.id.equals(a.id) || RateScreen.hasData(o)) spots.add(o);
+        RateConfig.Activity all = cfg().activity(fr.rate.core.AllFishing.ID);
+        if (all != null) spots.add(all);
+        if (!a.virtual || a == all) for (RateConfig.Activity o : HubScreen.group("fishing")) if (o.id.equals(a.id) || RateScreen.hasData(o)) spots.add(o);
         int space = x + w - 222 - tx;
         for (RateConfig.Activity o : spots) {
             int tw = Math.min(font.width(o.name) + 12, space / Math.max(1, spots.size()) - 1);
@@ -64,7 +66,9 @@ public class FishingCostScreen extends BaseScreen {
         int ry = ly + 22;
         ui.toggle(x + 8, ry, lw - 16, "Retirer les appâts du profit", cfg().fishingCosts.enabled,
                 () -> cfg().fishingCosts.enabled = !cfg().fishingCosts.enabled);
-        ry += 22;
+        ry += 18;
+        ui.toggle(x + 8, ry, lw - 16, "Compter le craft des Whale Box", cfg().whaleBoxCraft, () -> cfg().whaleBoxCraft = !cfg().whaleBoxCraft);
+        ry += 20;
 
         g.text(font, "Appât si non détecté", x + 8, ry, Ui.TEXT, false);
         ry += 12;
@@ -125,6 +129,8 @@ public class FishingCostScreen extends BaseScreen {
                 rx + 14 + font.width(title), ly + 6, Ui.FAINT, false);
         int y2 = ly + 24;
         y2 = row(g, rx, y2, rw, "Valeur du loot", "§f" + Stats.fmt(loot));
+        fr.rate.core.BaitCraft.Craft box = fr.rate.core.BaitCraft.of(t.drops, RateMod.prices);
+        if (box != null && box.worth()) y2 = row(g, rx, y2, rw, "§8  dont craft de " + box.boxes() + " Whale Box", "§8+" + Stats.fmt(box.bonus()));
         y2 = row(g, rx, y2, rw, "Pièces", "§f" + Stats.fmt(coins));
         y2 = row(g, rx, y2, rw, "Appâts utilisés §8(" + c.baits() + ")", c.baitCost() > 0 ? "§c−" + Stats.fmt(c.baitCost()) : "§80");
         for (Map.Entry<String, Long> e : t.counters.entrySet()) {

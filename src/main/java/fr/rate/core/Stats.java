@@ -25,7 +25,7 @@ public final class Stats {
 
     public static double grossProfit(Session s, Prices prices) {
         // drops estimés aux prix actuels (si chargés), sinon à la valeur notée à la fin de la session
-        return s.coins + (!s.closed || prices.loaded() ? prices.value(s.drops) : s.dropValue);
+        return s.coins + (!s.closed || prices.loaded() ? prices.value(s.drops) + BaitCraft.bonus(s.drops, prices) : s.dropValue);
     }
 
     public static double profitPerHour(Session s, Prices prices) {
@@ -258,9 +258,110 @@ public final class Stats {
         return cfg != null && cfg.hudHidden != null && !cfg.hudHidden.isEmpty() && cfg.hudHidden.contains(hideKey(a, key));
     }
 
-    private static final Map<String, String> ROW_NAMES = Map.of("g:castsPerCatch", "Lancers/SC", "g:doubleHook", "Double hook (%)", "g:lootShare", "Loot share",
+    private static final Map<String, String> ROW_NAMES = rowNames("g:castsPerCatch", "Lancers/SC", "g:doubleHook", "Double hook (%)", "g:lootShare", "Loot share",
             "g:cocooned", "Cocooned", "g:baits", "Appâts utilisés", "g:profit", "Profit", "g:coins", "Pièces", "g:costs", "Coûts",
-            "g:unpriced", "Objets sans prix", "section:treasure", "Toute la partie Trésors");
+            "g:unpriced", "Objets sans prix", "section:treasure", "Toute la partie Trésors", "g:whaleBox", "Craft Whale Box");
+
+    private static Map<String, String> rowNames(String... kv) {
+        Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) m.put(kv[i], kv[i + 1]);
+        return m;
+    }
+
+    /** Couleur d'un mob du HUD : celle de sa rareté (Water Hydra = MYTHIC = rose), sinon {@code other}. */
+    public static String mobColor(String key, String other) {
+        if (!key.startsWith("mob:")) return other;
+        Object[] c = FishingData.byName(key.substring(4));
+        String rarity = c == null ? null : ((FishingData.Creature) c[1]).rarity;
+        return rarity == null || rarity.isEmpty() ? other : Prices.tierCode(rarity, other);
+    }
+
+    // ---- lignes déplacées à la main (glisser-déposer)
+
+    /** Place choisie pour cette ligne, ou null : la sienne (aussi quand la partie choisie est éteinte). */
+    static RateConfig.HudPlace placeOf(RateConfig cfg, RateConfig.Activity a, String key) {
+        if (cfg == null || key == null || cfg.hudPlaces == null || cfg.hudPlaces.isEmpty()) return null;
+        RateConfig.HudPlace p = cfg.hudPlaces.get(hideKey(a, key));
+        if (p == null || p.part == null || !RateConfig.HUD_PARTS.contains(p.part)) return null;
+        RateConfig.HudPart part = cfg.hudParts.get(p.part);
+        return part != null && !part.enabled ? null : p;
+    }
+
+    /** Rang des lignes posées tout en bas : elles y restent quand la liste s'allonge. */
+    private static final int END = 10_000;
+
+    private record Moved(String key, String line, RateConfig.HudPlace place) {
+        int rank() {
+            return bottomOnly(key, place.part) ? 2 * END : place.index;
+        }
+    }
+
+    /** Le profit, une fois hors de Général, reste toujours la dernière ligne de sa colonne. */
+    public static boolean bottomOnly(String key, String part) {
+        return "g:profit".equals(key) && !"general".equals(part);
+    }
+
+    /** Sort les lignes déplacées de leur colonne et les pose à la place choisie. */
+    private static void arrange(List<Column> cols, RateConfig cfg, RateConfig.Activity a) {
+        if (cfg == null || cfg.hudPlaces == null || cfg.hudPlaces.isEmpty()) return;
+        List<Moved> moved = new ArrayList<>();
+        for (Column c : cols) {
+            for (int i = 0; i < c.keys().size(); i++) {
+                RateConfig.HudPlace p = placeOf(cfg, a, c.keys().get(i));
+                if (p == null || cols.stream().noneMatch(o -> o.kind().equals(p.part))) continue;
+                moved.add(new Moved(c.keys().remove(i), c.lines().remove(i), p));
+                i--;
+            }
+        }
+        moved.sort(java.util.Comparator.comparingInt(Moved::rank));
+        for (Moved m : moved) {
+            for (Column c : cols) {
+                if (!c.kind().equals(m.place().part)) continue;
+                int at = Math.max(0, Math.min(m.rank(), c.lines().size()));
+                c.lines().add(at, m.line());
+                c.keys().add(at, m.key());
+            }
+        }
+    }
+
+    /**
+     * Ligne déposée dans une colonne. Les autres lignes déjà déplacées gardent la place qu'elles ont à l'écran.
+     *
+     * @param from   clés de la colonne de départ, dans l'ordre affiché
+     * @param to     clés de la colonne d'arrivée (la même liste si la ligne reste dans sa colonne)
+     * @param index  rang voulu parmi les lignes d'arrivée, la ligne déplacée comprise si elle y est déjà
+     * @return true si quelque chose a changé
+     */
+    public static boolean drop(RateConfig cfg, RateConfig.Activity a, String key, List<String> from, String part, List<String> to, int index, boolean same) {
+        List<String> order = new ArrayList<>(to);
+        int at = Math.max(0, Math.min(index, order.size()));
+        if (same) {
+            int old = order.indexOf(key);
+            if (at == old || at == old + 1) return false;
+            order.remove(old);
+            if (at > old) at--;
+        } else {
+            reindex(cfg, a, from, key);
+        }
+        order.add(at, key);
+        RateConfig.HudPlace p = new RateConfig.HudPlace();
+        p.part = part;
+        cfg.hudPlaces.put(hideKey(a, key), p);
+        reindex(cfg, a, order, null);
+        return true;
+    }
+
+    private static void reindex(RateConfig cfg, RateConfig.Activity a, List<String> order, String skip) {
+        int i = 0, bottom = order.size(); // début du groupe de lignes placées qui termine la colonne
+        while (bottom > 0 && order.get(bottom - 1) != null && (order.get(bottom - 1).equals(skip) || cfg.hudPlaces.containsKey(hideKey(a, order.get(bottom - 1))))) bottom--;
+        for (int n = 0; n < order.size(); n++) {
+            String k = order.get(n);
+            if (k != null && k.equals(skip)) continue;
+            RateConfig.HudPlace p = k == null ? null : cfg.hudPlaces.get(hideKey(a, k));
+            if (p != null) p.index = n >= bottom && bottom > 0 ? END + i : i;
+            i++;
+        }
+    }
 
     /** « fishing/loot:Raw Cod » → « Raw Cod ». */
     public static String hiddenName(String hidden) {
@@ -338,7 +439,7 @@ public final class Stats {
         if ("fishing".equals(a.group)) fishingRows(s).forEach(general::add);
         if (showProfit) {
             Costs.Breakdown cost = Costs.of(s, prices.config(), prices);
-            double profit = s.coins + prices.value(drops) - cost.total();
+            double profit = s.coins + prices.value(drops) + BaitCraft.bonus(drops, prices) - cost.total();
             int unpriced = prices.unpricedCount(drops);
             general.add("g:profit", "§aProfit:" + COL + "§f" + fmt(profit) + COL + "§7(" + fmt(profit / s.hours()) + "/h)");
             if (s.coins > 0) general.add("g:coins", "§6Pièces:" + COL + "§f" + fmt(s.coins));
@@ -361,7 +462,7 @@ public final class Stats {
             Rows lines = new Rows(hc, a);
             long base = s.get(a.rateBase);
             for (Map.Entry<String, Long> e : sub) {
-                String color = rare.contains(e.getKey()) ? "§d" : "§f";
+                String color = mobColor(e.getKey(), rare.contains(e.getKey()) ? "§d" : "§f");
                 lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + COL + "§8" + oneIn(e.getValue(), base)
                         : color + pretty(e.getKey()) + ":" + COL + "§f" + e.getValue() + COL + "§7(" + oneIn(e.getValue(), base) + ")");
             }
@@ -371,8 +472,18 @@ public final class Stats {
 
         // ---- Loot des mobs / Trésors
         if (showLoot) {
+            BaitCraft.Craft box = "fishing".equals(a.group) ? BaitCraft.of(drops, prices) : null;
+            Map<String, Long> left = new java.util.LinkedHashMap<>(drops);
+            if (box != null && box.worth()) { // les ingrédients partis dans le craft ne sont plus du loot à vendre
+                box.used().forEach((k, n) -> left.computeIfPresent(k, (i, have) -> have > n ? have - n : null));
+            }
             Map<String, Long> mobLoot = new java.util.LinkedHashMap<>(), treasure = new java.util.LinkedHashMap<>();
-            for (Map.Entry<String, Long> d : drops.entrySet()) {
+            List<Map.Entry<String, Long>> placed = new ArrayList<>();
+            for (Map.Entry<String, Long> d : left.entrySet()) {
+                if (placeOf(hc, a, "loot:" + d.getKey()) != null) { // déplacé à la main : toujours affiché, hors de la liste triée
+                    placed.add(d);
+                    continue;
+                }
                 if (isHidden(hc, a, "loot:" + d.getKey())) continue; // masqué : l'objet suivant prend sa place dans la liste
                 (a.treasureLoot.contains(d.getKey()) ? treasure : mobLoot).put(d.getKey(), d.getValue());
             }
@@ -380,7 +491,13 @@ public final class Stats {
             lastLootSize = mobLoot.size();
             lastTreasureSize = treasure.size();
             Rows lines = new Rows(hc, a);
+            if (box != null) {
+                String how = box.worth() ? box.asBox() ? "§7boîte" : "§7160 baits" : "§8non rentable", val = (box.worth() ? "§a" : "§8") + fmt(box.value());
+                lines.add("g:whaleBox", listStyle ? "§7- §f" + box.boxes() + "x §dCraft Whale Box " + how + COL + val
+                        : "§dCraft Whale Box" + COL + "§fx" + box.boxes() + COL + how + COL + val);
+            }
             lootLines(lines, a, s, prices, mobLoot, maxItems, sort, lootOffset);
+            for (Map.Entry<String, Long> d : placed) lines.add("loot:" + d.getKey(), lootLine(a, s, prices, d.getKey(), d.getValue()));
             if (!a.treasureLoot.isEmpty() && !isHidden(hc, a, "section:treasure")) {
                 lines.add(null, "");
                 lines.add("section:treasure", "§6§lTrésors");
@@ -388,6 +505,7 @@ public final class Stats {
             }
             cols.add(lines.column("§b§lLoot des mobs", "loot"));
         }
+        arrange(cols, hc, a);
         return cols;
     }
 
@@ -420,7 +538,7 @@ public final class Stats {
                 e -> -Math.max(0, prices.price(e.getKey())) * e.getValue());
         java.util.Comparator<Map.Entry<String, Long>> byCount = (x, y) -> Long.compare(y.getValue(), x.getValue());
         java.util.Comparator<Map.Entry<String, Long>> byRare = java.util.Comparator.comparingDouble(
-                e -> e.getValue() / (double) Math.max(1, s.get(a.sourceOf(e.getKey()))));
+                e -> s.drops.getOrDefault(e.getKey(), e.getValue()) / (double) Math.max(1, s.get(a.sourceOf(e.getKey()))));
         list.sort(switch (sort) {
             case "COUNT" -> byCount;
             case "RARE" -> byRare;
@@ -435,23 +553,19 @@ public final class Stats {
                 lines.add(null, "§8▼ " + (list.size() - from - max) + " de plus");
                 break;
             }
-            String item = d.getKey();
-            long c = d.getValue();
-            String shown = item.length() > 20 ? item.substring(0, 19) + "…" : item;
-            String color = prices.rarityCode(item);
-            Prices.Quote q = prices.quote(item);
-            if (listStyle) { // « - 82x Glistening Scale  12M »
-                StringBuilder l = new StringBuilder("§7- §f").append(c).append("x ").append(color).append(shown);
-                if (q.known()) l.append(COL).append("§6").append(fmt(q.price() * c));
-                lines.add("loot:" + item, l.toString());
-                continue;
-            }
-            StringBuilder l = new StringBuilder(color).append(shown).append(COL).append("§fx").append(c)
-                    .append(COL).append("§7").append(oneIn(c, s.get(a.sourceOf(item))));
-            if (q.known()) l.append(COL).append("§a").append(fmt(q.price() * c));
-            lines.add("loot:" + item, l.toString());
+            lines.add("loot:" + d.getKey(), lootLine(a, s, prices, d.getKey(), d.getValue()));
         }
         if (list.isEmpty()) lines.add(null, "§7—");
+    }
+
+    private static String lootLine(RateConfig.Activity a, Session s, Prices prices, String item, long c) {
+        String shown = item.length() > 20 ? item.substring(0, 19) + "…" : item;
+        String color = prices.rarityCode(item);
+        Prices.Quote q = prices.quote(item);
+        if (listStyle) { // « - 82x Glistening Scale  12M »
+            return "§7- §f" + c + "x " + color + shown + (q.known() ? COL + "§6" + fmt(q.price() * c) : "");
+        }
+        return color + shown + COL + "§fx" + c + COL + "§7" + oneIn(s.drops.getOrDefault(item, c), s.get(a.sourceOf(item))) + (q.known() ? COL + "§a" + fmt(q.price() * c) : "");
     }
 
     /** Version « liste » : toutes les colonnes l'une sous l'autre. */

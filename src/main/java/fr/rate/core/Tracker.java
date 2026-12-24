@@ -778,6 +778,7 @@ public class Tracker {
 
     public synchronized Session current(String activity) {
         if (Spooky.ID.equals(activity)) return Spooky.current(open.values());
+        if (AllFishing.ID.equals(activity)) return AllFishing.current(open.values());
         return open.get(activity);
     }
 
