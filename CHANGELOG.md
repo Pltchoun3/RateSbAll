@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2
+
+### Changed
+- **Commands work however you type them:** capitals (`/RATE Edit`), accents, extra spaces or words, short forms (`/rate min`) and typos (`/rate edti`) all run the right command. An unknown one opens the menu instead of an error. `/rate reset` and `/rate end` are never run on a guess.
+
 ## 1.7.1
 
 ### Added

@@ -162,8 +162,9 @@ public class RateMod implements ClientModInitializer {
                 pendingAnimation = null;
             }
             if (pendingTest != null) {
-                pendingTest.run();
-                pendingTest = null;
+                Runnable r = pendingTest;
+                pendingTest = null; // avant : une commande lancée ici peut elle-même en prévoir une autre
+                r.run();
             }
             if (pendingScreen != null) {
                 client.gui.setScreen(pendingScreen.get());
@@ -219,6 +220,7 @@ public class RateMod implements ClientModInitializer {
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "rare_drop"), RareDropAnimation::extract);
 
+        CommandHelp.init();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> registerCommands(dispatcher));
 
         // Inventaires et menus : HUD des rates cliquable par-dessus l'écran.
@@ -307,19 +309,24 @@ public class RateMod implements ClientModInitializer {
     }
 
     /** Envoie une commande au serveur : uniquement en réponse à un clic du joueur. */
+    /** Fait ça au tick suivant. */
+    static void later(Runnable r) {
+        pendingTest = r;
+    }
+
     static void sendCommand(String command) {
         var connection = Minecraft.getInstance().getConnection();
         if (connection != null) connection.sendCommand(command);
     }
 
     private static void registerCommands(CommandDispatcher<FabricClientCommandSource> dispatcher) {
-        dispatcher.register(literal("fr").executes(ctx -> {
+        var fr = dispatcher.register(literal("fr").executes(ctx -> {
             // une commande tapée = une seule demande : la page 1 suffit pour savoir qui est en ligne
             if (onHypixel() && friends.ask(System.currentTimeMillis())) pendingTest = () -> sendCommand("friend list 1");
             pendingScreen = () -> new FriendsScreen(null);
             return 1;
         }));
-        dispatcher.register(literal("rate")
+        var rate = dispatcher.register(literal("rate")
                 .executes(ctx -> {
                     pendingScreen = () -> new HubScreen(null);
                     return 1;
@@ -415,6 +422,7 @@ public class RateMod implements ClientModInitializer {
                     }
                     return 1;
                 })));
+        CommandHelp.relax(java.util.List.of(fr, rate));
     }
 
     public static void saveConfig() {

@@ -863,5 +863,8 @@
 "§7Ouvre la page GitHub de Rate": "§7Opens the Rate page on GitHub",
 "§7Prends le fichier ": "§7Get the file ",
 "§7, ferme le jeu et mets-le dans ton dossier §fmods§7 à la place de l'ancien.": "§7, close the game and put it in your §fmods§7 folder instead of the old one.",
-"§9Besoin d'aide ? §nDiscord de Rate": "§9Need help? §nRate Discord"
+"§9Besoin d'aide ? §nDiscord de Rate": "§9Need help? §nRate Discord",
+" n'existe pas. Pour lancer §e/": " doesn't exist. To run §e/",
+"§7, tape-la telle quelle.": "§7, type it exactly like that.",
+" n'existe pas : j'ouvre §e/": " doesn't exist: opening §e/"
 }
