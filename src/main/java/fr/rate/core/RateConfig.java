@@ -65,8 +65,10 @@ public class RateConfig {
     public int hudY = 40;
     /** Réglages modifiables en jeu avec /rate edit. */
     public float hudScale = 1.0f;
-    /** AUTO (langue du jeu), fr ou en. */
-    public String language = Lang.AUTO;
+    /** en (par défaut), fr, ou AUTO (langue du jeu). */
+    public String language = Lang.EN;
+    /** L'anglais a remplacé « Automatique » comme langue de départ. */
+    public boolean languageV2;
     public boolean hudBackground = true;
 
     /** Fond d'un type de HUD : diana, slayer, fishing, dyes ou minions. */

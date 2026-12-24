@@ -8,7 +8,7 @@ import net.minecraft.client.gui.screens.Screen;
 
 /** Rouage de /rate : langue, version installée, dernière version, GitHub et Discord. */
 public class SettingsScreen extends BaseScreen {
-    private static final String[] LANGS = {Lang.AUTO, Lang.EN, Lang.FR};
+    private static final String[] LANGS = {Lang.EN, Lang.FR, Lang.AUTO};
 
     public SettingsScreen(Screen parent) {
         super("Rate", parent);
@@ -27,7 +27,7 @@ public class SettingsScreen extends BaseScreen {
         Ui.card(g, cx, cy, cw, 50);
         g.text(font, Lang.t("Langue"), cx + 10, cy + 8, Ui.ACCENT, false);
         int sel = Math.max(0, java.util.Arrays.asList(LANGS).indexOf(RateMod.config.language));
-        ui.segmented(cx + 10, cy + 24, cw - 20, new String[]{Lang.t("Automatique"), "English", "Français"}, sel, i -> {
+        ui.segmented(cx + 10, cy + 24, cw - 20, new String[]{"English", "Français", Lang.t("Automatique")}, sel, i -> {
             RateMod.config.language = LANGS[i];
             RateMod.applyLanguage();
             RateMod.saveConfig();

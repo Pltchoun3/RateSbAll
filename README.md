@@ -53,6 +53,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 | `/rate import` | Rebuild past sessions from your game logs |
 | `/rate export` | Create an HTML report |
 | `/rate end` | End and save the current sessions |
+| `/rate testupdate` | Preview the "out of date" message |
 | `/rate testrare` | Preview the rare drop animation |
 | `/rate testroulette [boss]` | Preview the slayer roulette |
 

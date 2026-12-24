@@ -41,6 +41,13 @@ final class Updates {
                 }).exceptionally(e -> null);
     }
 
+    /** En arrivant sur Hypixel : nouvelle demande si la dernière a plus de 5 minutes. */
+    static void recheck(long now) {
+        if (now - lastCheck < 300_000L) return;
+        lastCheck = 0;
+        check(now);
+    }
+
     static boolean outdated() {
         return latest != null && compare(installed(), latest) < 0;
     }

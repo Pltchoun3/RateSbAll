@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1
+
+### Added
+- **Out of date warning:** when you join Hypixel with an old version of Rate, a big message in the chat gives your version, the new one and a link to download it. Nothing is downloaded by itself. Try it with `/rate testupdate`.
+
+### Changed
+- **English is now the default language.** If you had left the language on Automatic, it switches to English once. You can change it with the gear at the top right of `/rate`.
+
 ## 1.7.0
 
 ### Added

@@ -855,5 +855,13 @@
 "Nombre": "Count",
 "Taux": "Rate",
 "Rate — rapport SkyBlock": "Rate — SkyBlock report",
-" rapport SkyBlock": " SkyBlock report"
+" rapport SkyBlock": " SkyBlock report",
+"§c§l⚠ RATE N'EST PAS À JOUR ⚠": "§c§l⚠ RATE IS OUT OF DATE ⚠",
+"§7Ta version : ": "§7Your version: ",
+"  §7Nouvelle version : ": "  §7New version: ",
+"§a§l§n[ CLIQUE ICI POUR TÉLÉCHARGER ]": "§a§l§n[ CLICK HERE TO DOWNLOAD ]",
+"§7Ouvre la page GitHub de Rate": "§7Opens the Rate page on GitHub",
+"§7Prends le fichier ": "§7Get the file ",
+"§7, ferme le jeu et mets-le dans ton dossier §fmods§7 à la place de l'ancien.": "§7, close the game and put it in your §fmods§7 folder instead of the old one.",
+"§9Besoin d'aide ? §nDiscord de Rate": "§9Need help? §nRate Discord"
 }

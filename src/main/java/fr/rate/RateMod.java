@@ -78,6 +78,11 @@ public class RateMod implements ClientModInitializer {
             config.baitV2 = true;
             saveConfig();
         }
+        if (!config.languageV2) { // « Automatique » était le réglage de départ de la 1.7.0 : l'anglais le remplace
+            if (Lang.AUTO.equals(config.language)) config.language = Lang.EN;
+            config.languageV2 = true;
+            saveConfig();
+        }
         if (!config.fishingLootReset) { // loot de pêche compté en double (chat + sacks) par les anciennes versions
             history.clearLoot(s -> {
                 RateConfig.Activity a = config.activity(s.activity);
@@ -186,6 +191,7 @@ public class RateMod implements ClientModInitializer {
                 if (tickCounter % 1200 == 0) minions.saveIfDirty();
                 Updates.check(now);
                 applyLanguage();
+                UpdateNotice.tick(client, onHypixel());
                 prices.refreshIfNeeded(now);
                 if (tickCounter % 1200 == 0) Sounds.book.saveIfDirty(); // une fois par minute
                 mayors.refreshIfNeeded(now);
@@ -337,6 +343,10 @@ public class RateMod implements ClientModInitializer {
                     fake.counters.put("mobs", 11219L);
                     fake.drops.put("Chimera I", 25L);
                     pendingAnimation = new fr.rate.core.DropEvent("diana", "Chimera I", 1, 309, "RNGESUS INCARNATE! CRAZY RARE DROP!", fake);
+                    return 1;
+                }))
+                .then(literal("testupdate").executes(ctx -> {
+                    pendingTest = () -> UpdateNotice.show(Minecraft.getInstance(), "1.0.0", Updates.latest == null ? Updates.installed() : Updates.latest);
                     return 1;
                 }))
                 .then(rouletteCommand())
