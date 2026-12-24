@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.FishingData;
 import fr.rate.core.Party;
 import fr.rate.core.RateConfig;
@@ -19,7 +20,7 @@ public class FishingMobsScreen extends FishingMessagesScreen {
 
     @Override
     protected String heading() {
-        return "§7· pêche : mobs à l'écran";
+        return Lang.t("§7· pêche : mobs à l'écran");
     }
 
     @Override
@@ -29,19 +30,19 @@ public class FishingMobsScreen extends FishingMessagesScreen {
 
     @Override
     protected String help() {
-        return "Allumé = visible, éteint = invisible (toujours frappable)";
+        return Lang.t("Allumé = visible, éteint = invisible (toujours frappable)");
     }
 
     @Override
     protected int options(GuiGraphicsExtractor g, int x, int y, int w) {
         RateConfig cfg = RateMod.config;
-        g.text(font, "Contour lootshare", x, y + 4, Ui.TEXT, false);
-        ui.segmented(x + 110, y, 270, new String[]{"Éteint", "Tous", "Épique+", "Légendaire+"}, index(OUTLINE, cfg.shareOutline), i -> cfg.shareOutline = OUTLINE[i]);
-        g.text(font, Ui.ellipsis(font, "§cpas encore §8· §aassuré", w - 390), x + 390, y + 4, Ui.MUTED, false);
-        g.text(font, "Cacher les mobs", x, y + 23, Ui.TEXT, false);
-        ui.segmented(x + 110, y + 19, 180, new String[]{"Jamais", "En party", "Toujours"}, index(WHEN, cfg.hideMobsWhen), i -> cfg.hideMobsWhen = WHEN[i]);
-        ui.toggle(x + 300, y + 20, 130, "Garder les miens", cfg.keepOwnMobs, () -> cfg.keepOwnMobs = !cfg.keepOwnMobs);
-        if ("PARTY".equals(cfg.hideMobsWhen)) g.text(font, Ui.ellipsis(font, Party.in() ? "§aen party" : "§8pas en party", w - 442), x + 442, y + 23, Ui.MUTED, false);
+        g.text(font, Lang.t("Contour lootshare"), x, y + 4, Ui.TEXT, false);
+        ui.segmented(x + 110, y, 270, new String[]{Lang.t("Éteint"), Lang.t("Tous"), Lang.t("Épique+"), Lang.t("Légendaire+")}, index(OUTLINE, cfg.shareOutline), i -> cfg.shareOutline = OUTLINE[i]);
+        g.text(font, Ui.ellipsis(font, Lang.t("§cpas encore §8· §aassuré"), w - 390), x + 390, y + 4, Ui.MUTED, false);
+        g.text(font, Lang.t("Cacher les mobs"), x, y + 23, Ui.TEXT, false);
+        ui.segmented(x + 110, y + 19, 180, new String[]{Lang.t("Jamais"), Lang.t("En party"), Lang.t("Toujours")}, index(WHEN, cfg.hideMobsWhen), i -> cfg.hideMobsWhen = WHEN[i]);
+        ui.toggle(x + 300, y + 20, 130, Lang.t("Garder les miens"), cfg.keepOwnMobs, () -> cfg.keepOwnMobs = !cfg.keepOwnMobs);
+        if ("PARTY".equals(cfg.hideMobsWhen)) g.text(font, Ui.ellipsis(font, Party.in() ? Lang.t("§aen party") : Lang.t("§8pas en party"), w - 442), x + 442, y + 23, Ui.MUTED, false);
         return 40;
     }
 

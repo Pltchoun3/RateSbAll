@@ -44,7 +44,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 | Command | What it does |
 |---|---|
 | `/rate` | Open the main menu |
-| `/rate edit` | Move, resize and customize the HUD |
+| `/rate edit` | Choose a HUD, then move, resize and customize it |
 | `/rate hud` | Show or hide the HUD |
 | `/fr` | Sort your Hypixel friends into folders |
 | `/rate testdye` | Preview the dye drop animation |
@@ -60,7 +60,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 
 - **No automation.** Rate reads the chat, menus and game state, then displays information. It does not click, move or play for you. It is not affiliated with or approved by Hypixel, so use it at your own risk.
 - **Other mods' animations.** If they overlap with Rate's, you can turn off the rare drop effects of Skyblocker, CaribouStonks, SkyHanni, Feesh and RFU from Rate's animation screen ("Animations"). Nothing is changed unless you ask for it. Rate then edits only those settings in their config files the next time the game starts. The original files are backed up in `config/rate/sauvegarde-mods`.
-- **Your data stays on your computer**, in `config/rate`. Rate goes online only to download prices, item and mayor data, and item textures.
+- **Your data stays on your computer**, in `config/rate`. Rate goes online only to download prices, item and mayor data, and item textures, and to check the latest version on GitHub.
 
 ## Building from source
 
@@ -73,6 +73,8 @@ gradlew build
 The `.jar` is created in `build/libs`. An experimental Minecraft 26.3 build is available with `gradlew build -Pmc=26.3` (output in `build-26.3/libs`).
 
 ## Credits
+
+Day-old Bazaar prices: [SkyCofl](https://sky.coflnet.com).
 
 - Item data from the [NotEnoughUpdates repository](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT)
 - Fishing data checked against [SkyHanni](https://github.com/hannibal002/SkyHanni) and [Feesh](https://github.com/Sleepy-Panda/Feesh)

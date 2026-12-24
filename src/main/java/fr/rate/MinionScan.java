@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.MinionBook;
 import fr.rate.core.MinionData;
 import fr.rate.core.MinionEstimate;
@@ -35,7 +36,7 @@ final class MinionScan {
     static volatile double totalNet, totalFuel;
     static volatile boolean anyEstimate;
     /** État du dernier scan, affiché dans le menu des minions (diagnostic). */
-    static volatile String status = "pas encore de scan";
+    static volatile String status = Lang.t("pas encore de scan");
     /** « Minions: 25/26 » lu dans la liste Tab de ton île : {posés, maximum}, ou null. */
     static volatile int[] tab;
     private static int scans;
@@ -56,7 +57,7 @@ final class MinionScan {
         if (state == 0) {
             nearby = List.of();
             groups = List.of();
-            status = "pas sur ton île (zone lue : " + ScoreboardReader.area + ")";
+            status = Lang.t("pas sur ton île (zone lue : ") + ScoreboardReader.area + ")";
             return;
         }
         boolean own = state == 2;
@@ -111,7 +112,7 @@ final class MinionScan {
         for (Seen s : found) if (s.dist() <= range) near.add(s);
         nearby = near;
         summarize(near, now);
-        status = (own ? "ton île ✓" : "île privée") + " · " + stands + " armor stands · " + heads.size() + " têtes · "
+        status = (own ? Lang.t("ton île ✓") : Lang.t("île privée")) + " · " + stands + " armor stands · " + heads.size() + Lang.t(" têtes · ")
                 + recognized + " minions reconnus" + (unknown > 0 ? " · " + unknown + " non reconnus" : "")
                 + (tab != null ? " · Tab : " + tab[0] + "/" + tab[1] : "");
         if (scans++ % 30 == 0) dump(state, stands, heads.size(), recognized, unknown, unknownTextures, found);

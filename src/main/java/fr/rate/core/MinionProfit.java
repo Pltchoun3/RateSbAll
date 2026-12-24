@@ -142,7 +142,7 @@ public final class MinionProfit {
         /** Heures entre deux visites. */
         public int visitH = 24;
         /** OFFER = ordre de vente, INSTA = vente immédiate, NPC. */
-        public String sell = "INSTA";
+        public String sell = "OFFER";
         public int count = 25;
         // ---- bonus externes
         public int beacon = 0;
@@ -182,6 +182,11 @@ public final class MinionProfit {
 
         /** Achat d'un objet de craft. */
         default double cost(String id, String name) {
+            return 0;
+        }
+
+        /** Vente immédiate, taxe déduite : pour ce que les ordres de vente n'écoulent pas. */
+        default double insta(String id) {
             return 0;
         }
 
@@ -416,17 +421,26 @@ public final class MinionProfit {
             stored = pack(hour, kept, block, compact);
         }
         double day = 24 / visit, value = 0, best = -1;
-        String top = null;
+        boolean thin = false;
         List<Line> lines = new ArrayList<>();
         for (Map.Entry<String, Double> e : stored.entrySet()) {
             double n = e.getValue() * day;
             if (n < 1e-9) continue;
             double npc = market.npc(e.getKey()), v = n * ("NPC".equals(s.sell) ? npc : Math.max(npc, market.sell(e.getKey(), itemName(e.getKey()))));
+            boolean over = false;
+            if ("OFFER".equals(s.sell) && v > n * npc + 1e-9) {
+                // un ordre de vente ne part que si des joueurs achètent : au plus 10 % de leurs achats, le reste en vente immédiate
+                double week = market.weekly(e.getKey()), room = week < 0 ? n : week * SHARE / 7 / Math.max(1, s.count);
+                if (n > room) {
+                    v = v / n * room + (n - room) * Math.max(npc, market.insta(e.getKey()));
+                    over = true;
+                }
+            }
             lines.add(new Line(e.getKey(), n, v, false));
             value += v;
             if (v > best) {
                 best = v;
-                top = e.getKey();
+                thin = over;
             }
         }
         double hopper = HOPPERS[Math.max(0, Math.min(s.hopper, HOPPERS.length - 1))], lost = 0;
@@ -462,10 +476,7 @@ public final class MinionProfit {
                 craft = new Cost(craft.coins(), extra);
             }
         }
-        double sold = 0;
-        for (Line l : lines) if (l.id().equals(top) && !l.hopper()) sold = l.amount();
-        double week = top == null || "NPC".equals(s.sell) || best <= sold * market.npc(top) + 1e-6 ? -1 : market.weekly(top);
-        return new Result(type, tier, fuel, up1, up2, sec, pct, lines, value, cost, fill, lost, noPrice, week >= 0 && sold * 7 * Math.max(1, s.count) > week * 0.1, craft, gear);
+        return new Result(type, tier, fuel, up1, up2, sec, pct, lines, value, cost, fill, lost, noPrice, thin, craft, gear);
     }
 
     /** Ce même minion, avec le même équipement, à chaque tier. */
@@ -562,24 +573,61 @@ public final class MinionProfit {
         return NONE;
     }
 
+    /** Tous les objets dont le calculateur a besoin, ce que vendent les minions d'abord. */
+    public static List<String> priceIds(Prices p) {
+        java.util.Set<String> first = new java.util.LinkedHashSet<>(), out = new java.util.LinkedHashSet<>();
+        for (Minion m : data().minions.values()) first.addAll(m.drops.keySet());
+        for (String id : first) {
+            String at = id;
+            for (int i = 0; i < 4 && at != null && out.add(at); i++) {
+                Item it = data().items.get(at);
+                at = it == null || it.compact == null ? null : (String) it.compact[0];
+            }
+        }
+        out.addAll(data().items.keySet());
+        List<String> ids = new ArrayList<>();
+        for (String id : out) if (p.bazaarSell(id) > 0 || p.bazaarOffer(id) > 0) ids.add(id);
+        return ids;
+    }
+
     /** Copie pour le calcul en arrière-plan. */
     public static Setup copy(Setup s) {
         Gson g = new Gson();
         return g.fromJson(g.toJson(s), Setup.class);
     }
 
+    /** Part des achats de la semaine que tes ordres de vente peuvent prendre. */
+    private static final double SHARE = 0.1;
     /** Taxe du Bazaar sur les ventes. */
     static final double TAX = 1 - 0.0125;
 
     /** Marché réel : Bazaar (l'hôtel des ventes pour ce qui n'y est pas), prix saisis à la main pour les carburants. */
-    public static Market market(Prices p, String sell, java.util.function.ToDoubleFunction<String> manualFuel) {
+    public static Market market(Prices p, DayPrices days, String sell, java.util.function.ToDoubleFunction<String> manualFuel) {
         Map<String, Double> cache = new java.util.concurrent.ConcurrentHashMap<>();
         return new Market() {
+            /** Prix d'hier si on l'a, sinon celui du moment. */
+            private double insta0(String id) {
+                double d = days == null ? -1 : days.insta(id);
+                return Math.max(0, d > 0 ? d : p.bazaarSell(id));
+            }
+
+            private double offer0(String id) {
+                double d = days == null ? -1 : days.offer(id);
+                return Math.max(0, d > 0 ? d : p.bazaarOffer(id));
+            }
+
+            @Override
+            public double insta(String id) {
+                return insta0(id) * TAX;
+            }
+
             @Override
             public double sell(String id, String name) {
                 return cache.computeIfAbsent(id, k -> {
-                    double insta = Math.max(0, p.bazaarSell(k)), offer = Math.max(0, p.bazaarOffer(k));
-                    if (insta <= 0 && offer <= 0) return Math.max(0, p.quote(name, Prices.Source.AH).price());
+                    double insta = insta0(k), offer = offer0(k);
+                    // hors Bazaar : l'hôtel des ventes seulement pour les vrais objets rares. Un Block of Diamond posé à
+                    // 5 000 pièces par un troll ne vaut pas ce prix pour les milliers que sort un minion.
+                    if (insta <= 0 && offer <= 0) return data().infernoRares.containsKey(k) ? Math.max(0, p.quote(name, Prices.Source.AH).price()) : 0;
                     // ordre de vente d'un objet que presque personne n'achète : prix fantaisiste, on garde la vente immédiate
                     boolean real = p.bazaarWeekly(k) < 0 || p.bazaarWeekly(k) >= 1000;
                     return ("INSTA".equals(sell) || !real || offer <= 0 ? insta : offer) * TAX;
@@ -606,15 +654,15 @@ public final class MinionProfit {
             @Override
             public double cost(String id, String name) {
                 return cache.computeIfAbsent("cost:" + (id.equals("@T1") ? name : id), k -> {
-                    double v = p.bazaarOffer(id);
+                    double v = offer0(id);
                     return v > 0 ? v : Math.max(0, p.quote(name, Prices.Source.AH).price());
                 });
             }
 
             @Override
             public double weekly(String id) {
-                // ordre de vente plus de 3 fois au-dessus de la vente immédiate : prix instable, signalé comme un marché étroit
-                if ("OFFER".equals(sell) && p.bazaarSell(id) > 0 && p.bazaarOffer(id) > 3 * p.bazaarSell(id)) return 0;
+                // ordre de vente plus de 3 fois au-dessus de la vente immédiate : prix instable, tout est compté en vente immédiate
+                if ("OFFER".equals(sell) && insta0(id) > 0 && offer0(id) > 3 * insta0(id)) return 0;
                 return p.bazaarWeekly(id);
             }
         };

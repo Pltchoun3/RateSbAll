@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.HtmlExporter;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
@@ -88,7 +89,7 @@ public class RateScreen extends BaseScreen {
             });
             tx += tw + 2;
         }
-        ui.segmented(x + w - segW, y, segW, new String[]{"Par session", "Par maire", "Calendrier"}, view, i -> view = i);
+        ui.segmented(x + w - segW, y, segW, new String[]{Lang.t("Par session"), Lang.t("Par maire"), Lang.t("Calendrier")}, view, i -> view = i);
 
         // ---- ligne 2 : métriques
         int mx = x, my = y + 22;
@@ -127,9 +128,9 @@ public class RateScreen extends BaseScreen {
         String scopeName = "Total";
         if (view == 2) {
             scope = drawCalendar(g, a, metric, all, x + 8, cy + 6, w - 16, ch - 12, mouseX, mouseY);
-            scopeName = MONTHS[month.getMonthValue() - 1];
+            scopeName = Lang.t(MONTHS[month.getMonthValue() - 1]);
         } else {
-            g.text(font, metric.label() + (view == 1 ? " par maire" : a.virtual ? " par session" : " par session §8· clic sur une barre pour l'effacer"), x + 8, cy + 6, Ui.TEXT, false);
+            g.text(font, metric.label() + (view == 1 ? Lang.t(" par maire") : a.virtual ? Lang.t(" par session") : Lang.t(" par session §8· clic sur une barre pour l'effacer")), x + 8, cy + 6, Ui.TEXT, false);
             drawChart(g, a, metric, all, live, x + 8, cy + 18, w - 16, ch - 30, mouseX, mouseY);
         }
 
@@ -145,22 +146,22 @@ public class RateScreen extends BaseScreen {
         int bx = x;
         if (!a.virtual && RateMod.tracker.current(a.id) != null) { // remise à zéro de la session en cours (deux clics)
             boolean confirm = System.currentTimeMillis() < resetConfirm;
-            bx = action(bx, ay, confirm ? "§cConfirmer le reset" : "Reset session", () -> {
+            bx = action(bx, ay, confirm ? Lang.t("§cConfirmer le reset") : "Reset session", () -> {
                 if (System.currentTimeMillis() < resetConfirm) {
                     RateMod.tracker.discard(a.id);
                     resetConfirm = 0;
-                    toast("Session remise à zéro (l'historique est gardé)");
+                    toast(Lang.t("Session remise à zéro (l'historique est gardé)"));
                 } else {
                     resetConfirm = System.currentTimeMillis() + 3000;
                 }
             });
         }
-        if ("slayer".equals(a.group)) bx = action(bx, ay, "Profit & coûts", () -> minecraft.gui.setScreen(new ProfitScreen(this, a.id)));
-        if ("fishing".equals(a.group) && (!a.virtual || a.id.equals(fr.rate.core.AllFishing.ID))) bx = action(bx, ay, "Profit & appâts", () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
-        bx = action(bx, ay, "Prix des objets", () -> minecraft.gui.setScreen(new PricesScreen(this, a.id)));
+        if ("slayer".equals(a.group)) bx = action(bx, ay, Lang.t("Profit & coûts"), () -> minecraft.gui.setScreen(new ProfitScreen(this, a.id)));
+        if ("fishing".equals(a.group) && (!a.virtual || a.id.equals(fr.rate.core.AllFishing.ID))) bx = action(bx, ay, Lang.t("Profit & appâts"), () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
+        bx = action(bx, ay, Lang.t("Prix des objets"), () -> minecraft.gui.setScreen(new PricesScreen(this, a.id)));
         bx = action(bx, ay, "Animations", () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         action(bx, ay, "Dyes", () -> minecraft.gui.setScreen(new DyeScreen(this)));
-        String eraseLabel = "§cEffacer " + a.name;
+        String eraseLabel = Lang.t("§cEffacer ") + a.name;
         int ew = font.width(eraseLabel) + 14;
         if (!a.virtual) ui.button(x + w - ew, ay, ew, 16, eraseLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.activity(this, a)));
         if (tipSession != null) drawTip(g, a, mouseX, mouseY); // en dernier : par-dessus tout
@@ -199,11 +200,13 @@ public class RateScreen extends BaseScreen {
         List<TipCell> mobs = new ArrayList<>();
         List<Map.Entry<String, Long>> ms = new ArrayList<>();
         for (Map.Entry<String, Long> c : s.counters.entrySet()) if (c.getKey().startsWith("mob:") || c.getKey().startsWith("boss:")) ms.add(c);
-        ms.sort((p, q) -> Long.compare(q.getValue(), p.getValue()));
+        ms.sort(Stats.RAREST);
         for (Map.Entry<String, Long> c : ms) mobs.add(new TipCell(c.getKey().substring(c.getKey().indexOf(':') + 1), "§f" + c.getValue(), null));
 
         // place : l'en-tête, 3 rangées de mobs au plus, le reste pour les drops
-        int mobRows = Math.min(3, (mobs.size() + 1) / 2), fixed = 48 + (mobRows > 0 ? 14 + mobRows * 11 : 0) + 14 + (tipHint == null ? 4 : 15);
+        fr.rate.core.BaitCraft.Hourly whale = "fishing".equals(a.group) ? fr.rate.core.BaitCraft.hourly(s, RateMod.prices) : null;
+        int extra = whale == null ? 0 : 24;
+        int mobRows = Math.min(3, (mobs.size() + 1) / 2), fixed = 48 + extra + (mobRows > 0 ? 14 + mobRows * 11 : 0) + 14 + (tipHint == null ? 4 : 15);
         int dropRows = Math.max(1, Math.min((drops.size() + 1) / 2, (maxH - fixed) / 13));
         int h = fixed + dropRows * 13;
         int x = mouseX + 12, y = mouseY + 12;
@@ -218,16 +221,23 @@ public class RateScreen extends BaseScreen {
                 + " §8(" + Stats.fmt(Stats.perHour(s, a.rateBase)) + "/h)", x + 8, y + 20, Ui.TEXT, false);
         g.text(font, "Profit " + Ui.money(Stats.profit(s, RateMod.prices)) + " §8(" + Stats.fmt(Stats.profitPerHour(s, RateMod.prices)) + "/h)",
                 x + 8, y + 32, Ui.MUTED, false);
-        int ly = y + 45;
+        int ly = y + 45 + extra;
+        if (whale != null) { // deux façons de lire le profit de la session
+            String boxes = whale.boxes() == 0 ? Lang.t("Aucune Whale Box à craft") : Lang.t("Avec ") + whale.boxes() + " Whale Box §8(" + whale.boxes() * fr.rate.core.BaitCraft.BAITS + " baits)";
+            g.text(font, boxes, x + 8, y + 44, Ui.MUTED, false);
+            Ui.right(g, font, Ui.money(whale.profit()) + "§7/h", x + w - 8, y + 44, Ui.TEXT);
+            g.text(font, Lang.t("Pareil, sans les Hydra Head §8(x") + whale.heads() + ")", x + 8, y + 56, Ui.MUTED, false);
+            Ui.right(g, font, Ui.money(whale.noHead()) + "§7/h", x + w - 8, y + 56, Ui.TEXT);
+        }
         if (mobRows > 0) {
-            g.text(font, "Mobs" + (mobs.size() > mobRows * 2 ? " §8(" + mobs.size() + " différents)" : ""), x + 8, ly, Ui.ACCENT, false);
+            g.text(font, "Mobs" + (mobs.size() > mobRows * 2 ? " §8(" + mobs.size() + Lang.t(" différents)") : ""), x + 8, ly, Ui.ACCENT, false);
             ly = cells(g, mobs, mobRows, 11, x + 8, ly + 12, col) + 2;
         }
         int hidden = drops.size() - dropRows * 2;
-        g.text(font, "Drops" + (hidden > 0 ? " §8(+" + hidden + " autres moins chers)" : ""), x + 8, ly, Ui.ACCENT, false);
+        g.text(font, "Drops" + (hidden > 0 ? " §8(+" + hidden + Lang.t(" autres moins chers)") : ""), x + 8, ly, Ui.ACCENT, false);
         ly += 12;
         if (drops.isEmpty()) {
-            g.text(font, "Aucun drop", x + 8, ly, Ui.FAINT, false);
+            g.text(font, Lang.t("Aucun drop"), x + 8, ly, Ui.FAINT, false);
             ly += 13;
         } else {
             ly = cells(g, drops, dropRows, 13, x + 8, ly, col);
@@ -275,12 +285,12 @@ public class RateScreen extends BaseScreen {
             List<Session> recent = all.size() > MAX_BARS ? all.subList(all.size() - MAX_BARS, all.size()) : all;
             for (Session s : recent) {
                 bars.add(s);
-                labels.add(s == live ? "en cours" : Stats.date(s.start).substring(0, 5));
-                infos.add((s == live ? "En cours" : Stats.date(s.start)) + " · " + Stats.duration(s.activeMs) + " · " + s.mayorLabel());
+                labels.add(s == live ? Lang.t("en cours") : Stats.date(s.start).substring(0, 5));
+                infos.add((s == live ? Lang.t("En cours") : Stats.date(s.start)) + " · " + Stats.duration(s.activeMs) + " · " + s.mayorLabel());
             }
         }
         if (bars.isEmpty() || h < 20) {
-            g.text(font, "Aucune session pour l'instant — joue un peu ou importe tes logs.", x, y + 6, Ui.MUTED, false);
+            g.text(font, Lang.t("Aucune session pour l'instant — joue un peu ou importe tes logs."), x, y + 6, Ui.MUTED, false);
             return;
         }
         double max = 0, sum = 0;
@@ -328,7 +338,7 @@ public class RateScreen extends BaseScreen {
                 g.text(font, lab, bx, y + plotH + 3, isLive ? Ui.GOOD : Ui.FAINT, false);
             }
             if (over) {
-                tip(s, infos.get(i), view == 0 && !a.virtual ? "clic : effacer cette session" : null);
+                tip(s, infos.get(i), view == 0 && !a.virtual ? Lang.t("clic : effacer cette session") : null);
             }
             if (view == 0 && s.start > 0 && !a.virtual) { // vue par session : clic sur une barre = effacer cette session
                 final long start = s.start;
@@ -349,14 +359,14 @@ public class RateScreen extends BaseScreen {
         }
         if ("fishing".equals(a.group)) {
             double cpc = Stats.castsPerCatch(t);
-            ly = row(g, x, ly, w, "§bLancers par SC", cpc > 0 ? String.format(Locale.ROOT, "%.1f", cpc) : "§8—", y + h);
+            ly = row(g, x, ly, w, Lang.t("§bLancers par SC"), cpc > 0 ? String.format(Locale.ROOT, "%.1f", cpc) : "§8—", y + h);
             ly = row(g, x, ly, w, "§bDouble hook", String.format(Locale.ROOT, "%.1f%%", Stats.doubleHookPct(t)), y + h);
             ly = row(g, x, ly, w, "§bLoot share", t.get("lootShare") + "  §8" + Stats.fmt(Stats.perHour(t, "lootShare")) + "/h", y + h);
         }
         if (t.get("cocooned") > 0 || "fishing".equals(a.group)) {
             ly = row(g, x, ly, w, "§bCocooned", t.get("cocooned") + "  §8" + Stats.fmt(Stats.perHour(t, "cocooned")) + "/h", y + h);
         }
-        ly = row(g, x, ly, w, "Profit" + (a.group != null ? " net" : ""), Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
+        ly = row(g, x, ly, w, a.group != null ? Lang.t("Profit net") : "Profit", Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
                 + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h", y + h);
         for (RateConfig.Ratio r : a.ratios) {
             ly = row(g, x, ly, w, "§d" + r.label, t.get(r.num) + "  §8" + Stats.oneIn(t.get(r.num), t.get(r.den)), y + h);
@@ -373,10 +383,10 @@ public class RateScreen extends BaseScreen {
     private void drawDrops(GuiGraphicsExtractor g, RateConfig.Activity a, Session t, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
         g.text(font, "Drops", x + 8, y + 6, Ui.ACCENT, false);
-        g.text(font, "taux sur le mob qui le donne", x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
+        g.text(font, Lang.t("taux sur le mob qui le donne"), x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
         int ly = y + 23;
         if (t.drops.isEmpty()) {
-            g.text(font, "Aucun drop", x + 8, ly + 2, Ui.FAINT, false);
+            g.text(font, Lang.t("Aucun drop"), x + 8, ly + 2, Ui.FAINT, false);
             return;
         }
         List<Map.Entry<String, Long>> drops = new ArrayList<>();
@@ -416,20 +426,20 @@ public class RateScreen extends BaseScreen {
         }
 
         // en-tête : ◀ Mois Année ▶
-        String title = MONTHS[month.getMonthValue() - 1] + " " + month.getYear();
+        String title = Lang.t(MONTHS[month.getMonthValue() - 1]) + " " + month.getYear();
         ui.icon(x, y, "◀", () -> month = month.minusMonths(1));
         g.text(font, title, x + 22, y + 4, Ui.TEXT, false);
         ui.icon(x + 26 + font.width(title), y, "▶", () -> month = month.plusMonths(1));
         Session mt = Stats.total(inMonth, a.id);
-        String sum = metric.label() + " du mois : §f" + fmt(metric.fn().applyAsDouble(mt), metric)
-                + " §8· " + mt.get(a.rateBase) + " " + Stats.pretty(a.rateBase).toLowerCase(Locale.ROOT) + " en " + Stats.duration(mt.activeMs);
+        String sum = metric.label() + Lang.t(" du mois : §f") + fmt(metric.fn().applyAsDouble(mt), metric)
+                + " §8· " + mt.get(a.rateBase) + " " + Stats.pretty(a.rateBase).toLowerCase(Locale.ROOT) + Lang.t(" en ") + Stats.duration(mt.activeMs);
         Ui.right(g, font, sum, x + w, y + 4, Ui.MUTED);
-        String hint = "§8clic sur un jour pour l'effacer";
+        String hint = Lang.t("§8clic sur un jour pour l'effacer");
         int hx = x + 26 + font.width(title) + 24;
         if (hx + font.width(hint) < x + w - font.width(sum) - 10) g.text(font, hint, hx, y + 4, Ui.FAINT, false);
 
         // grille 7 × 6
-        String[] head = {"L", "M", "M", "J", "V", "S", "D"};
+        String[] head = Lang.french ? new String[]{"L", "M", "M", "J", "V", "S", "D"} : new String[]{"M", "T", "W", "T", "F", "S", "S"};
         int gy = y + 22, cw = w / 7;
         int rows = 6, chh = Math.max(14, (h - 34) / rows);
         for (int i = 0; i < 7; i++) {
@@ -467,8 +477,8 @@ public class RateScreen extends BaseScreen {
                 if (over) {
                     int n = 0;
                     for (Session o : inMonth) if (java.time.Instant.ofEpochMilli(o.start).atZone(zone).toLocalDate().equals(date)) n++;
-                    tip(d, date.getDayOfMonth() + " " + MONTHS[date.getMonthValue() - 1].toLowerCase(Locale.ROOT) + " " + date.getYear()
-                            + " · " + n + " session" + (n > 1 ? "s" : ""), "clic : effacer ce jour");
+                    tip(d, date.getDayOfMonth() + " " + (Lang.french ? MONTHS[date.getMonthValue() - 1].toLowerCase(Locale.ROOT) : Lang.t(MONTHS[date.getMonthValue() - 1])) + " " + date.getYear()
+                            + " · " + n + " session" + (n > 1 ? "s" : ""), Lang.t("clic : effacer ce jour"));
                 }
             }
         }

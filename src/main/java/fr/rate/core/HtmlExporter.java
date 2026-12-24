@@ -38,6 +38,10 @@ public final class HtmlExporter {
 
         // "</" est échappé pour ne jamais fermer la balise <script> par accident.
         String json = RateConfig.GSON.toJson(data).replace("</", "<\\/");
+        if (!Lang.french) { // textes du rapport : entre deux balises
+            for (java.util.Map.Entry<String, String> e : Lang.english().entrySet()) template = template.replace(">" + e.getKey() + "<", ">" + e.getValue() + "<");
+            template = template.replace("Exporté le ", "Exported on ").replace("fr-FR", "en-GB").replace("lang=\"fr\"", "lang=\"en\"");
+        }
         Files.createDirectories(out.getParent());
         Files.writeString(out, template.replace("/*RATE_DATA*/null", json), StandardCharsets.UTF_8);
         return out;

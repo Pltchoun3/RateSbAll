@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0
+
+### Added
+- **English and French.** Click the gear at the top right of `/rate` to choose. By default Rate follows the language of your game.
+- **Version check:** the `/rate` menu shows your version and the latest one on GitHub, with GitHub and Discord buttons. Nothing is downloaded by itself.
+- **`/rate edit` starts with a menu:** choose Diana, Slayers, Fishing, Dyes, Minions, Animations or the options bar, and only that HUD is shown while you edit it.
+- **Background per HUD:** turn it on or off and set its opacity separately for Diana, Slayers, Fishing, Dyes and Minions.
+- **AFK warning:** after 15 seconds without moving or doing anything, the background of the HUDs turns transparent red. Without a background, the text turns red.
+- **Calendar and session details:** two new lines for fishing, the profit per hour with the Whale Bait boxes you could craft, and the same without Water Hydra Heads.
+- A "Whale Box" button above the Loot column to count the craft or keep the ingredients.
+
+### Changed
+- Mobs are listed from the rarest to the most common, in the HUD and in the session details.
+- **Most profitable minion uses yesterday's Bazaar prices** (sell orders by default), so a price spike no longer changes the ranking. Data: [SkyCofl](https://sky.coflnet.com). When too few players buy an item, the part your sell orders can't sell is counted as instant sell.
+- When you fish in another place, only the current place stays on the HUD.
+- The session timer is now on the right of the HUD, bold and bright.
+- A line moved to another column lines up with it instead of making the window wider.
+- When you move a sea creature by hand, the whole list keeps that order.
+
+### Fixed
+- **Absurd minion profits (58M a day for a Diamond Minion):** blocks that aren't sold on the Bazaar were valued with an Auction House price. They now use the NPC price.
+
 ## 1.6.0
 
 ### Added

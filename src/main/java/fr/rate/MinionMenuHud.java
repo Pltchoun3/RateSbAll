@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.InfernoModel;
 import fr.rate.core.MinionBook;
 import fr.rate.core.MinionData;
@@ -53,14 +54,14 @@ final class MinionMenuHud {
         List<Row> out = new ArrayList<>();
         long n = 0;
         for (long v : chest.values()) n += v;
-        out.add(new Row("§7Dedans : §f" + n + " objet" + (n > 1 ? "s" : ""), "§f≈ " + Stats.fmt(RateMod.prices.value(chest)), null));
-        if (slots > 0) out.add(new Row("§7Place : §f" + (slots * 64 - Math.min(slots * 64L, n)) + " §7libres", "§8" + slots + " cases", null));
+        out.add(new Row(Lang.t("§7Dedans : §f") + n + Lang.t(" objet") + (n > 1 ? "s" : ""), "§f≈ " + Stats.fmt(RateMod.prices.value(chest)), null));
+        if (slots > 0) out.add(new Row(Lang.t("§7Place : §f") + (slots * 64 - Math.min(slots * 64L, n)) + Lang.t(" §7libres"), "§8" + slots + Lang.t(" cases"), null));
         if (gain == null) {
-            out.add(new Row("§8Première ouverture : point de départ", null, null));
+            out.add(new Row(Lang.t("§8Première ouverture : point de départ"), null, null));
         } else {
             long g2 = 0;
             for (long v : gain.values()) g2 += v;
-            out.add(new Row("§7Depuis la dernière fois : §f+" + g2, g2 > 0 ? "§a≈ " + Stats.fmt(RateMod.prices.value(gain)) : null, null));
+            out.add(new Row(Lang.t("§7Depuis la dernière fois : §f+") + g2, g2 > 0 ? "§a≈ " + Stats.fmt(RateMod.prices.value(gain)) : null, null));
         }
         List<Map.Entry<String, Long>> items = new ArrayList<>(chest.entrySet());
         items.sort((a, b) -> Double.compare(b.getValue() * Math.max(0, RateMod.prices.price(b.getKey())),
@@ -81,7 +82,7 @@ final class MinionMenuHud {
         Ui.outline(g, 0, 0, W, contentH, 0x90FFB020);
         MinionData.Type mt = m == null ? null : MinionData.type(m.type);
         String who = mt == null ? "minion" : mt.name + " " + MinionData.roman(m.tier);
-        g.text(font, "§6§lCoffre §7· " + Ui.ellipsis(font, who, W - 70) + " §8· Rate", 6, 5, Ui.TEXT, false);
+        g.text(font, Lang.t("§6§lCoffre §7· ") + Ui.ellipsis(font, who, W - 70) + " §8· Rate", 6, 5, Ui.TEXT, false);
         int ly = 18;
         for (Row r : out) {
             int tx = 6;
@@ -198,11 +199,11 @@ final class MinionMenuHud {
         // boutons (sans mise à l'échelle, sous le panneau)
         int by = top + (int) Math.ceil(contentH * scale) + 3;
         int full = (int) (W * scale), b1 = full * 30 / 100, b3 = full * 26 / 100, b2 = full - b1 - b3 - 8;
-        UI.button(x, by, b1, 16, details ? "Détails ▲" : "Détails ▼", details, () -> {
+        UI.button(x, by, b1, 16, details ? Lang.t("Détails ▲") : Lang.t("Détails ▼"), details, () -> {
             RateMod.config.minionMenuDetails = !RateMod.config.minionMenuDetails;
             RateMod.saveConfig();
         });
-        UI.button(x + b1 + 4, by, b2, 16, font.width("Prix & réglages") + 8 <= b2 ? "Prix & réglages" : "Prix", false, prices);
+        UI.button(x + b1 + 4, by, b2, 16, font.width(Lang.t("Prix & réglages")) + 8 <= b2 ? Lang.t("Prix & réglages") : Lang.t("Prix"), false, prices);
         UI.button(x + b1 + b2 + 8, by, b3, 16, "Stats", false, () -> open(new MinionTypeScreen(null, s.type())));
         UI.end();
     }
@@ -259,26 +260,26 @@ final class MinionMenuHud {
         boolean known = calc != null || measured.enough();
         double net = calc != null ? calc.netPerDay() : measured.netPerDay();
         if (known) {
-            out.add(text(net < 0 ? "§7Ce minion te fait perdre" : "§7Ce minion te rapporte", calc != null ? "§8estimation" : "§8mesuré"));
-            out.add(new Line(Kind.BIG, Ui.money(net), "par jour", null));
+            out.add(text(net < 0 ? Lang.t("§7Ce minion te fait perdre") : Lang.t("§7Ce minion te rapporte"), calc != null ? Lang.t("§8estimation") : Lang.t("§8mesuré")));
+            out.add(new Line(Kind.BIG, Ui.money(net), Lang.t("par jour"), null));
             double fuelDay = calc != null ? calc.fuelPerDay() : measured.fuelPerDay();
             if (!fuelUnknown && fuelDay > 0) {
-                out.add(sub(Stats.fmt(net + fuelDay) + " d'objets − " + Stats.fmt(fuelDay) + " de carburant", null));
+                out.add(sub(Stats.fmt(net + fuelDay) + Lang.t(" d'objets − ") + Stats.fmt(fuelDay) + Lang.t(" de carburant"), null));
                 out.add(of(Kind.GAP));
             }
         } else {
-            out.add(text("§fPas encore de chiffre pour ce minion", null));
-            out.add(sub("Rate mesure entre deux visites :", null));
-            out.add(sub("repasse dans quelques heures.", null));
+            out.add(text(Lang.t("§fPas encore de chiffre pour ce minion"), null));
+            out.add(sub(Lang.t("Rate mesure entre deux visites :"), null));
+            out.add(sub(Lang.t("repasse dans quelques heures."), null));
             out.add(of(Kind.GAP));
         }
-        if (fuelUnknown) out.add(new Line(Kind.BANNER, "§eCarburant pas compté : mets son prix", null, null));
+        if (fuelUnknown) out.add(new Line(Kind.BANNER, Lang.t("§eCarburant pas compté : mets son prix"), null, null));
         if (known && count > 1) {
             double all = fr.rate.core.MinionEstimate.islandNet(s.type(), island, measured, RateMod.config, RateMod.prices::price, RateMod::fuelPrice);
-            out.add(text("Tes " + count + " " + name, Ui.money(all) + " §7par jour"));
+            out.add(text(Lang.t("Tes ") + count + " " + name, Ui.money(all) + Lang.t(" §7par jour")));
             int unread = inferno ? MinionSpeed.unread(s.type(), island) : 0;
-            if (unread > 0) out.add(sub(unread + " à ouvrir une fois : bonus pas encore lus", null));
-            if (!fuelUnknown && inferno && otherFuelUnknown(island)) out.add(sub("sans le carburant de certains : prix inconnu", null));
+            if (unread > 0) out.add(sub(unread + Lang.t(" à ouvrir une fois : bonus pas encore lus"), null));
+            if (!fuelUnknown && inferno && otherFuelUnknown(island)) out.add(sub(Lang.t("sans le carburant de certains : prix inconnu"), null));
         }
 
         // ---- 2. ce qu'il y a à faire : récolter, vider, remettre du carburant
@@ -286,43 +287,43 @@ final class MinionMenuHud {
         boolean chestKnown = m != null && m.chestKey != null && m.lastChestClose > 0;
         double inMinion = RateMod.prices.value(s.storage()), inChest = chestKnown ? RateMod.prices.value(m.chest) : 0;
         double coins = Math.max(0, s.heldCoins());
-        out.add(text("À récolter maintenant", "§f" + Stats.fmt(inMinion + inChest + coins)));
+        out.add(text(Lang.t("À récolter maintenant"), "§f" + Stats.fmt(inMinion + inChest + coins)));
         double free = Math.max(0, s.maxStorage() - s.stored());
         if (chestKnown && m.chestSlots > 0) free += Math.max(0, m.chestSlots * 64L - m.chestStored());
         long used = 0;
         for (long v : s.storage().values()) used += (v + 63) / 64;
         boolean noSlot = s.storageSlots() > 0 && used >= s.storageSlots(); // il reste de la place dans les piles, mais plus aucune case libre
         if (noSlot && !s.full() && (!chestKnown || m.chestFull)) {
-            out.add(text("Stockage", "§etoutes les cases prises"));
+            out.add(text(Lang.t("Stockage"), Lang.t("§etoutes les cases prises")));
         } else if (s.full() && (!chestKnown || m.chestFull)) {
-            out.add(text("Stockage", "§cplein, vide-le"));
+            out.add(text(Lang.t("Stockage"), Lang.t("§cplein, vide-le")));
         } else if (itemsPerDay > 0 && s.maxStorage() > 0) {
             double h = free / (itemsPerDay / 24.0);
-            out.add(text(chestKnown ? "Minion + coffre pleins dans" : "Stockage plein dans", (h < 3 ? "§e" : "§f") + about(h)));
+            out.add(text(chestKnown ? Lang.t("Minion + coffre pleins dans") : Lang.t("Stockage plein dans"), (h < 3 ? "§e" : "§f") + about(h)));
         }
-        if (f == null) out.add(text("Carburant", "§8aucun"));
-        else if (f.permanent()) out.add(text("Carburant", "§fillimité"));
-        else if (f.remainingH() >= 0) out.add(text("Remettre du carburant dans", (f.remainingH() < 3 ? "§e" : "§f") + about(f.remainingH())));
+        if (f == null) out.add(text(Lang.t("Carburant"), Lang.t("§8aucun")));
+        else if (f.permanent()) out.add(text(Lang.t("Carburant"), Lang.t("§fillimité")));
+        else if (f.remainingH() >= 0) out.add(text(Lang.t("Remettre du carburant dans"), (f.remainingH() < 3 ? "§e" : "§f") + about(f.remainingH())));
         if (!s.upgrades().isEmpty()) {
             int ok = 0;
             for (String u : s.upgrades()) if (upgradeEffect(u, s, inferno) != null) ok++;
             int n = s.upgrades().size();
-            out.add(text("Améliorations", ok == n ? "§a" + n + " comptée" + (n > 1 ? "s" : "") : "§e" + ok + " comptée" + (ok > 1 ? "s" : "") + " sur " + n));
+            out.add(text(Lang.t("Améliorations"), ok == n ? "§a" + n + Lang.t(" comptée") + (n > 1 ? "s" : "") : "§e" + ok + Lang.t(" comptée") + (ok > 1 ? "s" : "") + Lang.t(" sur ") + n));
         }
-        if (!chestKnown && MinionWatch.chestNearby != null) out.add(text("§eOuvre le coffre d'à côté pour le compter", null));
-        if (MinionWatch.currentKey == null && m == null) out.add(text("§cVise le minion quand tu l'ouvres", null));
+        if (!chestKnown && MinionWatch.chestNearby != null) out.add(text(Lang.t("§eOuvre le coffre d'à côté pour le compter"), null));
+        if (MinionWatch.currentKey == null && m == null) out.add(text(Lang.t("§cVise le minion quand tu l'ouvres"), null));
         if (!details) return out;
 
         // ---- 3. détails
         out.add(of(Kind.RULE));
         if (calc != null) {
-            out.add(section("Ce qu'il produit par jour"));
+            out.add(section(Lang.t("Ce qu'il produit par jour")));
             for (Map.Entry<String, Double> e : calc.itemsPerDay().entrySet()) {
                 double p = Math.max(0, RateMod.prices.price(e.getKey()));
                 out.add(item(font, e.getKey(), e.getValue(), p));
             }
         } else if (measured.minionDays() > 0) {
-            out.add(section("Ce qu'il produit par jour"));
+            out.add(section(Lang.t("Ce qu'il produit par jour")));
             List<Map.Entry<String, Double>> top = new ArrayList<>(measured.perDay().entrySet());
             top.sort((a, b) -> Double.compare(b.getValue() * Math.max(0, RateMod.prices.price(b.getKey())),
                     a.getValue() * Math.max(0, RateMod.prices.price(a.getKey()))));
@@ -334,45 +335,45 @@ final class MinionMenuHud {
         }
 
         if (!s.upgrades().isEmpty()) {
-            out.add(section("Ses améliorations"));
+            out.add(section(Lang.t("Ses améliorations")));
             for (String u : s.upgrades()) {
                 String effect = upgradeEffect(u, s, inferno);
-                out.add(sub(Ui.ellipsis(font, u, 122), effect != null ? effect : "§epas compté"));
+                out.add(sub(Ui.ellipsis(font, u, 122), effect != null ? effect : Lang.t("§epas compté")));
             }
         }
         if (base > 0 && s.seconds() > 0) {
-            out.add(section("Sa vitesse et ses bonus"));
-            out.add(text("Une action toutes les", "§f" + secs(s.seconds())));
-            out.add(sub("sans aucun bonus", secs(base)));
-            if (f != null && f.inferno()) out.add(sub("carburant " + MinionFuel.GRADES[f.infernoGrade()], "×" + Math.round(1 + f.speedPct() / 100)));
+            out.add(section(Lang.t("Sa vitesse et ses bonus")));
+            out.add(text(Lang.t("Une action toutes les"), "§f" + secs(s.seconds())));
+            out.add(sub(Lang.t("sans aucun bonus"), secs(base)));
+            if (f != null && f.inferno()) out.add(sub(Lang.t("carburant ") + MinionFuel.GRADES[f.infernoGrade()], "×" + Math.round(1 + f.speedPct() / 100)));
             else if (f != null && f.speedPct() > 0) out.add(sub(Ui.ellipsis(font, f.key(), 130), "+" + Math.round(f.speedPct()) + " %"));
-            if (inferno) out.add(sub("tes " + infernos + " Inferno (Rising Celsius)", "+" + Math.round(celsius) + " %"));
+            if (inferno) out.add(sub(Lang.t("tes ") + infernos + " Inferno (Rising Celsius)", "+" + Math.round(celsius) + " %"));
             for (Map.Entry<String, Double> e : s.bonuses().entrySet()) {
                 out.add(sub(Ui.ellipsis(font, e.getKey(), 130), "+" + Math.round(e.getValue()) + " %"));
             }
-            if (other - own >= 1) out.add(sub("ton île (balise, postcard…)", "≈ +" + Math.round(other - own) + " %"));
+            if (other - own >= 1) out.add(sub(Lang.t("ton île (balise, postcard…)"), "≈ +" + Math.round(other - own) + " %"));
         }
 
-        out.add(section("Ce que tu as vraiment gagné (30 jours)"));
+        out.add(section(Lang.t("Ce que tu as vraiment gagné (30 jours)")));
         if (measured.minionDays() <= 0) {
-            out.add(text("§8Rien encore : repasse dans quelques heures", null));
+            out.add(text(Lang.t("§8Rien encore : repasse dans quelques heures"), null));
         } else {
-            out.add(text("Par minion et par jour", Ui.money(measured.netPerDay())));
-            out.add(sub("sur " + measured.intervals() + " visites (" + tracked(measured.minionDays()) + ")", null));
-            if (fuelUnknown) out.add(sub("carburant pas encore compté", null));
+            out.add(text(Lang.t("Par minion et par jour"), Ui.money(measured.netPerDay())));
+            out.add(sub("sur " + measured.intervals() + Lang.t(" visites (") + tracked(measured.minionDays()) + ")", null));
+            if (fuelUnknown) out.add(sub(Lang.t("carburant pas encore compté"), null));
         }
 
-        out.add(section("Ce qu'il y a dedans"));
+        out.add(section(Lang.t("Ce qu'il y a dedans")));
         out.add(text("Minion §8" + s.stored() + " / " + s.maxStorage(), "§f" + Stats.fmt(inMinion)));
         if (chestKnown) {
-            out.add(text("Coffre §8" + m.chestStored() + (m.chestSlots > 0 ? " / " + (m.chestSlots * 64) : "")
-                    + ", vu il y a " + Stats.duration(now - m.lastChestClose), "§f" + Stats.fmt(inChest)));
+            out.add(text(Lang.t("Coffre §8") + m.chestStored() + (m.chestSlots > 0 ? " / " + (m.chestSlots * 64) : "")
+                    + Lang.t(", vu il y a ") + Stats.duration(now - m.lastChestClose), "§f" + Stats.fmt(inChest)));
         }
-        if (s.heldCoins() >= 0) out.add(text("Entonnoir", "§6" + Stats.fmt(s.heldCoins()) + " pièces"));
+        if (s.heldCoins() >= 0) out.add(text(Lang.t("Entonnoir"), "§6" + Stats.fmt(s.heldCoins()) + Lang.t(" pièces")));
         if (iv != null && iv.ms() >= 60_000) {
             long n = 0;
             for (long v : iv.items().values()) n += Math.max(0, v);
-            out.add(sub(n + " objet" + (n > 1 ? "s" : "") + " de plus en " + Stats.duration(iv.ms()),
+            out.add(sub(n + Lang.t(" objet") + (n > 1 ? "s" : "") + Lang.t(" de plus en ") + Stats.duration(iv.ms()),
                     "+" + Stats.fmt(RateMod.prices.value(iv.items()) + iv.coins())));
         }
         return out;
@@ -381,14 +382,14 @@ final class MinionMenuHud {
     /** Comment une amélioration entre dans le calcul, ou null si Rate ne la compte pas. */
     private static String upgradeEffect(String upgrade, MinionMenu.Snapshot s, boolean inferno) {
         Double speed = s.bonuses().get(upgrade);
-        if (speed != null) return "+" + Math.round(speed) + " % vitesse";
-        if (!inferno) return "dans le mesuré"; // tout ce que le minion range est mesuré, amélioration comprise
-        return upgrade.contains("Super Compactor") ? "compacte par 192" : null;
+        if (speed != null) return "+" + Math.round(speed) + Lang.t(" % vitesse");
+        if (!inferno) return Lang.t("dans le mesuré"); // tout ce que le minion range est mesuré, amélioration comprise
+        return upgrade.contains("Super Compactor") ? Lang.t("compacte par 192") : null;
     }
 
     /** Ligne d'un objet : icône, nom (coupé selon la place libre), fréquence, valeur par jour. */
     private static Line item(Font font, String name, double perDay, double price) {
-        String right = "§f" + often(perDay) + (price > 0 ? " §7" + Stats.fmt(perDay * price) : " §8sans prix");
+        String right = "§f" + often(perDay) + (price > 0 ? " §7" + Stats.fmt(perDay * price) : Lang.t(" §8sans prix"));
         return new Line(Kind.TEXT, Ui.ellipsis(font, name, W - 8 - 21 - 4 - font.width(right)), right, name);
     }
 
@@ -405,9 +406,9 @@ final class MinionMenuHud {
     /** Durée arrondie, facile à lire : « 21 h », « 2.5 jours », « 40 min ». */
     static String about(double h) {
         if (h < 0) return "?";
-        if (h >= 48) return String.format(Locale.ROOT, "%.1f", h / 24).replace(".0", "") + " jours";
+        if (h >= 48) return String.format(Locale.ROOT, "%.1f", h / 24).replace(".0", "") + Lang.t(" jours");
         if (h >= 1) return Math.round(h) + " h";
-        return Math.max(1, Math.round(h * 60)) + " min";
+        return Math.max(1, Math.round(h * 60)) + Lang.t(" min");
     }
 
     /** Quantité par jour ; les objets rares sont donnés en « 1 tous les N jours » plutôt qu'en 0.0012. */
@@ -415,21 +416,21 @@ final class MinionMenuHud {
         if (perDay >= 0.95) return "×" + qty(perDay).replace(".0", "");
         if (perDay <= 0) return "×0";
         double d = 1 / perDay;
-        if (d >= 365) return "1 tous les " + String.format(Locale.ROOT, "%.1f", d / 365).replace(".0", "") + " ans";
-        return "1 tous les " + (d < 10 ? String.format(Locale.ROOT, "%.1f", d).replace(".0", "") : String.valueOf(Math.round(d))) + " j";
+        if (d >= 365) return Lang.t("1 tous les ") + String.format(Locale.ROOT, "%.1f", d / 365).replace(".0", "") + Lang.t(" ans");
+        return Lang.t("1 tous les ") + (d < 10 ? String.format(Locale.ROOT, "%.1f", d).replace(".0", "") : String.valueOf(Math.round(d))) + Lang.t(" j");
     }
 
     private static String tracked(double minionDays) {
-        if (minionDays >= 2) return Math.round(minionDays) + " jours";
-        return minionDays * 24 >= 1 ? Math.round(minionDays * 24) + " h" : Math.max(1, Math.round(minionDays * 1440)) + " min";
+        if (minionDays >= 2) return Math.round(minionDays) + Lang.t(" jours");
+        return minionDays * 24 >= 1 ? Math.round(minionDays * 24) + " h" : Math.max(1, Math.round(minionDays * 1440)) + Lang.t(" min");
     }
 
     static String hours(double h) {
         if (h < 0) return "?";
-        if (h >= 48) return String.format(Locale.ROOT, "%.1f j", h / 24);
+        if (h >= 48) return String.format(Locale.ROOT, Lang.t("%.1f j"), h / 24);
         long min = Math.round(h * 60);
         if (min >= 60) return (min / 60) + " h" + (min % 60 == 0 ? "" : " " + String.format("%02d", min % 60));
-        return min + " min";
+        return min + Lang.t(" min");
     }
 
     static String secs(double s) {

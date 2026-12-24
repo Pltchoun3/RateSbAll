@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.MinionData;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Stats;
@@ -49,19 +50,23 @@ public final class MinionHud {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(cfg.minionHudScale, cfg.minionHudScale);
-        if (cfg.hudBackground || forceBackground) {
-            Ui.round(g, 0, 0, W, h, 0xC0101420);
-            Ui.outline(g, 0, 0, W, h, 0x60FFB020);
+        boolean bg = cfg.hudBackground("minions"), red = Afk.on() && !bg;
+        if (bg) {
+            int alpha = cfg.hudOpacity("minions", 78) * 255 / 100;
+            Ui.round(g, 0, 0, W, h, Afk.background(alpha << 24 | 0x121620));
+            Ui.outline(g, 0, 0, W, h, Afk.background(Math.min(255, alpha + 55) << 24 | 0x2A3142));
+        } else if (forceBackground) {
+            g.fill(0, 0, W, h, 0x20FFFFFF); // éditeur : la zone reste visible
         }
         int[] tab = MinionScan.tab;
         int onIsland = RateMod.minions == null ? 0 : RateMod.minions.island().size();
-        String all = tab != null ? " · " + tab[0] + "/" + tab[1] + " sur l'île" : onIsland > count ? " · " + onIsland + " sur l'île" : "";
-        g.text(font, "§6§lMinions §7· " + count + " proches" + all, 5, 4, Ui.TEXT, true);
+        String all = tab != null ? " · " + tab[0] + "/" + tab[1] + Lang.t(" sur l'île") : onIsland > count ? " · " + onIsland + Lang.t(" sur l'île") : "";
+        g.text(font, Afk.text("§6§lMinions §7· " + count + Lang.t(" proches") + all, red), 5, 4, Afk.color(Ui.TEXT, red), true);
         int ry = 16;
         for (MinionScan.Group gr : groups) {
             if (MinionScan.UNKNOWN.equals(gr.type())) { // minions vus mais pas encore reconnus (skin…)
-                g.text(font, "§7Non reconnus §8×" + gr.count(), 22, ry + 4, Ui.TEXT, true);
-                Ui.right(g, font, "§8ouvre-les", W - 5, ry + 4, Ui.TEXT);
+                g.text(font, Afk.text(Lang.t("§7Non reconnus §8×") + gr.count(), red), 22, ry + 4, Afk.color(Ui.TEXT, red), true);
+                Ui.right(g, font, Afk.text(Lang.t("§8ouvre-les"), red), W - 5, ry + 4, Afk.color(Ui.TEXT, red));
                 ry += ROW;
                 continue;
             }
@@ -75,15 +80,14 @@ public final class MinionHud {
             // un seul tier : « Inferno VI ×9 » ; plusieurs : « Inferno VIII ×1 · VI ×9 »
             String what = gr.tiers() == null || gr.tiers().isEmpty() ? MinionData.roman(gr.maxTier()) + " §7×" + gr.count()
                     : gr.tiers().replace(" ×", " §7×").replace(" · ", " §8·§f ");
-            g.text(font, "§f" + name + " " + what + (gr.full() > 0 ? " §c" + gr.full() + " plein" + (gr.full() > 1 ? "s" : "") : ""),
-                    22, ry + 4, Ui.TEXT, true);
-            String v = !gr.known() ? "§8pas mesuré" : (gr.measured() ? "" : "§7≈ ") + Ui.money(gr.netPerDay()) + "§7/j";
-            Ui.right(g, font, v, W - 5, ry + 4, Ui.TEXT);
+            g.text(font, Afk.text("§f" + name + " " + what + (gr.full() > 0 ? " §c" + gr.full() + Lang.t(" plein") + (gr.full() > 1 ? "s" : "") : ""), red), 22, ry + 4, Afk.color(Ui.TEXT, red), true);
+            String v = !gr.known() ? Lang.t("§8pas mesuré") : (gr.measured() ? "" : "§7≈ ") + Ui.money(gr.netPerDay()) + Lang.t("§7/j");
+            Ui.right(g, font, Afk.text(v, red), W - 5, ry + 4, Afk.color(Ui.TEXT, red));
             ry += ROW;
         }
-        String total = any ? "§7Net : " + Ui.money(net) + "§7/j" + (fuel > 0 ? " §8(carburant −" + Stats.fmt(fuel) + ")" : "")
-                : "§8Ouvre un minion pour mesurer son rendement";
-        g.text(font, total, 5, ry + 2, Ui.TEXT, true);
+        String total = any ? Lang.t("§7Net : ") + Ui.money(net) + Lang.t("§7/j") + (fuel > 0 ? Lang.t(" §8(carburant −") + Stats.fmt(fuel) + ")" : "")
+                : Lang.t("§8Ouvre un minion pour mesurer son rendement");
+        g.text(font, Afk.text(total, red), 5, ry + 2, Afk.color(Ui.TEXT, red), true);
         g.pose().popMatrix();
     }
 }

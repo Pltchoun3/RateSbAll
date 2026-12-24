@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import com.mojang.brigadier.CommandDispatcher;
 import fr.rate.core.History;
 import fr.rate.core.DyeCalc;
@@ -42,6 +43,7 @@ public class RateMod implements ClientModInitializer {
     public static RateConfig config;
     public static History history;
     public static Prices prices;
+    public static fr.rate.core.DayPrices dayPrices;
     public static Tracker tracker;
     public static Mayors mayors;
     /** Minions de l'île et fichiers de rates par type (config/rate/minions). */
@@ -85,6 +87,7 @@ public class RateMod implements ClientModInitializer {
             saveConfig();
         }
         prices = new Prices(config);
+        dayPrices = new fr.rate.core.DayPrices(dir.resolve("day_prices.json"));
         tracker = new Tracker(config, history, prices);
         Tracker.self = () -> {
             var me = net.minecraft.client.Minecraft.getInstance().player;
@@ -161,6 +164,7 @@ public class RateMod implements ClientModInitializer {
                 client.gui.setScreen(pendingScreen.get());
                 pendingScreen = null;
             }
+            Afk.tick(client);
             CastDetector.tick(client);
             MobWatch.tick(client);
             MinionWatch.tick(client);
@@ -180,6 +184,8 @@ public class RateMod implements ClientModInitializer {
                 CastDetector.updateBaitLine(client);
                 MinionScan.scan(client, now);
                 if (tickCounter % 1200 == 0) minions.saveIfDirty();
+                Updates.check(now);
+                applyLanguage();
                 prices.refreshIfNeeded(now);
                 if (tickCounter % 1200 == 0) Sounds.book.saveIfDirty(); // une fois par minute
                 mayors.refreshIfNeeded(now);
@@ -280,6 +286,20 @@ public class RateMod implements ClientModInitializer {
         }
     }
 
+    /** Langue choisie, sinon celle de Minecraft, sinon celle de l'ordinateur. */
+    static void applyLanguage() {
+        Minecraft mc = Minecraft.getInstance();
+        Object code = mc == null || mc.options == null ? null : MobWatch.read(mc.options, "languageCode", false);
+        fr.rate.core.Lang.apply(config.language, code == null ? null : code.toString());
+        // noms de lieux propres à Rate : « Tout » / « All », « Eau » / « Water »
+        for (RateConfig.Activity a : config.activities) {
+            for (String fr : Lang.PLACES) {
+                String en = Lang.english().getOrDefault(fr, fr);
+                if (a.name != null && "fishing".equals(a.group) && (a.name.equals(fr) || a.name.equals(en))) a.name = Lang.t(fr);
+            }
+        }
+    }
+
     /** Envoie une commande au serveur : uniquement en réponse à un clic du joueur. */
     static void sendCommand(String command) {
         var connection = Minecraft.getInstance().getConnection();
@@ -299,11 +319,11 @@ public class RateMod implements ClientModInitializer {
                     return 1;
                 })
                 .then(literal("edit").executes(ctx -> {
-                    pendingScreen = () -> new HudEditorScreen(null);
+                    pendingScreen = () -> new HudPickScreen(null);
                     return 1;
                 }))
                 .then(literal("import").executes(ctx -> {
-                    ctx.getSource().sendFeedback(msg("Import des logs du jeu en cours…"));
+                    ctx.getSource().sendFeedback(msg(Lang.t("Import des logs du jeu en cours…")));
                     startImport();
                     return 1;
                 }))
@@ -322,7 +342,7 @@ public class RateMod implements ClientModInitializer {
                 .then(rouletteCommand())
                 .then(dyeCommand())
                 .then(literal("icons").executes(ctx -> {
-                    ctx.getSource().sendFeedback(msg("Liste des items Hypixel : §f" + prices.itemsStatus()));
+                    ctx.getSource().sendFeedback(msg(Lang.t("Liste des items Hypixel : §f") + prices.itemsStatus()));
                     for (DyeCalc.Dye d : DyeCalc.dyes()) {
                         ctx.getSource().sendFeedback(msg("§f" + d.name() + " §7: " + ItemIcons.source(d.name())));
                     }
@@ -343,33 +363,33 @@ public class RateMod implements ClientModInitializer {
                 .then(literal("debug").executes(ctx -> {
                     config.debug = !config.debug;
                     saveConfig();
-                    ctx.getSource().sendFeedback(msg("Debug " + (config.debug ? "§aactivé §7: chaque message reconnu s'affiche en vert, "
-                            + "les messages Diana/slayer ignorés en gris." : "§cdésactivé")));
+                    ctx.getSource().sendFeedback(msg("Debug " + (config.debug ? Lang.t("§aactivé §7: chaque message reconnu s'affiche en vert, ")
+                            + Lang.t("les messages Diana/slayer ignorés en gris.") : Lang.t("§cdésactivé"))));
                     return 1;
                 }))
                 .then(literal("hud").executes(ctx -> {
                     config.hudEnabled = !config.hudEnabled;
                     saveConfig();
-                    ctx.getSource().sendFeedback(msg("HUD " + (config.hudEnabled ? "§aactivé" : "§cdésactivé")));
+                    ctx.getSource().sendFeedback(msg("HUD " + (config.hudEnabled ? Lang.t("§aactivé") : Lang.t("§cdésactivé"))));
                     return 1;
                 }))
                 .then(literal("reset").executes(ctx -> {
                     int n = resetSessions();
-                    ctx.getSource().sendFeedback(msg(n > 0 ? n + " session(s) en cours remise(s) à zéro (l'historique est gardé)."
-                            : "Aucune session en cours."));
+                    ctx.getSource().sendFeedback(msg(n > 0 ? n + Lang.t(" session(s) en cours remise(s) à zéro (l'historique est gardé).")
+                            : Lang.t("Aucune session en cours.")));
                     return 1;
                 }))
                 .then(literal("end").executes(ctx -> {
                     tracker.closeAll();
-                    ctx.getSource().sendFeedback(msg("Sessions en cours terminées et enregistrées."));
+                    ctx.getSource().sendFeedback(msg(Lang.t("Sessions en cours terminées et enregistrées.")));
                     return 1;
                 }))
                 .then(literal("export").executes(ctx -> {
                     try {
                         Path out = HtmlExporter.export(dir.resolve("rate-report.html"), config, history.all());
-                        ctx.getSource().sendFeedback(msg("Rapport créé : §f" + out.toAbsolutePath()));
+                        ctx.getSource().sendFeedback(msg(Lang.t("Rapport créé : §f") + out.toAbsolutePath()));
                     } catch (Exception e) {
-                        ctx.getSource().sendFeedback(msg("§cExport impossible : " + e.getMessage()));
+                        ctx.getSource().sendFeedback(msg(Lang.t("§cExport impossible : ") + e.getMessage()));
                     }
                     return 1;
                 }))
@@ -379,9 +399,9 @@ public class RateMod implements ClientModInitializer {
                         config = c;
                         tracker.setConfig(c);
                         prices.setConfig(c);
-                        ctx.getSource().sendFeedback(msg("§aRègles rechargées."));
+                        ctx.getSource().sendFeedback(msg(Lang.t("§aRègles rechargées.")));
                     } catch (Exception e) {
-                        ctx.getSource().sendFeedback(msg("§cErreur dans rules.json : " + e.getMessage()));
+                        ctx.getSource().sendFeedback(msg(Lang.t("§cErreur dans rules.json : ") + e.getMessage()));
                     }
                     return 1;
                 })));
@@ -416,8 +436,8 @@ public class RateMod implements ClientModInitializer {
                 List<Session> kept = fr.rate.core.Reset.filterImported(r.sessions(), config);
                 mayors.tagImported(kept);
                 history.replaceImported(kept);
-                StringBuilder sb = new StringBuilder("§aImport terminé §7: " + kept.size() + " sessions, "
-                        + r.recognised() + " messages reconnus dans " + r.files() + " fichiers de log.");
+                StringBuilder sb = new StringBuilder(Lang.t("§aImport terminé §7: ") + kept.size() + " sessions, "
+                        + r.recognised() + Lang.t(" messages reconnus dans ") + r.files() + Lang.t(" fichiers de log."));
                 for (RateConfig.Activity a : config.activities) {
                     List<Session> list = new java.util.ArrayList<>();
                     for (Session s : kept) if (s.activity.equals(a.id)) list.add(s);
@@ -428,7 +448,7 @@ public class RateMod implements ClientModInitializer {
                 }
                 text = sb.toString();
             } catch (Exception e) {
-                text = "§cImport impossible : " + e.getMessage();
+                text = Lang.t("§cImport impossible : ") + e.getMessage();
             }
             final String done = text;
             Minecraft mc = Minecraft.getInstance();
@@ -449,7 +469,7 @@ public class RateMod implements ClientModInitializer {
         String clean = Tracker.clean(raw);
         if (result == null && !DEBUG_KEYWORDS.matcher(clean).find()) return;
         if (clean.startsWith("[Rate")) return;
-        String line = result != null ? "§a✔ " + result : "§7✘ ignoré : §f" + clean;
+        String line = result != null ? "§a✔ " + result : Lang.t("§7✘ ignoré : §f") + clean;
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
             if (mc.player != null) mc.player.sendSystemMessage(Component.literal("§8[Rate debug] " + line));
@@ -607,8 +627,8 @@ public class RateMod implements ClientModInitializer {
         Minecraft mc = Minecraft.getInstance();
         RateConfig.Activity a = config.activity(s.activity);
         if (a == null) return;
-        String text = a.name + " terminé : §f" + s.get(a.rateBase) + " " + a.rateBase
-                + " §7en " + Stats.duration(s.activeMs)
+        String text = a.name + Lang.t(" terminé : §f") + s.get(a.rateBase) + " " + a.rateBase
+                + Lang.t(" §7en ") + Stats.duration(s.activeMs)
                 + " (" + Stats.fmt(Stats.perHour(s, a.rateBase)) + "/h, profit " + Stats.fmt(Stats.profit(s, prices)) + ")";
         mc.execute(() -> {
             if (mc.player != null) mc.player.sendSystemMessage(msg(text));

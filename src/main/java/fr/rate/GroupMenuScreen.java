@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
 import fr.rate.core.Stats;
@@ -48,14 +49,14 @@ public class GroupMenuScreen extends BaseScreen {
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         boolean fishing = "fishing".equals(group);
         ui.button(x, y, 52, 16, "◀ Menu", false, this::onClose);
-        g.text(font, fishing ? "Choisis un lieu de pêche" : "Choisis un boss", x + 60, y + 4, Ui.MUTED, false);
+        g.text(font, fishing ? Lang.t("Choisis un lieu de pêche") : Lang.t("Choisis un boss"), x + 60, y + 4, Ui.MUTED, false);
         // effacer toute la section (avec confirmation), en haut à droite
-        String resetLabel = fishing ? "§cEffacer la pêche" : "§cEffacer le Slayer";
+        String resetLabel = fishing ? Lang.t("§cEffacer la pêche") : Lang.t("§cEffacer le Slayer");
         int rw = font.width(resetLabel) + 14;
         ui.button(x + w - rw, y, rw, 16, resetLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.group(this, group)));
         if (fishing) {
             long pending = RateMod.tracker.pendingCasts();
-            if (pending > 0) Ui.right(g, font, "§b" + pending + " lancer(s) en attente de la première sea creature", x + w - rw - 8, y + 4, Ui.MUTED);
+            if (pending > 0) Ui.right(g, font, "§b" + pending + Lang.t(" lancer(s) en attente de la première sea creature"), x + w - rw - 8, y + 4, Ui.MUTED);
         }
 
         List<RateConfig.Activity> acts = HubScreen.group(group);
@@ -76,14 +77,14 @@ public class GroupMenuScreen extends BaseScreen {
         }
 
         int ay = y + h - 16;
-        ui.button(x, ay, 110, 16, "Profit & coûts", false, () -> minecraft.gui.setScreen(fishing
+        ui.button(x, ay, 110, 16, Lang.t("Profit & coûts"), false, () -> minecraft.gui.setScreen(fishing
                 ? new FishingCostScreen(this, firstWithData(acts)) : new ProfitScreen(this, firstWithData(acts))));
         ui.button(x + 114, ay, 50, 16, "Dyes", false, () -> minecraft.gui.setScreen(new DyeScreen(this)));
         ui.button(x + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
-        ui.button(x + 336, ay, 40, 16, "Sons", false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
-        if (fishing) ui.button(x + 380, ay, 64, 16, "Messages", false, () -> minecraft.gui.setScreen(new FishingMessagesScreen(this)));
-        if (fishing) ui.button(x + 448, ay, 110, 16, "Mobs et lootshare", false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
-        ui.button(x + 242, ay, 90, 16, "Prix des objets", false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
+        ui.button(x + 336, ay, 48, 16, Lang.t("Sons"), false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
+        if (fishing) ui.button(x + 388, ay, 64, 16, "Messages", false, () -> minecraft.gui.setScreen(new FishingMessagesScreen(this)));
+        if (fishing) ui.button(x + 456, ay, 110, 16, Lang.t("Mobs et lootshare"), false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
+        ui.button(x + 242, ay, 90, 16, Lang.t("Prix des objets"), false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
     }
 
     /** « Tout » : toute la pêche réunie, sur toute la largeur. */
@@ -93,25 +94,25 @@ public class GroupMenuScreen extends BaseScreen {
         Ui.outline(g, x, y, w, h, over ? Ui.ACCENT : Ui.BORDER);
         g.fill(x + 1, y + 1, x + 3, y + h - 1, data ? Ui.ACCENT : 0xFF3A4152);
         ItemIcons.draw(g, "Fishing Rod", 0xFFB020, x + 9, y + 8);
-        g.text(font, "§lTout", x + 30, y + 7, data ? Ui.TEXT : Ui.MUTED, false);
-        int left = x + 30 + Math.max(font.width("§lTout"), font.width("tous les lieux")) + 14;
+        g.text(font, Lang.t("§lTout"), x + 30, y + 7, data ? Ui.TEXT : Ui.MUTED, false);
+        int left = x + 30 + Math.max(font.width(Lang.t("§lTout")), font.width(Lang.t("tous les lieux"))) + 14;
         List<Session> list = data ? HubScreen.sessionsOf(List.of(a)) : List.of();
-        g.text(font, "§8tous les lieux", x + 30, y + 18, Ui.FAINT, false);
+        g.text(font, Lang.t("§8tous les lieux"), x + 30, y + 18, Ui.FAINT, false);
         ui.area(x, y, w, h, () -> minecraft.gui.setScreen(new RateScreen(a.id, this)));
         if (!data) {
-            g.text(font, "§8pas encore joué", left, y + 12, Ui.FAINT, false);
+            g.text(font, Lang.t("§8pas encore joué"), left, y + 12, Ui.FAINT, false);
             return;
         }
         Session t = Stats.total(list, a.id);
         double cpc = Stats.castsPerCatch(t);
         java.util.Locale l = java.util.Locale.ROOT;
         String[][] cells = {
-                {"Profit net", Ui.money(Stats.profit(t, RateMod.prices)) + " §8" + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h"},
+                {Lang.t("Profit net"), Ui.money(Stats.profit(t, RateMod.prices)) + " §8" + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h"},
                 {"SC", t.get("spawned") + " §8" + Stats.fmt(Stats.perHour(t, "spawned")) + "/h"},
-                {"Temps", Stats.duration(t.activeMs) + " §8" + list.size() + " sess."},
+                {Lang.t("Temps"), Stats.duration(t.activeMs) + " §8" + list.size() + " sess."},
                 {"Double hook", t.get("doubleHooks") + String.format(l, " §8%.1f%%", Stats.doubleHookPct(t))},
-                {"Loot share · Cocon", t.get("lootShare") + " · " + t.get("cocooned")},
-                {"Lancers/SC", cpc > 0 ? String.format(l, "%.1f", cpc) : "—"}};
+                {Lang.t("Loot share · Cocon"), t.get("lootShare") + " · " + t.get("cocooned")},
+                {Lang.t("Lancers/SC"), cpc > 0 ? String.format(l, "%.1f", cpc) : "—"}};
         int cx = left;
         for (String[] c : cells) { // autant de chiffres que la largeur le permet
             int cw = Math.max(font.width(c[0]), font.width(c[1]));
@@ -144,7 +145,7 @@ public class GroupMenuScreen extends BaseScreen {
         g.text(font, "§l" + a.name, x + 36, y + 8, data ? Ui.TEXT : Ui.MUTED, false);
         Session live = RateMod.tracker.current(a.id);
         String tier = fishing ? null : RateMod.tracker.tier(a.id);
-        g.text(font, live != null ? "§aen cours" + (tier != null && !"?".equals(tier) ? " · Tier " + tier : "") : data ? "" : "§8pas encore joué",
+        g.text(font, live != null ? Lang.t("§aen cours") + (tier != null && !"?".equals(tier) ? " · Tier " + tier : "") : data ? "" : Lang.t("§8pas encore joué"),
                 x + 36, y + 19, Ui.MUTED, false);
 
         if (data && h >= 52) {
@@ -153,14 +154,14 @@ public class GroupMenuScreen extends BaseScreen {
             if (fishing) {
                 ly = line(g, x, ly, w, "SC", t.get("spawned") + "  §8" + Stats.fmt(Stats.perHour(t, "spawned")) + "/h", y + h);
                 double cpc = Stats.castsPerCatch(t);
-                ly = line(g, x, ly, w, "Lancers/SC", cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—", y + h);
+                ly = line(g, x, ly, w, Lang.t("Lancers/SC"), cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—", y + h);
                 ly = line(g, x, ly, w, "Double hook", t.get("doubleHooks") + String.format(java.util.Locale.ROOT, "  §8%.1f%%", Stats.doubleHookPct(t)), y + h);
-                ly = line(g, x, ly, w, "Loot share · Cocon", t.get("lootShare") + " · " + t.get("cocooned"), y + h);
+                ly = line(g, x, ly, w, Lang.t("Loot share · Cocon"), t.get("lootShare") + " · " + t.get("cocooned"), y + h);
             } else {
                 ly = line(g, x, ly, w, "Boss", t.get("bosses") + "  §8" + Stats.fmt(Stats.perHour(t, "bosses")) + "/h", y + h);
-                ly = line(g, x, ly, w, "Temps", Stats.duration(t.activeMs), y + h);
+                ly = line(g, x, ly, w, Lang.t("Temps"), Stats.duration(t.activeMs), y + h);
             }
-            line(g, x, ly, w, "Profit net", Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
+            line(g, x, ly, w, Lang.t("Profit net"), Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
                     + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h", y + h);
         }
         ui.area(x, y, w, h, () -> minecraft.gui.setScreen(new RateScreen(a.id, this)));

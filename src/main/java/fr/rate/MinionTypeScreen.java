@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.InfernoModel;
 import fr.rate.core.MinionBook;
 import fr.rate.core.MinionData;
@@ -45,12 +46,12 @@ public class MinionTypeScreen extends BaseScreen {
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         ui.button(x, y, 64, 16, "◀ Minions", false,
                 () -> minecraft.gui.setScreen(parent instanceof MinionScreen ? parent : new MinionScreen(parent)));
-        ui.segmented(x + w - 180, y, 180, new String[]{"7 jours", "30 jours", "Tout"}, period, i -> period = i);
+        ui.segmented(x + w - 180, y, 180, new String[]{Lang.t("7 jours"), Lang.t("30 jours"), Lang.t("Tout")}, period, i -> period = i);
         LocalDate since = period == 0 ? LocalDate.now().minusDays(7) : period == 1 ? LocalDate.now().minusDays(30) : null;
         MinionBook.Ledger ledger = RateMod.minions.ledger(type);
         MinionBook.Rates r = MinionBook.rates(ledger, RateMod.prices::price, since);
         int count = RateMod.minions.count(type);
-        g.text(font, "§7" + count + " sur l'île · fichier §8config/rate/minions/" + MinionBook.fileName(type), x + 72, y + 4, Ui.MUTED, false);
+        g.text(font, "§7" + count + Lang.t(" sur l'île · fichier §8config/rate/minions/") + MinionBook.fileName(type), x + 72, y + 4, Ui.MUTED, false);
 
         int actionsH = 20, chartH = Math.max(50, (int) ((h - 24 - actionsH) * 0.28));
         int cy = y + 24, ch = h - 24 - actionsH - chartH - 6;
@@ -61,15 +62,15 @@ public class MinionTypeScreen extends BaseScreen {
         chart(g, ledger, x, cy + ch + 6, w, chartH, mouseX, mouseY);
 
         int ay = y + h - 16;
-        ui.button(x, ay, 110, 16, "Prix & réglages", false, () -> minecraft.gui.setScreen(new MinionFuelScreen(this)));
+        ui.button(x, ay, 110, 16, Lang.t("Prix & réglages"), false, () -> minecraft.gui.setScreen(new MinionFuelScreen(this)));
         boolean confirm = System.currentTimeMillis() < confirmUntil;
-        String lab = confirm ? "§cClique encore pour effacer" : "§cEffacer les stats " + MinionData.type(type).shortName();
+        String lab = confirm ? Lang.t("§cClique encore pour effacer") : Lang.t("§cEffacer les stats ") + MinionData.type(type).shortName();
         int lw = font.width(lab) + 14;
         ui.button(x + w - lw, ay, lw, 16, lab, false, () -> {
             if (System.currentTimeMillis() < confirmUntil) {
                 RateMod.minions.clear(type);
                 confirmUntil = 0;
-                toast("Stats " + name() + " effacées (copie .bak gardée)");
+                toast("Stats " + name() + Lang.t(" effacées (copie .bak gardée)"));
             } else {
                 confirmUntil = System.currentTimeMillis() + 4000;
             }
@@ -78,17 +79,17 @@ public class MinionTypeScreen extends BaseScreen {
 
     private void measured(GuiGraphicsExtractor g, MinionBook.Rates r, int count, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
-        g.text(font, "Mesuré", x + 8, y + 6, Ui.ACCENT, false);
-        g.text(font, String.format(Locale.ROOT, "%.1f j-minion · %d visites", r.minionDays(), r.intervals())
-                + (r.full() > 0 ? " · §c" + r.full() + " plein" : ""), x + 14 + font.width("Mesuré"), y + 6, Ui.FAINT, false);
+        g.text(font, Lang.t("Mesuré"), x + 8, y + 6, Ui.ACCENT, false);
+        g.text(font, String.format(Locale.ROOT, Lang.t("%.1f j-minion · %d visites"), r.minionDays(), r.intervals())
+                + (r.full() > 0 ? " · §c" + r.full() + Lang.t(" plein") : ""), x + 14 + font.width(Lang.t("Mesuré")), y + 6, Ui.FAINT, false);
         int ly = y + 20;
         if (r.minionDays() <= 0) {
-            g.text(font, "§8Rien encore. Ouvre le menu d'un minion de ce type,", x + 8, ly, Ui.FAINT, false);
-            g.text(font, "§8puis reviens quelques heures plus tard.", x + 8, ly + 10, Ui.FAINT, false);
+            g.text(font, Lang.t("§8Rien encore. Ouvre le menu d'un minion de ce type,"), x + 8, ly, Ui.FAINT, false);
+            g.text(font, Lang.t("§8puis reviens quelques heures plus tard."), x + 8, ly + 10, Ui.FAINT, false);
             return;
         }
-        g.text(font, "§8objet", x + 8, ly, Ui.FAINT, false);
-        Ui.right(g, font, "§8total · par minion/j · valeur/j", x + w - 8, ly, Ui.FAINT);
+        g.text(font, Lang.t("§8objet"), x + 8, ly, Ui.FAINT, false);
+        Ui.right(g, font, Lang.t("§8total · par minion/j · valeur/j"), x + w - 8, ly, Ui.FAINT);
         ly += 11;
         List<Map.Entry<String, Long>> items = new ArrayList<>(r.items().entrySet());
         items.sort((a, b) -> Double.compare(r.perDay().get(b.getKey()) * Math.max(0, RateMod.prices.price(b.getKey())),
@@ -108,16 +109,16 @@ public class MinionTypeScreen extends BaseScreen {
         }
         int sy = y + h - 44;
         g.fill(x + 8, sy - 3, x + w - 8, sy - 2, Ui.BORDER);
-        row(g, x, sy, w, "Valeur + pièces / jour", "§f" + Stats.fmt(r.valuePerDay() + r.coinsPerDay()));
-        row(g, x, sy + 10, w, "Carburant / jour", "§c−" + Stats.fmt(r.fuelPerDay()));
-        row(g, x, sy + 20, w, "§fNet par minion et par jour", Ui.money(r.netPerDay()));
-        if (count > 1) row(g, x, sy + 30, w, "× " + count + " minions sur l'île", Ui.money(r.netPerDay() * count) + "§7/j");
+        row(g, x, sy, w, Lang.t("Valeur + pièces / jour"), "§f" + Stats.fmt(r.valuePerDay() + r.coinsPerDay()));
+        row(g, x, sy + 10, w, Lang.t("Carburant / jour"), "§c−" + Stats.fmt(r.fuelPerDay()));
+        row(g, x, sy + 20, w, Lang.t("§fNet par minion et par jour"), Ui.money(r.netPerDay()));
+        if (count > 1) row(g, x, sy + 30, w, "× " + count + Lang.t(" minions sur l'île"), Ui.money(r.netPerDay() * count) + Lang.t("§7/j"));
     }
 
     /** Calcul théorique Inferno, avec ce qui a été mesuré à côté. */
     private void theory(GuiGraphicsExtractor g, MinionBook.Rates r, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
-        g.text(font, "Calcul (théorique)", x + 8, y + 6, Ui.ACCENT, false);
+        g.text(font, Lang.t("Calcul (théorique)"), x + 8, y + 6, Ui.ACCENT, false);
         List<MinionBook.Minion> island = RateMod.minions.island();
         MinionBook.Minion rep = null;
         for (MinionBook.Minion m : island) if (type.equals(m.type) && (rep == null || m.tier > rep.tier)) rep = m;
@@ -129,14 +130,14 @@ public class MinionTypeScreen extends BaseScreen {
         InfernoModel.Result res = MinionEstimate.inferno(rep, island, RateMod.config, RateMod.prices::price, RateMod::fuelPrice);
         if (res == null) return;
         MinionFuel f = MinionEstimate.infernoFuel(rep, island);
-        String sub = MinionData.roman(rep.tier) + " · " + (f == null ? "sans carburant" : MinionFuel.GRADES[f.infernoGrade()] + " · " + f.specialty());
-        g.text(font, Ui.ellipsis(font, sub, w - 30 - font.width("Calcul (théorique)")), x + 14 + font.width("Calcul (théorique)"), y + 6, Ui.FAINT, false);
+        String sub = MinionData.roman(rep.tier) + " · " + (f == null ? Lang.t("sans carburant") : MinionFuel.GRADES[f.infernoGrade()] + " · " + f.specialty());
+        g.text(font, Ui.ellipsis(font, sub, w - 30 - font.width(Lang.t("Calcul (théorique)"))), x + 14 + font.width(Lang.t("Calcul (théorique)")), y + 6, Ui.FAINT, false);
         int ly = y + 20;
-        g.text(font, "§7" + MinionMenuHud.secs(res.seconds()) + " par action · "
-                + Stats.fmt(res.harvestsPerDay()) + " récoltes/j", x + 8, ly, Ui.MUTED, false);
+        g.text(font, "§7" + MinionMenuHud.secs(res.seconds()) + Lang.t(" par action · ")
+                + Stats.fmt(res.harvestsPerDay()) + Lang.t(" récoltes/j"), x + 8, ly, Ui.MUTED, false);
         ly += 12;
-        g.text(font, "§8objet", x + 8, ly, Ui.FAINT, false);
-        Ui.right(g, font, "§8attendu/j · mesuré/j", x + w - 8, ly, Ui.FAINT);
+        g.text(font, Lang.t("§8objet"), x + 8, ly, Ui.FAINT, false);
+        Ui.right(g, font, Lang.t("§8attendu/j · mesuré/j"), x + w - 8, ly, Ui.FAINT);
         ly += 11;
         for (Map.Entry<String, Double> e : res.itemsPerDay().entrySet()) {
             if (ly + 14 > y + h - 38) break;
@@ -156,30 +157,30 @@ public class MinionTypeScreen extends BaseScreen {
         }
         int sy = y + h - 34;
         g.fill(x + 8, sy - 3, x + w - 8, sy - 2, Ui.BORDER);
-        row(g, x, sy, w, "Valeur · carburant / jour", "§f" + Stats.fmt(res.valuePerDay()) + " §c−" + Stats.fmt(res.fuelPerDay()));
-        row(g, x, sy + 10, w, "§fNet par minion et par jour", "≈ " + Ui.money(res.netPerDay()));
+        row(g, x, sy, w, Lang.t("Valeur · carburant / jour"), "§f" + Stats.fmt(res.valuePerDay()) + " §c−" + Stats.fmt(res.fuelPerDay()));
+        row(g, x, sy + 10, w, Lang.t("§fNet par minion et par jour"), "≈ " + Ui.money(res.netPerDay()));
         row(g, x, sy + 20, w, "§8bonus +" + Math.round(res.celsiusPct() + res.otherPct()) + " % · eyedrops " + (RateMod.config.minionEyedrops ? "oui" : "non"), "");
     }
 
     /** Minions de ce type sur l'île : tier, dernière visite, dernier relevé. */
     private void island(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
-        g.text(font, "Sur ton île", x + 8, y + 6, Ui.ACCENT, false);
+        g.text(font, Lang.t("Sur ton île"), x + 8, y + 6, Ui.ACCENT, false);
         int ly = y + 22;
         long now = System.currentTimeMillis();
         List<MinionBook.Minion> list = new ArrayList<>();
         for (MinionBook.Minion m : RateMod.minions.island()) if (type.equals(m.type)) list.add(m);
         if (list.isEmpty()) {
-            g.text(font, "§8Plus aucun minion de ce type : ses stats restent ici.", x + 8, ly, Ui.FAINT, false);
+            g.text(font, Lang.t("§8Plus aucun minion de ce type : ses stats restent ici."), x + 8, ly, Ui.FAINT, false);
             return;
         }
         for (MinionBook.Minion m : list) {
             if (ly > y + h - 12) break;
-            String when = m.lastClose > 0 ? "visité il y a " + Stats.duration(now - m.lastClose) : "pas encore ouvert";
+            String when = m.lastClose > 0 ? Lang.t("visité il y a ") + Stats.duration(now - m.lastClose) : Lang.t("pas encore ouvert");
             long n = 0;
             for (long v : m.lastGain.values()) n += Math.max(0, v);
             g.text(font, "§f" + MinionData.roman(m.tier) + " §8" + m.key, x + 8, ly, Ui.TEXT, false);
-            Ui.right(g, font, "§7" + when + (m.lastGainMs > 0 ? " · §f+" + n + " §7en " + Stats.duration(m.lastGainMs) : ""), x + w - 8, ly, Ui.MUTED);
+            Ui.right(g, font, "§7" + when + (m.lastGainMs > 0 ? " · §f+" + n + Lang.t(" §7en ") + Stats.duration(m.lastGainMs) : ""), x + w - 8, ly, Ui.MUTED);
             ly += 11;
         }
     }
@@ -187,10 +188,10 @@ public class MinionTypeScreen extends BaseScreen {
     /** Net par minion et par jour, jour par jour (14 derniers jours suivis). */
     private void chart(GuiGraphicsExtractor g, MinionBook.Ledger l, int x, int y, int w, int h, int mouseX, int mouseY) {
         Ui.card(g, x, y, w, h);
-        g.text(font, "Net par minion et par jour", x + 8, y + 5, Ui.TEXT, false);
+        g.text(font, Lang.t("Net par minion et par jour"), x + 8, y + 5, Ui.TEXT, false);
         List<MinionBook.Day> days = l.days.size() > 14 ? l.days.subList(l.days.size() - 14, l.days.size()) : l.days;
         if (days.isEmpty()) {
-            g.text(font, "§8Pas encore de jour suivi", x + 8, y + 20, Ui.FAINT, false);
+            g.text(font, Lang.t("§8Pas encore de jour suivi"), x + 8, y + 20, Ui.FAINT, false);
             return;
         }
         double[] v = new double[days.size()];
@@ -219,7 +220,7 @@ public class MinionTypeScreen extends BaseScreen {
             if (slot >= 30 || i % 2 == 0) g.text(font, lab, bx, plotY + plotH + 3, Ui.FAINT, false);
             if (over) {
                 MinionBook.Day d = days.get(i);
-                tip = d.date + " · " + Ui.money(v[i]) + "§7/j par minion · " + String.format(Locale.ROOT, "%.1f j-minion", d.minionMs / 86_400_000.0);
+                tip = d.date + " · " + Ui.money(v[i]) + Lang.t("§7/j par minion · ") + String.format(Locale.ROOT, Lang.t("%.1f j-minion"), d.minionMs / 86_400_000.0);
             }
         }
         if (tip != null) {

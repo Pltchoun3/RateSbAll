@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.Friends;
 import fr.rate.ui.BaseScreen;
 import fr.rate.ui.Ui;
@@ -37,12 +38,12 @@ public class FriendsScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· amis";
+        return Lang.t("§7· amis");
     }
 
     @Override
     protected void init() {
-        searchBox = new EditBox(font, 0, 0, 120, 10, Component.literal("Recherche"));
+        searchBox = new EditBox(font, 0, 0, 120, 10, Component.literal(Lang.t("Recherche")));
         searchBox.setBordered(false);
         searchBox.setMaxLength(16);
         searchBox.setValue(search);
@@ -51,7 +52,7 @@ public class FriendsScreen extends BaseScreen {
             scroll = 0;
         });
         addRenderableWidget(searchBox);
-        nameBox = new EditBox(font, 0, 0, 80, 10, Component.literal("Nom du dossier"));
+        nameBox = new EditBox(font, 0, 0, 80, 10, Component.literal(Lang.t("Nom du dossier")));
         nameBox.setBordered(false);
         nameBox.setMaxLength(20);
         addRenderableWidget(nameBox);
@@ -77,7 +78,7 @@ public class FriendsScreen extends BaseScreen {
     private void create() {
         Friends.Folder f = book().create(nameBox.getValue());
         if (f == null) {
-            toast(nameBox.getValue().isBlank() ? "Écris d'abord le nom du dossier" : "Ce dossier existe déjà");
+            toast(nameBox.getValue().isBlank() ? Lang.t("Écris d'abord le nom du dossier") : Lang.t("Ce dossier existe déjà"));
             return;
         }
         nameBox.setValue("");
@@ -109,18 +110,18 @@ public class FriendsScreen extends BaseScreen {
         List<Friends.Friend> all = book().all();
 
         // ---- haut : recherche, lecture de la liste
-        ui.button(x, y, 52, 16, "Fermer", false, this::onClose);
+        ui.button(x, y, 52, 16, Lang.t("Fermer"), false, this::onClose);
         Ui.field(g, x + 58, y, LEFT - 8, 16, searchBox.isFocused());
         searchBox.setX(x + 63);
         searchBox.setY(y + 4);
         searchBox.setWidth(LEFT - 18);
-        if (search.isEmpty() && !searchBox.isFocused()) g.text(font, "Rechercher…", x + 63, y + 4, Ui.FAINT, false);
+        if (search.isEmpty() && !searchBox.isFocused()) g.text(font, Lang.t("Rechercher…"), x + 63, y + 4, Ui.FAINT, false);
         int next = book().nextPage(now);
         boolean started = book().pages > 0 && !book().enough() && next > 1;
-        String read = started ? "Lire la page " + next + " / " + book().pages : all.isEmpty() ? "Lire ma liste d'amis" : "Relire la liste";
+        String read = started ? Lang.t("Lire la page ") + next + " / " + book().pages : all.isEmpty() ? Lang.t("Lire ma liste d'amis") : Lang.t("Relire la liste");
         int rw = font.width(read) + 14;
         ui.button(x + w - rw, y, rw, 16, read, started || all.isEmpty(), () -> RateMod.sendCommand("friend list " + next));
-        String state = started ? "encore " + (book().pages - next + 1) + " clic(s)" : book().updated() > 0 ? "§asuivi en direct §8· lue " + ago(now - book().updated()) : "";
+        String state = started ? Lang.t("encore ") + (book().pages - next + 1) + Lang.t(" clic(s)") : book().updated() > 0 ? Lang.t("§asuivi en direct §8· lue ") + ago(now - book().updated()) : "";
         Ui.right(g, font, state, x + w - rw - 8, y + 4, started ? Ui.ACCENT : Ui.FAINT);
 
         // ---- gauche : dossiers
@@ -132,9 +133,9 @@ public class FriendsScreen extends BaseScreen {
             if (book().foldersOf(f.name).isEmpty()) none++;
         }
         int fy = top + 5;
-        side(g, x, fy, "Tous", all.size(), 0xFFFFFFFF, view == ALL, () -> show(ALL, null));
-        side(g, x, fy + ROW, "En ligne", online, 0xFF55FF55, view == ONLINE, () -> show(ONLINE, null));
-        side(g, x, fy + ROW * 2, "Sans dossier", none, 0xFF8890A0, view == NONE, () -> show(NONE, null));
+        side(g, x, fy, Lang.t("Tous"), all.size(), 0xFFFFFFFF, view == ALL, () -> show(ALL, null));
+        side(g, x, fy + ROW, Lang.t("En ligne"), online, 0xFF55FF55, view == ONLINE, () -> show(ONLINE, null));
+        side(g, x, fy + ROW * 2, Lang.t("Sans dossier"), none, 0xFF8890A0, view == NONE, () -> show(NONE, null));
         fy += ROW * 3 + 3;
         g.fill(x + 6, fy, x + LEFT - 6, fy + 1, Ui.BORDER);
         fy += 4;
@@ -144,15 +145,15 @@ public class FriendsScreen extends BaseScreen {
             Friends.Folder f = folders.get(i + folderScroll);
             side(g, x, fy + i * ROW, f.name, f.members.size(), color(f), view == FOLDER && f == folder, () -> show(FOLDER, f));
         }
-        if (folders.isEmpty()) g.text(font, "Aucun dossier", x + 10, fy + 4, Ui.FAINT, false);
+        if (folders.isEmpty()) g.text(font, Lang.t("Aucun dossier"), x + 10, fy + 4, Ui.FAINT, false);
         g.fill(x + 6, newY - 1, x + LEFT - 6, newY, Ui.BORDER);
         Ui.field(g, x + 6, newY + 4, LEFT - 12, 15, nameBox.isFocused());
         nameBox.setX(x + 11);
         nameBox.setY(newY + 8);
         nameBox.setWidth(LEFT - 22);
-        if (nameBox.getValue().isEmpty() && !nameBox.isFocused()) g.text(font, "Nom du dossier", x + 11, newY + 8, Ui.FAINT, false);
+        if (nameBox.getValue().isEmpty() && !nameBox.isFocused()) g.text(font, Lang.t("Nom du dossier"), x + 11, newY + 8, Ui.FAINT, false);
         boolean named = !nameBox.getValue().isBlank();
-        ui.button(x + 6, newY + 22, LEFT - 12, 15, "+ Créer le dossier", named, this::create);
+        ui.button(x + 6, newY + 22, LEFT - 12, 15, Lang.t("+ Créer le dossier"), named, this::create);
 
         // ---- droite : amis
         int rx = x + LEFT + 8, rwid = w - LEFT - 8;
@@ -162,7 +163,7 @@ public class FriendsScreen extends BaseScreen {
             g.fill(rx + 8, ly + 1, rx + 11, ly + 11, color(folder));
             g.text(font, "§l" + Ui.ellipsis(font, folder.name, rwid - 250), rx + 16, ly + 3, Ui.TEXT, false);
             boolean sure = now < deleteConfirm;
-            ui.button(rx + rwid - 66, ly, 60, 15, sure ? "§cSûr ?" : "Supprimer", sure, () -> {
+            ui.button(rx + rwid - 66, ly, 60, 15, sure ? Lang.t("§cSûr ?") : Lang.t("Supprimer"), sure, () -> {
                 if (System.currentTimeMillis() < deleteConfirm) {
                     book().delete(folder);
                     show(ALL, null);
@@ -170,18 +171,18 @@ public class FriendsScreen extends BaseScreen {
                     deleteConfirm = System.currentTimeMillis() + 3000;
                 }
             });
-            ui.button(rx + rwid - 132, ly, 62, 15, "Renommer", false, () -> {
-                if (nameBox.getValue().isBlank()) toast("Écris le nouveau nom en bas à gauche, puis reclique");
+            ui.button(rx + rwid - 132, ly, 62, 15, Lang.t("Renommer"), false, () -> {
+                if (nameBox.getValue().isBlank()) toast(Lang.t("Écris le nouveau nom en bas à gauche, puis reclique"));
                 else if (book().rename(folder, nameBox.getValue())) nameBox.setValue("");
-                else toast("Ce nom est déjà pris");
+                else toast(Lang.t("Ce nom est déjà pris"));
             });
-            ui.button(rx + rwid - 232, ly, 96, 15, manage ? "✔ Terminé" : "Choisir les amis", manage, () -> {
+            ui.button(rx + rwid - 232, ly, 96, 15, manage ? Lang.t("✔ Terminé") : Lang.t("Choisir les amis"), manage, () -> {
                 manage = !manage;
                 scroll = 0;
             });
         } else {
-            g.text(font, view == ALL ? "Tous tes amis" : view == ONLINE ? "En ligne" : "Pas encore rangés", rx + 8, ly + 3, Ui.TEXT, false);
-            Ui.right(g, font, "clique sur un ami pour le ranger", rx + rwid - 8, ly + 3, Ui.FAINT);
+            g.text(font, view == ALL ? Lang.t("Tous tes amis") : view == ONLINE ? Lang.t("En ligne") : Lang.t("Pas encore rangés"), rx + 8, ly + 3, Ui.TEXT, false);
+            Ui.right(g, font, Lang.t("clique sur un ami pour le ranger"), rx + rwid - 8, ly + 3, Ui.FAINT);
         }
         ly += 20;
         g.fill(rx + 6, ly - 2, rx + rwid - 6, ly - 1, Ui.BORDER);
@@ -199,8 +200,8 @@ public class FriendsScreen extends BaseScreen {
             g.fill(rx + rwid - 4, ty, rx + rwid - 2, ty + th, Ui.BORDER_HOVER);
         }
         if (list.isEmpty()) {
-            String t = all.isEmpty() ? "Ta liste est vide. Clique sur « Lire ma liste d'amis », une fois par page."
-                    : view == FOLDER && search.isBlank() ? "Dossier vide. Clique sur « Choisir les amis »." : "Aucun ami ici.";
+            String t = all.isEmpty() ? Lang.t("Ta liste est vide. Clique sur « Lire ma liste d'amis », une fois par page.")
+                    : view == FOLDER && search.isBlank() ? Lang.t("Dossier vide. Clique sur « Choisir les amis ».") : Lang.t("Aucun ami ici.");
             g.text(font, Ui.ellipsis(font, t, rwid - 20), rx + 10, ly + 8, Ui.MUTED, false);
         }
 
@@ -208,7 +209,7 @@ public class FriendsScreen extends BaseScreen {
         if (sel != null && !manage) {
             int by = top + ch - 40;
             g.fill(rx + 6, by, rx + rwid - 6, by + 1, Ui.BORDER);
-            g.text(font, "Dossiers de §f" + sel.name + (folders.isEmpty() ? " §8: crée d'abord un dossier à gauche" : ""), rx + 8, by + 6, Ui.MUTED, false);
+            g.text(font, Lang.t("Dossiers de §f") + sel.name + (folders.isEmpty() ? Lang.t(" §8: crée d'abord un dossier à gauche") : ""), rx + 8, by + 6, Ui.MUTED, false);
             int cx = rx + 8;
             for (Friends.Folder f : folders) {
                 String label = Ui.ellipsis(font, f.name, 90);
@@ -242,27 +243,27 @@ public class FriendsScreen extends BaseScreen {
         } else {
             ui.area(x, y, w, ROW - 1, () -> selected = f.name.equals(selected) ? null : f.name);
             if (over && f.online) { // un clic = une commande
-                ui.button(right - 42, y + 1, 42, 14, "Visiter", false, () -> RateMod.sendCommand("visit " + f.name));
+                ui.button(right - 42, y + 1, 42, 14, Lang.t("Visiter"), false, () -> RateMod.sendCommand("visit " + f.name));
                 right -= 48;
             }
             // toujours là, même « hors ligne » : le statut peut dater de la dernière lecture de la liste
-            ui.button(x + 114, y + 1, 42, 14, f.online ? "Inviter" : "§8Inviter", false, () -> {
+            ui.button(x + 114, y + 1, 42, 14, f.online ? Lang.t("Inviter") : Lang.t("§8Inviter"), false, () -> {
                 RateMod.sendCommand("party invite " + f.name);
-                toast(f.name + " invité dans ta party");
+                toast(f.name + Lang.t(" invité dans ta party"));
             });
         }
         // dossiers de l'ami (points de couleur), puis où il joue
         List<Friends.Folder> in = book().foldersOf(f.name);
         int dx = x + (manage ? 118 : 164);
         for (int i = 0; i < Math.min(6, in.size()); i++) g.fill(dx + i * 7, y + 5, dx + i * 7 + 5, y + 10, color(in.get(i)));
-        String st = f.gone ? "§cplus dans ta liste" : f.online ? f.status.isEmpty() ? "en ligne" : f.status : f.known ? "hors ligne" : "pas encore vu";
+        String st = f.gone ? Lang.t("§cplus dans ta liste") : f.online ? f.status.isEmpty() ? Lang.t("en ligne") : f.status : f.known ? Lang.t("hors ligne") : Lang.t("pas encore vu");
         int sx = dx + 46, sw = (manage ? right - 36 : right) - sx;
         if (sw > 30) g.text(font, Ui.ellipsis(font, st, sw), sx, y + 4, f.online ? 0xFF8FD6A0 : Ui.FAINT, false);
     }
 
     private static String ago(long ms) {
         long m = ms / 60_000;
-        return m < 1 ? "à l'instant" : m < 60 ? "il y a " + m + " min" : m < 48 * 60 ? "il y a " + m / 60 + " h" : "il y a " + m / 1440 + " j";
+        return m < 1 ? Lang.t("à l'instant") : m < 60 ? Lang.t("il y a ") + m + Lang.t(" min") : m < 48 * 60 ? Lang.t("il y a ") + m / 60 + (Lang.french ? " h" : " h ago") : Lang.t("il y a ") + m / 1440 + (Lang.french ? Lang.t(" j") : " d ago");
     }
 
     @Override

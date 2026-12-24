@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.DyeCalc;
 import fr.rate.core.DyeTracking;
 import fr.rate.core.Mayors;
@@ -34,7 +35,7 @@ public class DyeScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· calculateur de dyes";
+        return Lang.t("§7· calculateur de dyes");
     }
 
     private RateConfig cfg() {
@@ -122,7 +123,7 @@ public class DyeScreen extends BaseScreen {
         int sh = 96;
         Ui.card(g, rx, y, rw, sh);
         g.text(font, d.name(), rx + 8, y + 6, 0xFF000000 | readable(d.color()), false);
-        g.text(font, "Taux de base : wiki Hypixel SkyBlock", rx + 8 + font.width(d.name()) + 8, y + 6, Ui.FAINT, false);
+        g.text(font, Lang.t("Taux de base : wiki Hypixel SkyBlock"), rx + 8 + font.width(d.name()) + 8, y + 6, Ui.FAINT, false);
 
         int r1 = y + 21;
         g.text(font, "MF", rx + 8, r1 + 4, Ui.MUTED, false);
@@ -148,10 +149,10 @@ public class DyeScreen extends BaseScreen {
             ui.segmented(rx + 34, r2, 22 * tiers.length, tiers, cfg().dyeTierIndex(d.name(), tiers.length),
                     i -> cfg().dyeTier.put(d.name(), i));
         } else {
-            g.text(font, "Tous les mobs Diana, selon ta répartition de kills", rx + 8, r2 + 4, Ui.FAINT, false);
+            g.text(font, Lang.t("Tous les mobs Diana, selon ta répartition de kills"), rx + 8, r2 + 4, Ui.FAINT, false);
         }
         boolean inHud = cfg().dyeHudList.contains(d.name());
-        ui.toggle(rx + rw - 118, r2, 110, "Dans le HUD", inHud, () -> {
+        ui.toggle(rx + rw - 118, r2, 110, Lang.t("Dans le HUD"), inHud, () -> {
             if (!cfg().dyeHudList.remove(d.name())) cfg().dyeHudList.add(d.name());
         });
 
@@ -161,7 +162,7 @@ public class DyeScreen extends BaseScreen {
         ui.toggle(rx + 8 + colW * 2, r3, colW - 6, "Miracle +1%", cfg().dyeMiracle, () -> cfg().dyeMiracle = !cfg().dyeMiracle);
         ui.toggle(rx + 8 + colW * 3, r3, colW - 6, "Palette +1%", cfg().dyePalette, () -> cfg().dyePalette = !cfg().dyePalette);
         if (cfg().vincentYear != year) {
-            g.text(font, "§cNouvelle année SkyBlock (" + year + ") : vérifie les dyes boostés chez Vincent.", rx + 8, r3 + 18, Ui.BAD, false);
+            g.text(font, Lang.t("§cNouvelle année SkyBlock (") + year + Lang.t(") : vérifie les dyes boostés chez Vincent."), rx + 8, r3 + 18, Ui.BAD, false);
         }
 
         // ---- calcul
@@ -178,19 +179,19 @@ public class DyeScreen extends BaseScreen {
         // ---- résultat
         int ry = y + sh + 6, rh = 62;
         Ui.card(g, rx, ry, rw, rh);
-        g.text(font, String.format(Locale.ROOT, "Multiplicateur ×%.2f", mult * rngMult), rx + 8, ry + 6, Ui.FAINT, false);
+        g.text(font, String.format(Locale.ROOT, Lang.t("Multiplicateur ×%.2f"), mult * rngMult), rx + 8, ry + 6, Ui.FAINT, false);
         String multText = "";
         long req = fr.rate.core.RngMeter.required(d.name());
         if (req > 0) {
             if (meter == null || meter.stored < 0) {
-                multText = "§8RNG Meter : tue un boss pour le lire";
+                multText = Lang.t("§8RNG Meter : tue un boss pour le lire");
             } else {
                 double p = fr.rate.core.RngMeter.progress(meter, d.name());
                 long left = fr.rate.core.RngMeter.bossesLeft(meter, d.name());
                 boolean sel = fr.rate.core.RngMeter.isSelected(meter, d.name());
                 multText = String.format(Locale.ROOT, "§dRNG %s / %s (%.1f%%)", Stats.fmt(meter.stored), Stats.fmt(req), 100 * Math.min(1, p))
-                        + (sel ? String.format(Locale.ROOT, " ×%.2f", rngMult) : " §8non visé" + (meter.selected != null ? " (" + meter.selected + ")" : ""))
-                        + (left >= 0 ? " §7· garanti dans " + Stats.fmt(left) + " boss" + (sel ? "" : " si visé") : "");
+                        + (sel ? String.format(Locale.ROOT, " ×%.2f", rngMult) : Lang.t(" §8non visé") + (meter.selected != null ? " (" + meter.selected + ")" : ""))
+                        + (left >= 0 ? Lang.t(" §7· garanti dans ") + Stats.fmt(left) + " boss" + (sel ? "" : Lang.t(" si visé")) : "");
             }
         }
 
@@ -202,12 +203,12 @@ public class DyeScreen extends BaseScreen {
         g.pose().popMatrix();
 
         int sx = rx + rw - 3 * 70 - 8;
-        stat(g, sx, ry + 6, "Moyenne", DyeCalc.hoursText(r.expectedHours()));
+        stat(g, sx, ry + 6, Lang.t("Moyenne"), DyeCalc.hoursText(r.expectedHours()));
         stat(g, sx + 70, ry + 6, "50 %", DyeCalc.hoursText(r.hours50()));
         stat(g, sx + 140, ry + 6, "90 %", DyeCalc.hoursText(r.hours90()));
-        g.text(font, "temps de farm à ton rythme", sx, ry + 30, Ui.FAINT, false);
+        g.text(font, Lang.t("temps de farm à ton rythme"), sx, ry + 30, Ui.FAINT, false);
 
-        String so = String.format(Locale.ROOT, "Chance de l'avoir déjà eu : %.2f%%", 100 * r.chanceSoFar());
+        String so = String.format(Locale.ROOT, Lang.t("Chance de l'avoir déjà eu : %.2f%%"), 100 * r.chanceSoFar());
         g.text(font, so, rx + 8, ry + 40, Ui.MUTED, false);
         if (!multText.isEmpty()) {
             String m = Ui.ellipsis(font, multText, rw - 24 - font.width(so));
@@ -221,7 +222,7 @@ public class DyeScreen extends BaseScreen {
         int c1 = rx + 8, c2 = rx + rw * 38 / 100, c3 = rx + rw * 54 / 100, c4 = rx + rw * 78 / 100, c5 = rx + rw - 8;
         g.text(font, "Source", c1, dy + 6, Ui.FAINT, false);
         g.text(font, "Base", c2, dy + 6, Ui.FAINT, false);
-        g.text(font, "Avec bonus", c3, dy + 6, Ui.FAINT, false);
+        g.text(font, Lang.t("Avec bonus"), c3, dy + 6, Ui.FAINT, false);
         g.text(font, "Kills", c4, dy + 6, Ui.FAINT, false);
         Ui.right(g, font, "Kills/h", c5, dy + 6, Ui.FAINT);
         g.fill(rx + 6, dy + 16, rx + rw - 6, dy + 17, Ui.BORDER);
@@ -236,7 +237,7 @@ public class DyeScreen extends BaseScreen {
             ty += 10;
         }
         if (r.dyesPerHour() <= 0) {
-            g.text(font, "Pas encore de kills enregistrés : joue une session ou importe tes logs.", c1, ty + 2, Ui.FAINT, false);
+            g.text(font, Lang.t("Pas encore de kills enregistrés : joue une session ou importe tes logs."), c1, ty + 2, Ui.FAINT, false);
         }
     }
 

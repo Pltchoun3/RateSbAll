@@ -73,7 +73,7 @@ public final class RngMeter {
             if (now < s.updated) return null;
             s.selected = null;
             s.updated = now;
-            return "RNG Meter " + m.group(1) + " : aucun objet visé";
+            return "RNG Meter " + m.group(1) + Lang.t(" : aucun objet visé");
         }
         return null;
     }

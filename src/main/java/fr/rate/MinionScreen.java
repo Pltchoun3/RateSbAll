@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.MinionBook;
 import fr.rate.core.MinionData;
 import fr.rate.core.MinionEstimate;
@@ -68,8 +69,8 @@ public class MinionScreen extends BaseScreen {
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         ui.button(x, y, 52, 16, "◀ Menu", false, this::onClose);
-        ui.button(x + w - 110, y, 110, 16, "Prix & réglages", false, () -> minecraft.gui.setScreen(new MinionFuelScreen(this)));
-        ui.button(x + w - 222, y, 106, 16, "★ Minion rentable", true, () -> minecraft.gui.setScreen(new MinionProfitScreen(this)));
+        ui.button(x + w - 110, y, 110, 16, Lang.t("Prix & réglages"), false, () -> minecraft.gui.setScreen(new MinionFuelScreen(this)));
+        ui.button(x + w - 222, y, 106, 16, Lang.t("★ Minion rentable"), true, () -> minecraft.gui.setScreen(new MinionProfitScreen(this)));
 
         List<Card> cards = cards();
         int total = 0;
@@ -87,26 +88,26 @@ public class MinionScreen extends BaseScreen {
         for (MinionBook.Minion m : RateMod.minions.island()) waiting += RateMod.prices.value(m.storage) + RateMod.prices.value(m.chest);
         int[] tab = MinionScan.tab;
         String count = tab != null ? tab[0] + "/" + tab[1] : String.valueOf(total);
-        String line = "§7Sur ton île : §f" + count + " minion" + (total > 1 || tab != null ? "s" : "")
-                + (any ? " §7· net " + Ui.money(net) + "§7/j" : "") + (waiting > 0 ? " §7· à récolter §f≈ " + Stats.fmt(waiting) : "");
+        String line = Lang.t("§7Sur ton île : §f") + count + " minion" + (total > 1 || tab != null ? "s" : "")
+                + (any ? " §7· net " + Ui.money(net) + Lang.t("§7/j") : "") + (waiting > 0 ? Lang.t(" §7· à récolter §f≈ ") + Stats.fmt(waiting) : "");
         boolean below = font.width(line) > w - 60 - 228; // pas la place à côté des boutons : dessous
         g.text(font, Ui.ellipsis(font, line, w - 4), below ? x : x + 60, below ? y + 20 : y + 4, Ui.MUTED, false);
 
         // état du scan de l'île (diagnostic : config/rate/minion_scan.txt)
-        g.text(font, "§8Scan : " + MinionScan.status, x, y + h - 9, Ui.FAINT, false);
+        g.text(font, Lang.t("§8Scan : ") + MinionScan.status, x, y + h - 9, Ui.FAINT, false);
 
         if (cards.isEmpty()) {
             int ly = y + 40;
             for (String l : new String[]{
-                    "§fAucun minion suivi pour l'instant.",
+                    Lang.t("§fAucun minion suivi pour l'instant."),
                     "",
-                    "§7Va sur ton île : Rate repère tes minions autour de toi (HUD des minions proches).",
-                    "§7Ouvre le menu d'un minion : un panneau calcule son carburant, sa vitesse et son profit.",
-                    "§7À chaque visite, ce qu'il a produit depuis la dernière part dans le fichier de son type",
-                    "§7(config/rate/minions/<type>.json), gardé même si tu retires le minion de l'île.",
+                    Lang.t("§7Va sur ton île : Rate repère tes minions autour de toi (HUD des minions proches)."),
+                    Lang.t("§7Ouvre le menu d'un minion : un panneau calcule son carburant, sa vitesse et son profit."),
+                    Lang.t("§7À chaque visite, ce qu'il a produit depuis la dernière part dans le fichier de son type"),
+                    Lang.t("§7(config/rate/minions/<type>.json), gardé même si tu retires le minion de l'île."),
                     "",
-                    "§7« Minion rentable » : compare tous les minions, même ceux que tu n'as pas.",
-                    "§7Pense à mettre le prix de ton carburant (achat ou craft) dans « Prix & réglages »."}) {
+                    Lang.t("§7« Minion rentable » : compare tous les minions, même ceux que tu n'as pas."),
+                    Lang.t("§7Pense à mettre le prix de ton carburant (achat ou craft) dans « Prix & réglages ».")}) {
                 g.text(font, l, x + 8, ly, Ui.TEXT, false);
                 ly += 12;
             }
@@ -137,19 +138,19 @@ public class MinionScreen extends BaseScreen {
         ItemIcons.draw(g, (t == null ? c.type() : t.name) + " " + MinionData.roman(tier), 0xFFB020, 0, 0);
         g.pose().popMatrix();
         g.text(font, "§l" + name, x + 32, y + 7, Ui.TEXT, false);
-        g.text(font, c.count() > 0 ? "§a×" + c.count() + " sur l'île §8· " + c.tiers() : "§8plus sur l'île (stats gardées)",
+        g.text(font, c.count() > 0 ? "§a×" + c.count() + Lang.t(" sur l'île §8· ") + c.tiers() : Lang.t("§8plus sur l'île (stats gardées)"),
                 x + 32, y + 18, Ui.MUTED, false);
         int ly = y + 32;
         if (c.est() != null) {
             double per = c.count() > 0 ? c.islandNet() / c.count() : c.est().netPerDay();
-            line(g, x, ly, w, c.est().measured() ? "Net par minion" : "Net par minion §8(calcul)", (c.est().measured() ? "" : "≈ ")
-                    + Ui.money(per) + "§7/j");
+            line(g, x, ly, w, c.est().measured() ? Lang.t("Net par minion") : Lang.t("Net par minion §8(calcul)"), (c.est().measured() ? "" : "≈ ")
+                    + Ui.money(per) + Lang.t("§7/j"));
             ly += 10;
         }
-        line(g, x, ly, w, "Mesuré", c.rates().minionDays() > 0 ? Ui.money(c.rates().netPerDay()) + "§7/j §8· "
-                + String.format(java.util.Locale.ROOT, "%.1f j", c.rates().minionDays()) : "§8rien encore");
+        line(g, x, ly, w, Lang.t("Mesuré"), c.rates().minionDays() > 0 ? Ui.money(c.rates().netPerDay()) + "§7/j §8· "
+                + String.format(java.util.Locale.ROOT, Lang.t("%.1f j"), c.rates().minionDays()) : Lang.t("§8rien encore"));
         ly += 10;
-        if (c.count() > 1 && c.est() != null) line(g, x, ly, w, "Toute l'île", Ui.money(c.islandNet()) + "§7/j");
+        if (c.count() > 1 && c.est() != null) line(g, x, ly, w, Lang.t("Toute l'île"), Ui.money(c.islandNet()) + Lang.t("§7/j"));
         ui.area(x, y, w, h, () -> minecraft.gui.setScreen(new MinionTypeScreen(this, c.type())));
     }
 

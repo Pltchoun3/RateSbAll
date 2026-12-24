@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.Costs;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
@@ -31,7 +32,7 @@ public class ProfitScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· profit & coûts";
+        return Lang.t("§7· profit & coûts");
     }
 
     private RateConfig cfg() {
@@ -40,7 +41,7 @@ public class ProfitScreen extends BaseScreen {
 
     @Override
     protected void init() {
-        priceBox = new EditBox(font, 0, 0, 70, 10, Component.literal("Prix"));
+        priceBox = new EditBox(font, 0, 0, 70, 10, Component.literal(Lang.t("Prix")));
         priceBox.setBordered(false);
         priceBox.setMaxLength(12);
         double p = cfg().slayerCosts.shurikenPrice;
@@ -56,7 +57,7 @@ public class ProfitScreen extends BaseScreen {
         final RateConfig.Activity act = a;
 
         // ---- onglets des slayers + portée
-        ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
+        ui.button(x, y, 52, 16, Lang.t("◀ Retour"), false, this::onClose);
         int tx = x + 58;
         List<RateConfig.Activity> sl = HubScreen.group("slayer");
         int tabSpace = x + w - 222 - tx;
@@ -65,41 +66,41 @@ public class ProfitScreen extends BaseScreen {
             ui.tab(tx, y, tw, RateScreen.hasData(o) ? o.name : "§8" + o.name, o.id.equals(act.id), () -> activityId = o.id);
             tx += tw + 2;
         }
-        ui.segmented(x + w - 216, y, 216, new String[]{"Session", "Ce mois", "Total"}, scope, i -> scope = i);
+        ui.segmented(x + w - 216, y, 216, new String[]{"Session", Lang.t("Ce mois"), "Total"}, scope, i -> scope = i);
 
         // ---- réglages (gauche)
         int lw = Math.min(260, w / 2 - 4), ly = y + 24;
         int lh = h - 24;
         Ui.card(g, x, ly, lw, lh);
-        g.text(font, "Réglages", x + 8, ly + 6, Ui.ACCENT, false);
+        g.text(font, Lang.t("Réglages"), x + 8, ly + 6, Ui.ACCENT, false);
         int ry = ly + 22;
 
-        g.text(font, "Shurikens par boss", x + 8, ry + 4, Ui.TEXT, false);
+        g.text(font, Lang.t("Shurikens par boss"), x + 8, ry + 4, Ui.TEXT, false);
         String spb = trim(cfg().slayerCosts.shurikensPerBoss);
         ui.icon(x + lw - 70, ry, "−", () -> cfg().slayerCosts.shurikensPerBoss = Math.max(0, cfg().slayerCosts.shurikensPerBoss - 1));
         g.text(font, spb, x + lw - 44 - font.width(spb) / 2, ry + 4, Ui.TEXT, false);
         ui.icon(x + lw - 26, ry, "+", () -> cfg().slayerCosts.shurikensPerBoss += 1);
         ry += 22;
 
-        g.text(font, "Prix d'un shuriken", x + 8, ry + 4, Ui.TEXT, false);
+        g.text(font, Lang.t("Prix d'un shuriken"), x + 8, ry + 4, Ui.TEXT, false);
         int fx = x + lw - 88;
         Ui.field(g, fx, ry, 80, 16, priceBox.isFocused());
         priceBox.setX(fx + 4);
         priceBox.setY(ry + 4);
         double auto = autoShuriken();
         ry += 18;
-        g.text(font, cfg().slayerCosts.shurikenPrice >= 0 ? "§8prix manuel (vide = automatique)"
-                : auto > 0 ? "§8auto : 2 Sun Gecko Essence = " + Stats.fmt(auto) : "§cprix auto introuvable : tape le prix", x + 8, ry, Ui.FAINT, false);
+        g.text(font, cfg().slayerCosts.shurikenPrice >= 0 ? Lang.t("§8prix manuel (vide = automatique)")
+                : auto > 0 ? Lang.t("§8auto : 2 Sun Gecko Essence = ") + Stats.fmt(auto) : Lang.t("§cprix auto introuvable : tape le prix"), x + 8, ry, Ui.FAINT, false);
         ry += 16;
 
-        ui.toggle(x + 8, ry, lw - 16, "Compter le prix des quêtes", cfg().slayerCosts.questCost,
+        ui.toggle(x + 8, ry, lw - 16, Lang.t("Compter le prix des quêtes"), cfg().slayerCosts.questCost,
                 () -> cfg().slayerCosts.questCost = !cfg().slayerCosts.questCost);
         ry += 18;
-        ui.toggle(x + 8, ry, lw - 16, "Aatrox « Slashed Pricing » (−50 %)", cfg().slayerCosts.aatrox,
+        ui.toggle(x + 8, ry, lw - 16, Lang.t("Aatrox « Slashed Pricing » (−50 %)"), cfg().slayerCosts.aatrox,
                 () -> cfg().slayerCosts.aatrox = !cfg().slayerCosts.aatrox);
         ry += 22;
 
-        g.text(font, "Prix des quêtes " + act.name, x + 8, ry, Ui.MUTED, false);
+        g.text(font, Lang.t("Prix des quêtes ") + act.name, x + 8, ry, Ui.MUTED, false);
         ry += 12;
         String[] tiers = {"I", "II", "III", "IV", "V"};
         for (String t : tiers) {
@@ -121,13 +122,13 @@ public class ProfitScreen extends BaseScreen {
         double net = loot + coins - c.total();
         long bosses = t.get("bosses");
 
-        String title = new String[]{"Session en cours", "Ce mois", "Total"}[scope];
+        String title = new String[]{Lang.t("Session en cours"), Lang.t("Ce mois"), "Total"}[scope];
         g.text(font, title, rx + 8, ly + 6, Ui.ACCENT, false);
-        g.text(font, bosses + " boss · " + Stats.duration(t.activeMs), rx + 14 + font.width(title), ly + 6, Ui.FAINT, false);
+        g.text(font, bosses + Lang.t(" boss · ") + Stats.duration(t.activeMs), rx + 14 + font.width(title), ly + 6, Ui.FAINT, false);
         int y2 = ly + 24;
-        y2 = row(g, rx, y2, rw, "Valeur du loot", "§f" + Stats.fmt(loot));
-        y2 = row(g, rx, y2, rw, "Pièces ramassées", "§f" + Stats.fmt(coins));
-        y2 = row(g, rx, y2, rw, "Quêtes §8(" + c.quests() + ")", c.questCost() > 0 ? "§c−" + Stats.fmt(c.questCost()) : "§80");
+        y2 = row(g, rx, y2, rw, Lang.t("Valeur du loot"), "§f" + Stats.fmt(loot));
+        y2 = row(g, rx, y2, rw, Lang.t("Pièces ramassées"), "§f" + Stats.fmt(coins));
+        y2 = row(g, rx, y2, rw, Lang.t("Quêtes §8(") + c.quests() + ")", c.questCost() > 0 ? "§c−" + Stats.fmt(c.questCost()) : "§80");
         y2 = row(g, rx, y2, rw, "Shurikens §8(" + c.shurikens() + " × " + Stats.fmt(Costs.shurikenPrice(cfg(), RateMod.prices)) + ")",
                 c.shurikenCost() > 0 ? "§c−" + Stats.fmt(c.shurikenCost()) : "§80");
         g.fill(rx + 8, y2 + 2, rx + rw - 8, y2 + 3, Ui.BORDER);
@@ -136,14 +137,14 @@ public class ProfitScreen extends BaseScreen {
         g.pose().pushMatrix();
         g.pose().translate(rx + 8, y2);
         g.pose().scale(1.6f, 1.6f);
-        g.text(font, "Profit net : " + (net >= 0 ? "§a" : "§c") + Stats.fmt(net), 0, 0, Ui.TEXT, true);
+        g.text(font, Lang.t("Profit net : ") + (net >= 0 ? "§a" : "§c") + Stats.fmt(net), 0, 0, Ui.TEXT, true);
         g.pose().popMatrix();
         y2 += 22;
         double hours = t.hours();
-        y2 = row(g, rx, y2, rw, "Par heure", (net >= 0 ? "§a" : "§c") + Stats.fmt(net / hours));
-        y2 = row(g, rx, y2, rw, "Par boss", bosses > 0 ? (net >= 0 ? "§a" : "§c") + Stats.fmt(net / bosses) : "§8—");
-        y2 = row(g, rx, y2, rw, "Sans les coûts", "§7" + Stats.fmt((loot + coins) / hours) + "/h");
-        if (bosses == 0) g.text(font, "Aucun boss pour cette période.", rx + 8, y2 + 6, Ui.FAINT, false);
+        y2 = row(g, rx, y2, rw, Lang.t("Par heure"), (net >= 0 ? "§a" : "§c") + Stats.fmt(net / hours));
+        y2 = row(g, rx, y2, rw, Lang.t("Par boss"), bosses > 0 ? (net >= 0 ? "§a" : "§c") + Stats.fmt(net / bosses) : "§8—");
+        y2 = row(g, rx, y2, rw, Lang.t("Sans les coûts"), "§7" + Stats.fmt((loot + coins) / hours) + "/h");
+        if (bosses == 0) g.text(font, Lang.t("Aucun boss pour cette période."), rx + 8, y2 + 6, Ui.FAINT, false);
     }
 
     private double autoShuriken() {

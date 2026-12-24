@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.DyeTracking;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Stats;
@@ -69,7 +70,7 @@ public class HudEditorScreen extends Screen {
         boolean visible() { return placed() != null; }
     }
 
-    private final PartBox general = new PartBox("general", "Général");
+    private final PartBox general = new PartBox("general", Lang.t("Général"));
     private final PartBox mobs = new PartBox("mobs", "Mobs");
     private final PartBox loot = new PartBox("loot", "Loot");
     private final Box rates = general;
@@ -148,12 +149,12 @@ public class HudEditorScreen extends Screen {
         public void draw(GuiGraphicsExtractor g) {
             RareDropAnimation.drawDyeSample(g, font, width, height, selected == this);
         }
-        public String name() { return "Anim. dyes"; }
+        public String name() { return Lang.t("Anim. dyes"); }
     };
 
     /** Ouvre l'éditeur directement sur l'animation des dyes. */
     static HudEditorScreen onDyes(Screen parent) {
-        HudEditorScreen s = new HudEditorScreen(parent);
+        HudEditorScreen s = new HudEditorScreen(parent, "anim");
         showDyeAnim = true;
         s.selected = s.dyeAnimBox;
         return s;
@@ -175,7 +176,7 @@ public class HudEditorScreen extends Screen {
         public int w() { return spot().w(); }
         public int h() { return spot().h(); }
         public void draw(GuiGraphicsExtractor g) { OptionsBar.draw(g, font, spot(), -9999, -9999, null); }
-        public String name() { return "Barre"; }
+        public String name() { return Lang.t("Barre"); }
     };
 
     private Box selected = rates;
@@ -184,8 +185,35 @@ public class HudEditorScreen extends Screen {
     private double grabX, grabY;
 
     public HudEditorScreen(Screen parent) {
-        super(Component.literal("Rate — éditeur du HUD"));
+        this(parent, "all");
+    }
+
+    /** @param mode seul HUD montré : diana, slayer, fishing, dyes, minions, anim, bar, ou all */
+    public HudEditorScreen(Screen parent, String mode) {
+        super(Component.literal("Rate"));
         this.parent = parent;
+        this.mode = mode;
+        selected = switch (mode) {
+            case "dyes" -> dyes;
+            case "minions" -> minionBox;
+            case "anim" -> showDyeAnim ? dyeAnimBox : animBox;
+            case "bar" -> optionsBox;
+            default -> rates;
+        };
+        if (rates()) RateHud.previewActivity = recent(inGroup(mode));
+        else if (mode.equals("bar") || mode.equals("all")) RateHud.previewActivity = RateHud.active() ? null : recent(cfg().activities);
+    }
+
+    private final String mode;
+
+    /** Un des HUD de suivi : Diana, slayers ou pêche. */
+    private boolean rates() {
+        return java.util.Arrays.asList(GROUPS).contains(mode);
+    }
+
+    /** HUD dont le fond se règle ici, ou null. */
+    private String look() {
+        return rates() || mode.equals("dyes") || mode.equals("minions") ? mode : null;
     }
 
     private RateConfig cfg() {
@@ -194,49 +222,68 @@ public class HudEditorScreen extends Screen {
 
     private List<Box> boxes() {
         List<Box> out = new java.util.ArrayList<>();
-        if (showDyeAnim) out.add(dyeAnimBox);
-        else if (cfg().rareAnimation || cfg().dyeAnimation) out.add(animBox); // en dessous : les HUD restent faciles à attraper
-        for (PartBox p : List.of(general, mobs, loot)) if (p.visible()) out.add(p);
-        if (cfg().dyeHudEnabled) out.add(dyes);
-        if (cfg().minionHudEnabled) out.add(minionBox);
-        if (cfg().hudEnabled) out.add(optionsBox); // au-dessus : petite, elle doit rester facile à attraper
+        boolean all = mode.equals("all");
+        if (all || mode.equals("anim")) { // en dessous : les HUD restent faciles à attraper
+            if (showDyeAnim) out.add(dyeAnimBox);
+            else if (mode.equals("anim") || cfg().rareAnimation || cfg().dyeAnimation) out.add(animBox);
+        }
+        if (all || rates()) for (PartBox p : List.of(general, mobs, loot)) if (p.visible()) out.add(p);
+        if (mode.equals("dyes") || all && cfg().dyeHudEnabled) out.add(dyes);
+        if (mode.equals("minions") || all && cfg().minionHudEnabled) out.add(minionBox);
+        if (mode.equals("bar") || all && cfg().hudEnabled) out.add(optionsBox); // au-dessus : petite, elle doit rester facile à attraper
         return out;
     }
 
     private final fr.rate.ui.Ui ui = new fr.rate.ui.Ui();
 
+    /** Remet à zéro le HUD affiché seulement (tous avec « Tout voir »). */
     private void reset() {
         RateConfig d = RateConfig.defaults();
-        cfg().hudX = d.hudX;
-        cfg().hudY = d.hudY;
-        cfg().hudScale = d.hudScale;
-        cfg().hudBackground = d.hudBackground;
-        cfg().hudShowRatios = d.hudShowRatios;
-        cfg().hudShowDrops = d.hudShowDrops;
-        cfg().hudShowProfit = d.hudShowProfit;
-        cfg().hudColumns = d.hudColumns;
-        cfg().hudParts.clear();
-        cfg().hudHidden.clear();
-        cfg().hudPlaces.clear();
-        cfg().hudStyle = d.hudStyle;
-        cfg().dyeHudX = d.dyeHudX;
-        cfg().dyeHudY = d.dyeHudY;
-        cfg().dyeHudScale = d.dyeHudScale;
-        cfg().dyeHudEnabled = d.dyeHudEnabled;
-        cfg().minionHudX = d.minionHudX;
-        cfg().minionHudY = d.minionHudY;
-        cfg().minionHudScale = d.minionHudScale;
-        cfg().minionHudEnabled = d.minionHudEnabled;
-        cfg().barX = d.barX;
-        cfg().barY = d.barY;
-        cfg().barScale = d.barScale;
-        cfg().dyeAnimX = d.dyeAnimX;
-        cfg().dyeAnimY = d.dyeAnimY;
-        cfg().dyeAnimScale = d.dyeAnimScale;
-        cfg().animX = d.animX;
-        cfg().animY = d.animY;
-        cfg().animScale = d.animScale;
-        selected = rates;
+        boolean all = mode.equals("all");
+        if (all || rates()) {
+            cfg().hudX = d.hudX;
+            cfg().hudY = d.hudY;
+            cfg().hudScale = d.hudScale;
+            cfg().hudShowRatios = d.hudShowRatios;
+            cfg().hudShowDrops = d.hudShowDrops;
+            cfg().hudShowProfit = d.hudShowProfit;
+            cfg().hudColumns = d.hudColumns;
+            cfg().hudParts.clear();
+            cfg().hudHidden.removeIf(k -> all || k.startsWith(mode + "/"));
+            cfg().hudPlaces.keySet().removeIf(k -> all || k.startsWith(mode + "/"));
+            cfg().hudStyle = d.hudStyle;
+        }
+        if (all || mode.equals("dyes")) {
+            cfg().dyeHudX = d.dyeHudX;
+            cfg().dyeHudY = d.dyeHudY;
+            cfg().dyeHudScale = d.dyeHudScale;
+            cfg().dyeHudEnabled = d.dyeHudEnabled;
+        }
+        if (all || mode.equals("minions")) {
+            cfg().minionHudX = d.minionHudX;
+            cfg().minionHudY = d.minionHudY;
+            cfg().minionHudScale = d.minionHudScale;
+            cfg().minionHudEnabled = d.minionHudEnabled;
+        }
+        if (all || mode.equals("bar")) {
+            cfg().barX = d.barX;
+            cfg().barY = d.barY;
+            cfg().barScale = d.barScale;
+        }
+        if (all || mode.equals("anim")) {
+            cfg().dyeAnimX = d.dyeAnimX;
+            cfg().dyeAnimY = d.dyeAnimY;
+            cfg().dyeAnimScale = d.dyeAnimScale;
+            cfg().animX = d.animX;
+            cfg().animY = d.animY;
+            cfg().animScale = d.animScale;
+        }
+        if (all) {
+            cfg().hudBackground = d.hudBackground;
+            cfg().hudLooks.clear();
+        } else if (look() != null) {
+            cfg().hudLooks.remove(look());
+        }
     }
 
     private void setScale(float s) {
@@ -247,84 +294,128 @@ public class HudEditorScreen extends Screen {
     /** Barre d'outils flottante en bas de l'écran. */
     private void toolbar(GuiGraphicsExtractor g) {
         int tw = barW(), th = BAR_H;
-        int tx = (width - tw) / 2, ty = height - th - 8;
+        int tx = (width - tw) / 2, ty = barY();
         ui.area(tx, ty, tw, th, () -> {}); // un clic à côté d'un bouton ne traverse pas la barre
         fr.rate.ui.Ui.round(g, tx, ty, tw, th, 0xF0121620);
         fr.rate.ui.Ui.outline(g, tx, ty, tw, th, fr.rate.ui.Ui.BORDER);
 
-        // les 3 parties du HUD, à afficher ou non une par une
-        int col = (tw - 16) / 5;
-        String[] keys = {"general", "mobs", "loot"};
-        String[] labels = {"Général", "Mobs", "Loot"};
-        for (int i = 0; i < 3; i++) {
-            RateConfig.HudPart part = cfg().hudPart(keys[i]);
-            ui.toggle(tx + 8 + col * i, ty + 6, col - 8, labels[i], part.enabled, () -> {
-                part.enabled = !part.enabled;
+        boolean all = mode.equals("all"), tracker = all || rates();
+        int r1 = ty + 6, r2 = ty + 24, r3 = ty + 43, r4 = ty + 62;
+
+        // ---- ligne 1 : quoi afficher
+        if (tracker) {
+            int col = (tw - 16) / 4;
+            String[] keys = {"general", "mobs", "loot"};
+            String[] labels = {Lang.t("Général"), "Mobs", "Loot"};
+            for (int i = 0; i < 3; i++) {
+                RateConfig.HudPart part = cfg().hudPart(keys[i]);
+                ui.toggle(tx + 8 + col * i, r1, col - 8, labels[i], part.enabled, () -> {
+                    part.enabled = !part.enabled;
+                    refresh();
+                });
+            }
+            ui.toggle(tx + 8 + col * 3, r1, col - 8, "Profit", cfg().hudShowProfit, () -> {
+                cfg().hudShowProfit = !cfg().hudShowProfit;
+                if (cfg().hudShowProfit) cfg().hudHidden.removeIf(h -> h.endsWith("/g:profit")); // rallumé ici = on veut le revoir
                 refresh();
             });
+        } else if (mode.equals("dyes")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), cfg().dyeHudEnabled, () -> cfg().dyeHudEnabled = !cfg().dyeHudEnabled);
+        } else if (mode.equals("minions")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), cfg().minionHudEnabled, () -> cfg().minionHudEnabled = !cfg().minionHudEnabled);
+        } else if (mode.equals("anim")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Drops rares"), cfg().rareAnimation, () -> cfg().rareAnimation = !cfg().rareAnimation);
+            ui.toggle(tx + 150, r1, 90, "Dyes", cfg().dyeAnimation, () -> cfg().dyeAnimation = !cfg().dyeAnimation);
+            ui.toggle(tx + 252, r1, 70, Lang.t("Son"), cfg().rareSound, () -> {
+                cfg().rareSound = !cfg().rareSound;
+                if (cfg().rareSound) RareDropAnimation.playSound(); // petit aperçu en le rallumant
+            });
         }
-        ui.toggle(tx + 8 + col * 3, ty + 6, col - 8, "Profit", cfg().hudShowProfit, () -> {
-            cfg().hudShowProfit = !cfg().hudShowProfit;
-            if (cfg().hudShowProfit) cfg().hudHidden.removeIf(h -> h.endsWith("/g:profit")); // rallumé ici = on veut le revoir
-            refresh();
-        });
-        ui.toggle(tx + 8 + col * 4, ty + 6, col - 8, "Fond", cfg().hudBackground, () -> cfg().hudBackground = !cfg().hudBackground);
 
-        int r2 = ty + 24;
-        String[] styles = {"CARDS", "TEXT", "COMPACT", "LIST"};
-        int ssel = Math.max(0, java.util.Arrays.asList(styles).indexOf(cfg().hudStyle));
-        ui.segmented(tx + 8, r2, 190, new String[]{"Cartes", "Texte", "Compact", "Liste"}, ssel, i -> {
-            cfg().hudStyle = styles[i];
-            refresh();
-        });
-        ui.toggle(tx + 206, r2, 60, "Dyes", cfg().dyeHudEnabled, () -> {
-            cfg().dyeHudEnabled = !cfg().dyeHudEnabled;
-            if (!cfg().dyeHudEnabled && selected == dyes) selected = rates;
-        });
-        ui.toggle(tx + 272, r2, 74, "Minions", cfg().minionHudEnabled, () -> {
-            cfg().minionHudEnabled = !cfg().minionHudEnabled;
-            if (!cfg().minionHudEnabled && selected == minionBox) selected = rates;
-        });
-        int stepX = tx + tw - 8 - 68;
-        fr.rate.ui.Ui.right(g, font, selected.name(), stepX - 5, r2 + 4, fr.rate.ui.Ui.ACCENT);
-        ui.icon(stepX, r2, "−", () -> setScale(selected.scale() - 0.1f));
-        String pct = Math.round(selected.scale() * 100) + "%";
-        g.text(font, pct, stepX + 34 - font.width(pct) / 2, r2 + 4, fr.rate.ui.Ui.TEXT, false);
-        ui.icon(stepX + 52, r2, "+", () -> setScale(selected.scale() + 0.1f));
+        // ---- ligne 2 : style et taille de ce qui est sélectionné
+        if (tracker) {
+            String[] styles = {"CARDS", "TEXT", "COMPACT", "LIST"};
+            int ssel = Math.max(0, java.util.Arrays.asList(styles).indexOf(cfg().hudStyle));
+            ui.segmented(tx + 8, r2, 212, new String[]{Lang.t("Cartes"), Lang.t("Texte"), "Compact", Lang.t("Liste")}, ssel, i -> {
+                cfg().hudStyle = styles[i];
+                refresh();
+            });
+        } else if (mode.equals("anim")) {
+            ui.segmented(tx + 8, r2, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
+                showDyeAnim = i == 1;
+                selected = showDyeAnim ? dyeAnimBox : animBox;
+            });
+        }
+        step(g, tx + tw - 8, r2, Lang.t("Taille"), Math.round(selected.scale() * 100) + "%", () -> setScale(selected.scale() - 0.1f), () -> setScale(selected.scale() + 0.1f));
 
-        // quelle activité regarder, et les lignes masquées
-        int r3 = ty + 43;
-        activityPicker(g, tx + 8, r3);
-        int n = cfg().hudHidden.size();
-        ui.button(tx + tw - 8 - 126, r3, 126, 16, "Lignes masquées (" + n + ")", lines.open, () -> lines.open = !lines.open);
+        // ---- ligne 3 : fond de ce HUD, lieu ou boss montré, lignes masquées
+        String look = look();
+        if (look != null) {
+            boolean on = cfg().hudBackground(look) && !(rates() && "TEXT".equals(cfg().hudStyle) && cfg().hudLook(look).background == null);
+            ui.toggle(tx + 8, r3, 92, Lang.t("Fond"), on, () -> cfg().hudLook(look).background = !on);
+            if (on) {
+                int now = cfg().hudOpacity(look, !rates() || "CARDS".equals(cfg().hudStyle) ? 78 : "LIST".equals(cfg().hudStyle) ? 47 : 69);
+                step(g, tx + 228, r3, Lang.t("Opacité"), now + "%", () -> cfg().hudLook(look).opacity = Math.max(10, (now - 1) / 10 * 10),
+                        () -> cfg().hudLook(look).opacity = Math.min(100, (now + 10) / 10 * 10));
+            }
+        }
+        if (all) {
+            ui.toggle(tx + 8, r3, 60, "Dyes", cfg().dyeHudEnabled, () -> {
+                cfg().dyeHudEnabled = !cfg().dyeHudEnabled;
+                if (!cfg().dyeHudEnabled && selected == dyes) selected = rates;
+            });
+            ui.toggle(tx + 78, r3, 80, "Minions", cfg().minionHudEnabled, () -> {
+                cfg().minionHudEnabled = !cfg().minionHudEnabled;
+                if (!cfg().minionHudEnabled && selected == minionBox) selected = rates;
+            });
+        }
+        if (tracker) {
+            if (rates()) activityPicker(g, tx + 236, r3, tx + tw - 8 - 126 - 6);
+            int n = cfg().hudHidden.size();
+            ui.button(tx + tw - 8 - 126, r3, 126, 16, Lang.t("Lignes masquées (") + n + ")", lines.open, () -> lines.open = !lines.open);
+        }
 
-        int r4 = ty + 62;
-        ui.button(tx + tw - 116, r4, 50, 16, "Réinit.", false, () -> { reset(); refresh(); });
-        ui.button(tx + tw - 58, r4, 50, 16, "Terminé", true, this::onClose);
+        // ---- ligne 4 : aide, et sortie
+        ui.button(tx + tw - 116, r4, 50, 16, Lang.t("Réinit."), false, () -> { reset(); refresh(); });
+        ui.button(tx + tw - 58, r4, 50, 16, Lang.t("Terminé"), true, this::onClose);
         int hw = tw - 8 - 124;
         if (lines.hint != null) {
             g.text(font, fr.rate.ui.Ui.ellipsis(font, lines.hint, hw), tx + 8, r4 + 4, 0xFFFF8080, false);
         } else if (lines.canUndo()) {
-            String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lines.last) + " » masqué", hw - 56);
+            String t = fr.rate.ui.Ui.ellipsis(font, "« " + Stats.hiddenName(lines.last) + Lang.t(" » masqué"), hw - 56);
             g.text(font, t, tx + 8, r4 + 4, fr.rate.ui.Ui.TEXT, false);
-            ui.button(tx + 14 + font.width(t), r4, 48, 16, "Annuler", false, () -> restore(lines.last));
-        } else if (!cfg().hudPlaces.isEmpty() && selected instanceof PartBox) {
-            ui.button(tx + 8, r4, 86, 16, "Ordre d'origine", false, () -> { cfg().hudPlaces.clear(); refresh(); });
-            g.text(font, fr.rate.ui.Ui.ellipsis(font, "Glisse une ligne où tu veux · titre : la colonne", hw - 94), tx + 100, r4 + 4, fr.rate.ui.Ui.FAINT, false);
-        } else if (selected == animBox || selected == dyeAnimBox) { // réglages propres aux animations, à la place de l'aide
-            ui.segmented(tx + 8, r4, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
-                showDyeAnim = i == 1;
-                selected = showDyeAnim ? dyeAnimBox : animBox;
+            ui.button(tx + 14 + font.width(t), r4, 48, 16, Lang.t("Annuler"), false, () -> restore(lines.last));
+        } else if (tracker && !cfg().hudPlaces.isEmpty()) {
+            ui.button(tx + 8, r4, 90, 16, Lang.t("Ordre d'origine"), false, () -> {
+                cfg().hudPlaces.keySet().removeIf(k -> all || k.startsWith(mode + "/"));
+                refresh();
             });
-            ui.toggle(tx + 138, r4, 60, "Son", cfg().rareSound, () -> {
-                cfg().rareSound = !cfg().rareSound;
-                if (cfg().rareSound) RareDropAnimation.playSound(); // petit aperçu en le rallumant
-            });
-            if (hw > 290) g.text(font, fr.rate.ui.Ui.ellipsis(font, "glisser · molette : taille", hw - 206), tx + 208, r4 + 4, fr.rate.ui.Ui.FAINT, false);
+            g.text(font, fr.rate.ui.Ui.ellipsis(font, Lang.t("Glisse une ligne où tu veux · titre : la colonne"), hw - 98), tx + 104, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         } else {
-            g.text(font, fr.rate.ui.Ui.ellipsis(font, "Glisse une ligne où tu veux · titre ou bord : toute la colonne · molette : taille", hw),
-                    tx + 8, r4 + 4, fr.rate.ui.Ui.FAINT, false);
+            g.text(font, fr.rate.ui.Ui.ellipsis(font, tracker ? Lang.t("Glisse une ligne où tu veux · titre ou bord : toute la colonne · molette : taille")
+                    : Lang.t("Glisse pour déplacer · molette : taille"), hw), tx + 8, r4 + 4, fr.rate.ui.Ui.FAINT, false);
         }
+    }
+
+    /** « Taille − 100% + », calé à droite. */
+    private void step(GuiGraphicsExtractor g, int right, int y, String label, String value, Runnable less, Runnable more) {
+        int x = right - 68;
+        fr.rate.ui.Ui.right(g, font, label, x - 5, y + 4, fr.rate.ui.Ui.MUTED);
+        ui.icon(x, y, "−", less);
+        g.text(font, value, x + 34 - font.width(value) / 2, y + 4, fr.rate.ui.Ui.TEXT, false);
+        ui.icon(x + 52, y, "+", more);
+    }
+
+    private boolean barTop;
+
+    /** En bas de l'écran, ou en haut si elle cacherait le HUD choisi (pas pendant qu'on le déplace). */
+    private int barY() {
+        if (!rates() && !mode.equals("all") && !dragging) {
+            int tx = (width - barW()) / 2;
+            barTop = selected.y() + selected.h() > height - BAR_H - 8 && selected.x() < tx + barW() && selected.x() + selected.w() > tx
+                    && selected.y() > BAR_H + 24;
+        }
+        return barTop ? 20 : height - BAR_H - 8;
     }
 
     private static final int BAR_H = 84;
@@ -336,13 +427,12 @@ public class HudEditorScreen extends Screen {
     /** La souris est sur la barre ou la liste : on ne montre pas le survol des lignes dessous. */
     private boolean overUi(double mx, double my) {
         int tw = barW(), tx = (width - tw) / 2;
-        if (mx >= tx && mx < tx + tw && my >= height - BAR_H - 8 && my < height - 8) return true;
+        if (mx >= tx && mx < tx + tw && my >= barY() && my < barY() + BAR_H) return true;
         return lines.overList(mx, my);
     }
 
     // ------------------------------------------------------------------ activité montrée
 
-    private static final int SEG_W = 54;
     private static final String[] GROUPS = {"diana", "slayer", "fishing"};
 
     private static String group(RateConfig.Activity a) {
@@ -370,25 +460,16 @@ public class HudEditorScreen extends Screen {
         return best;
     }
 
-    private void activityPicker(GuiGraphicsExtractor g, int x, int y) {
-        boolean live = RateHud.active();
-        if (!live && RateHud.previewActivity == null) RateHud.previewActivity = recent(cfg().activities);
-        RateConfig.Activity a = RateHud.previewActivity == null ? null : cfg().activity(RateHud.previewActivity);
-        int off = live ? 1 : 0;
-        String[] names = live ? new String[]{"En cours", "Diana", "Slayers", "Pêche"} : new String[]{"Diana", "Slayers", "Pêche"};
-        int sel = a == null ? 0 : java.util.Arrays.asList(GROUPS).indexOf(group(a)) + off;
-        ui.segmented(x, y, names.length * SEG_W, names, sel, i -> {
-            RateHud.previewActivity = live && i == 0 ? null : recent(inGroup(GROUPS[i - off]));
-            refresh();
-        });
-        if (a == null) return;
-        List<RateConfig.Activity> list = inGroup(group(a));
-        if (list.size() < 2) return;
-        int px = x + names.length * SEG_W + 6, idx = list.indexOf(a), n = list.size();
-        ui.icon(px, y, "<", () -> { RateHud.previewActivity = list.get((idx + n - 1) % n).id; refresh(); });
-        String name = fr.rate.ui.Ui.ellipsis(font, a.name, 62);
-        g.text(font, name, px + 50 - font.width(name) / 2, y + 4, fr.rate.ui.Ui.TEXT, false);
-        ui.icon(px + 84, y, ">", () -> { RateHud.previewActivity = list.get((idx + 1) % n).id; refresh(); });
+    /** « < Hub > » : lieu de pêche ou slayer montré dans l'aperçu. */
+    private void activityPicker(GuiGraphicsExtractor g, int x, int y, int right) {
+        List<RateConfig.Activity> list = inGroup(mode);
+        RateConfig.Activity a = cfg().activity(RateHud.previewActivity);
+        if (list.size() < 2 || a == null || right - x < 60) return;
+        int idx = list.indexOf(a), n = list.size(), w = Math.min(right - x, 120);
+        ui.icon(x, y, "<", () -> { RateHud.previewActivity = list.get((idx + n - 1) % n).id; refresh(); });
+        String name = fr.rate.ui.Ui.ellipsis(font, a.name, w - 36);
+        g.text(font, name, x + w / 2 - font.width(name) / 2, y + 4, fr.rate.ui.Ui.TEXT, false);
+        ui.icon(x + w - 16, y, ">", () -> { RateHud.previewActivity = list.get((idx + 1) % n).id; refresh(); });
     }
 
     // ------------------------------------------------------------------ croix et lignes masquées
@@ -412,9 +493,7 @@ public class HudEditorScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         refresh();
         ui.begin(g, font, mouseX, mouseY);
-        boolean live = !RateMod.tracker.openSessions().isEmpty();
-        g.centeredText(font, live && RateHud.previewActivity == null ? "§7Aperçu de ta session en cours" : "§7Aperçu : choisis l'activité en bas",
-                width / 2, 8, 0xFFFFFFFF);
+        g.centeredText(font, Lang.t("§7Seul le HUD choisi est affiché · Échap pour revenir"), width / 2, 8, 0xFFFFFFFF);
 
         for (Box b : boxes()) {
             b.draw(g);
@@ -427,10 +506,10 @@ public class HudEditorScreen extends Screen {
             g.fill(x + w, y, x + w + 1, y + h, border);
             if (b == selected || over) {
                 g.text(font, String.format(Locale.ROOT, "%s · x %d  y %d  ·  %d%%", b.name(), x, y, Math.round(b.scale() * 100)),
-                        x, Math.min(y + h + 3, height - BAR_H - 20), 0xFFFFAA00, true);
+                        x, Math.min(y + h + 3, barTop ? height - 10 : height - BAR_H - 20), 0xFFFFAA00, true);
             }
         }
-        lines.crosses(ui, g, font, current, mouseX, mouseY, dragging || row.moving() || overUi(mouseX, mouseY), width, this::refresh);
+        if (rates() || mode.equals("all")) lines.crosses(ui, g, font, current, mouseX, mouseY, dragging || row.moving() || overUi(mouseX, mouseY), width, this::refresh);
         toolbar(g);
         if (lines.open) lines.list(ui, g, font, (width - barW()) / 2 + barW() - HudLines.LIST_W, height - BAR_H - 12, true, mouseX, mouseY, this::refresh);
         row.render(g, font, current, mouseX, mouseY, dragging || overUi(mouseX, mouseY) || !(boxAt(mouseX, mouseY) instanceof PartBox));

@@ -65,7 +65,34 @@ public class RateConfig {
     public int hudY = 40;
     /** Réglages modifiables en jeu avec /rate edit. */
     public float hudScale = 1.0f;
+    /** AUTO (langue du jeu), fr ou en. */
+    public String language = Lang.AUTO;
     public boolean hudBackground = true;
+
+    /** Fond d'un type de HUD : diana, slayer, fishing, dyes ou minions. */
+    public static class HudLook {
+        /** null = pas encore choisi : l'ancien réglage commun. */
+        public Boolean background;
+        /** Opacité du fond en %, -1 = celle du style. */
+        public int opacity = -1;
+    }
+
+    public Map<String, HudLook> hudLooks = new LinkedHashMap<>();
+
+    public HudLook hudLook(String type) {
+        return hudLooks.computeIfAbsent(type, k -> new HudLook());
+    }
+
+    public boolean hudBackground(String type) {
+        HudLook l = hudLooks.get(type);
+        return l == null || l.background == null ? hudBackground : l.background;
+    }
+
+    /** Opacité en %, ou {@code normal} si elle n'a pas été réglée. */
+    public int hudOpacity(String type, int normal) {
+        HudLook l = hudLooks.get(type);
+        return l == null || l.opacity < 0 ? normal : Math.min(100, l.opacity);
+    }
     /** Une des 3 parties du HUD (général, mobs, loot) : affichée ou non, position (-1 = automatique), taille. */
     public static class HudPart {
         public boolean enabled = true;

@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.Alerts;
 import fr.rate.core.RateConfig;
 import fr.rate.core.SoundBook;
@@ -40,7 +41,7 @@ public class SoundScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· sons";
+        return Lang.t("§7· sons");
     }
 
     private static RateConfig cfg() {
@@ -49,7 +50,7 @@ public class SoundScreen extends BaseScreen {
 
     @Override
     protected void init() {
-        searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal("Recherche"));
+        searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal(Lang.t("Recherche")));
         searchBox.setBordered(false);
         searchBox.setMaxLength(60);
         searchBox.setValue(search);
@@ -69,14 +70,14 @@ public class SoundScreen extends BaseScreen {
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         chH = 0;
-        ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
-        ui.segmented(x + 58, y, 330, new String[]{"Pêche", "Alertes de Rate", "Sons du jeu"}, tab, i -> {
+        ui.button(x, y, 52, 16, Lang.t("◀ Retour"), false, this::onClose);
+        ui.segmented(x + 58, y, 330, new String[]{Lang.t("Pêche"), Lang.t("Alertes de Rate"), Lang.t("Sons du jeu")}, tab, i -> {
             tab = i;
             leftScroll = 0;
         });
-        ui.toggle(x + 396, y + 1, 150, "Noter les sons", cfg().soundCapture, () -> cfg().soundCapture = !cfg().soundCapture);
+        ui.toggle(x + 396, y + 1, 150, Lang.t("Noter les sons"), cfg().soundCapture, () -> cfg().soundCapture = !cfg().soundCapture);
         int heard = Sounds.book == null ? 0 : Sounds.book.size();
-        Ui.right(g, font, "§8" + heard + " sons entendus" + (Sounds.lastError != null ? " §c· erreur : " + Ui.ellipsis(font, Sounds.lastError, 180) : ""),
+        if (w > 610 || Sounds.lastError != null) Ui.right(g, font, "§8" + heard + Lang.t(" sons") + (Sounds.lastError != null ? Lang.t(" §c· erreur : ") + Ui.ellipsis(font, Sounds.lastError, 180) : ""),
                 x + w, y + 4, Ui.MUTED);
 
         int top = y + 22, bodyH = h - 22;
@@ -176,10 +177,10 @@ public class SoundScreen extends BaseScreen {
             rows.add(new Row(4, src, null, null, src));
             addByAction(rows, src, sounds, false);
         }
-        rows.add(new Row(0, "Sons globaux (coupés partout)", null, null));
+        rows.add(new Row(0, Lang.t("Sons globaux (coupés partout)"), null, null));
         for (fr.rate.core.FishingSounds.Known k : fr.rate.core.FishingSounds.BASICS) {
             long n = Sounds.book == null || Sounds.book.get(k.id()) == null ? 0 : Sounds.book.get(k.id()).count;
-            rows.add(new Row(1, k.label(), k.id(), n > 0 ? "×" + n : "pas entendu"));
+            rows.add(new Row(1, k.label(), k.id(), n > 0 ? "×" + n : Lang.t("pas entendu")));
             listed.add(k.id());
         }
         List<String> notFished = new ArrayList<>();
@@ -199,22 +200,22 @@ public class SoundScreen extends BaseScreen {
             }
             boolean fished = act != null && RateScreen.hasData(act);
             if (block.isEmpty() && !fished) {
-                notFished.add(l.name);
+                notFished.add(Lang.t(l.name));
                 continue;
             }
-            rows.add(new Row(0, "Sea creatures · " + l.name, null, null));
+            rows.add(new Row(0, "Sea creatures · " + Lang.t(l.name), null, null));
             rows.addAll(block);
-            if (!unheard.isEmpty()) rows.add(new Row(3, "Pas encore entendues : " + String.join(", ", unheard), null, null));
+            if (!unheard.isEmpty()) rows.add(new Row(3, Lang.t("Pas encore entendues : ") + String.join(", ", unheard), null, null));
         }
         if (Sounds.book != null) {
             List<String> others = new ArrayList<>();
             for (String id : Sounds.book.heardIn("Fishing")) if (!listed.contains(id)) others.add(id);
             if (!others.isEmpty()) {
-                rows.add(new Row(0, "Autres sons entendus en pêchant", null, null));
+                rows.add(new Row(0, Lang.t("Autres sons entendus en pêchant"), null, null));
                 for (String id : others) rows.add(new Row(1, Sounds.label(id), id, "×" + Sounds.book.get(id).count));
             }
         }
-        if (!notFished.isEmpty()) rows.add(new Row(3, "Pas encore pêché : " + String.join(", ", notFished), null, null));
+        if (!notFished.isEmpty()) rows.add(new Row(3, Lang.t("Pas encore pêché : ") + String.join(", ", notFished), null, null));
         return rows;
     }
 
@@ -225,7 +226,7 @@ public class SoundScreen extends BaseScreen {
         for (String id : sounds) byAction.get(fr.rate.core.SoundActions.actionOf(id, creature)).add(id);
         for (java.util.Map.Entry<String, List<String>> e : byAction.entrySet()) {
             if (e.getValue().isEmpty()) continue;
-            String action = creature && e.getKey().equals("Dégâts") ? "Blessée" : e.getKey();
+            String action = creature && e.getKey().equals("Dégâts") ? Lang.t("Blessée") : e.getKey();
             rows.add(new Row(5, action, String.join("\n", e.getValue()), null, source));
             for (String id : e.getValue()) {
                 long n = Sounds.book.get(id).sources.getOrDefault(source, 0L);
@@ -242,18 +243,18 @@ public class SoundScreen extends BaseScreen {
         // pendant une recherche, tout est déplié pour voir les résultats
         List<Row> rows = q.isEmpty() ? collapse(filtered) : filtered;
         int barW = w - 12 - 152;
-        searchBar(g, x + 6, y + 6, barW, "Chercher : créature, lieu, son (zombie, splash, Hub…)");
+        searchBar(g, x + 6, y + 6, barW, Lang.t("Chercher : créature, lieu, son (zombie, splash, Hub…)"));
         if (!q.isEmpty()) { // actions groupées sur les résultats
-            ui.button(x + w - 152, y + 6, 72, 16, "Tout couper", false, () -> bulk(filtered, true));
-            ui.button(x + w - 77, y + 6, 71, 16, "Tout activer", false, () -> bulk(filtered, false));
+            ui.button(x + w - 152, y + 6, 72, 16, Lang.t("Tout couper"), false, () -> bulk(filtered, true));
+            ui.button(x + w - 77, y + 6, 71, 16, Lang.t("Tout activer"), false, () -> bulk(filtered, false));
         } else {
-            ui.button(x + w - 152, y + 6, 72, 16, "Tout déplier", false, () -> setAllOpen(all, true));
-            ui.button(x + w - 77, y + 6, 71, 16, "Tout replier", false, () -> setAllOpen(all, false));
+            ui.button(x + w - 152, y + 6, 72, 16, Lang.t("Tout déplier"), false, () -> setAllOpen(all, true));
+            ui.button(x + w - 77, y + 6, 71, 16, Lang.t("Tout replier"), false, () -> setAllOpen(all, false));
         }
         if (q.isEmpty()) {
-            g.text(font, Ui.ellipsis(font, "§8Les sons des sea creatures s'ajoutent tout seuls quand tu les entends en pêchant.", w - 16), x + 8, y + 26, Ui.FAINT, false);
+            g.text(font, Ui.ellipsis(font, Lang.t("§8Les sons des sea creatures s'ajoutent tout seuls quand tu les entends en pêchant."), w - 16), x + 8, y + 26, Ui.FAINT, false);
         } else if (rows.isEmpty()) {
-            g.text(font, "Aucun son ne correspond à « " + search.trim() + " »", x + 8, y + 28, Ui.FAINT, false);
+            g.text(font, Lang.t("Aucun son ne correspond à « ") + search.trim() + " »", x + 8, y + 28, Ui.FAINT, false);
         }
         listX = x;
         listY = y + 38;
@@ -363,7 +364,7 @@ public class SoundScreen extends BaseScreen {
             editRule(r.id(), r.scope()).mode = mute ? "MUTE" : "NORMAL";
             n++;
         }
-        toast(n + " son(s) " + (mute ? "coupé(s)" : "réactivé(s)"));
+        toast(n + Lang.t(" son(s) ") + (mute ? Lang.t("coupé(s)") : Lang.t("réactivé(s)")));
     }
 
     /** Titre d'une source (créature, ta canne) avec l'interrupteur « tous ses sons ». */
@@ -372,7 +373,7 @@ public class SoundScreen extends BaseScreen {
         boolean off = Boolean.TRUE.equals(cfg().mutedSources.get(source));
         if (ui.hover(x + 3, ry, w - 160, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
         g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 10, ry + 3, off ? Ui.MUTED : color, false);
-        g.text(font, off ? "§ctous ses sons coupés" : "§8tous ses sons", x + w - 40 - font.width(off ? "tous ses sons coupés" : "tous ses sons"), ry + 3, Ui.FAINT, false);
+        g.text(font, off ? Lang.t("§ctous ses sons coupés") : Lang.t("§8tous ses sons"), x + w - 40 - font.width(off ? Lang.t("tous ses sons coupés") : Lang.t("tous ses sons")), ry + 3, Ui.FAINT, false);
         ui.toggle(x + w - 34, ry, 26, "", !off, () -> {
             if (off) cfg().mutedSources.remove(source);
             else cfg().mutedSources.put(source, true);
@@ -389,7 +390,7 @@ public class SoundScreen extends BaseScreen {
         }
         if (ui.hover(x + 3, ry, w - 100, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
         g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 22, ry + 3, allMuted ? Ui.MUTED : 0xFFC8D0E0, false);
-        String count = "§8" + ids.length + " son" + (ids.length > 1 ? "s" : "");
+        String count = "§8" + ids.length + Lang.t(" son") + (ids.length > 1 ? "s" : "");
         g.text(font, count, x + w - 40 - font.width(count), ry + 3, Ui.FAINT, false);
         final boolean muteAll = !allMuted;
         ui.toggle(x + w - 34, ry, 26, "", !allMuted, () -> {
@@ -447,7 +448,7 @@ public class SoundScreen extends BaseScreen {
     private void drawAlerts(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         Ui.card(g, x, y, w, h);
         String q = search.trim().toLowerCase(Locale.ROOT);
-        searchBar(g, x + 6, y + 6, w - 12, "Chercher une alerte (double hook, mythique, boss…)");
+        searchBar(g, x + 6, y + 6, w - 12, Lang.t("Chercher une alerte (double hook, mythique, boss…)"));
         listX = x;
         listY = y + 26;
         listW = w;
@@ -457,7 +458,7 @@ public class SoundScreen extends BaseScreen {
         String grp = null;
         for (Alerts.Def d : Alerts.ALL) {
             RateConfig.Alert al = Alerts.of(cfg(), d.key());
-            if (!q.isEmpty() && !matches(q, d.label(), d.group(), d.key(), al.sound)) continue;
+            if (!q.isEmpty() && !matches(q, d.label(), Lang.t(d.label()), d.group(), d.key(), al.sound)) continue;
             if (!d.group().equals(grp)) rows.add(grp = d.group());
             rows.add(d);
         }
@@ -493,14 +494,14 @@ public class SoundScreen extends BaseScreen {
         Alerts.Def d = Alerts.def(selAlert);
         if (d == null) return;
         RateConfig.Alert a = Alerts.of(cfg(), d.key());
-        g.text(font, "§l" + d.label(), x + 8, y + 6, Ui.TEXT, false);
-        g.text(font, d.group(), x + 12 + font.width("§l" + d.label()), y + 6, Ui.FAINT, false);
+        g.text(font, "§l" + Lang.t(d.label()), x + 8, y + 6, Ui.TEXT, false);
+        g.text(font, Lang.t(d.group()), x + 12 + font.width("§l" + Lang.t(d.label())), y + 6, Ui.FAINT, false);
         int ry = y + 20;
-        ui.toggle(x + 8, ry, w - 16, "Alerte activée", a.enabled, () -> a.enabled = !a.enabled);
+        ui.toggle(x + 8, ry, w - 16, Lang.t("Alerte activée"), a.enabled, () -> a.enabled = !a.enabled);
         ry += 18;
         ry = volumePitch(g, x, ry, w, () -> a.volume, v -> a.volume = v, () -> a.pitch, p -> a.pitch = p);
-        ui.button(x + 8, ry, 90, 15, "▶ Tester", false, () -> Sounds.play(a.sound, a.volume, a.pitch));
-        g.text(font, "§7Son : §f" + Ui.ellipsis(font, Sounds.label(a.sound), w - 150), x + 104, ry + 4, Ui.TEXT, false);
+        ui.button(x + 8, ry, 90, 15, Lang.t("▶ Tester"), false, () -> Sounds.play(a.sound, a.volume, a.pitch));
+        g.text(font, Lang.t("§7Son : §f") + Ui.ellipsis(font, Sounds.label(a.sound), w - 150), x + 104, ry + 4, Ui.TEXT, false);
         ry += 20;
         chooser(g, x, ry, w, y + h - ry, a.sound, s -> a.sound = s);
     }
@@ -510,12 +511,12 @@ public class SoundScreen extends BaseScreen {
     private void drawGameSounds(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         Ui.card(g, x, y, w, h);
         // recherche
-        searchBar(g, x + 6, y + 6, w - 12, "Rechercher un son ou un lieu…");
+        searchBar(g, x + 6, y + 6, w - 12, Lang.t("Rechercher un son ou un lieu…"));
 
         // derniers sons entendus
         int ry = y + 28;
-        g.text(font, "Derniers sons :", x + 8, ry, Ui.FAINT, false);
-        int cx = x + 12 + font.width("Derniers sons :");
+        g.text(font, Lang.t("Derniers sons :"), x + 8, ry, Ui.FAINT, false);
+        int cx = x + 12 + font.width(Lang.t("Derniers sons :"));
         if (Sounds.book != null) {
             for (SoundBook.Recent r : Sounds.book.recent(6)) {
                 String lab = Ui.ellipsis(font, Sounds.label(r.id()), 110);
@@ -545,7 +546,7 @@ public class SoundScreen extends BaseScreen {
         listH = y + h - 4 - ry;
         int rowH = 14;
         if (shown.isEmpty()) {
-            g.text(font, ids.isEmpty() ? "Joue un peu : chaque son entendu apparaîtra ici." : "Aucun son ne correspond.", x + 8, ry + 6, Ui.FAINT, false);
+            g.text(font, ids.isEmpty() ? Lang.t("Joue un peu : chaque son entendu apparaîtra ici.") : Lang.t("Aucun son ne correspond."), x + 8, ry + 6, Ui.FAINT, false);
             return;
         }
         int visible = Math.max(1, listH / rowH);
@@ -581,10 +582,10 @@ public class SoundScreen extends BaseScreen {
     private void editSound(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
         if (selSound == null || Sounds.book == null) {
-            g.text(font, "Choisis un son à gauche.", x + 8, y + 8, Ui.FAINT, false);
-            g.text(font, "§8Astuce : fais l'action en jeu, puis prends-le", x + 8, y + 22, Ui.FAINT, false);
-            g.text(font, "§8dans « Derniers sons ».", x + 8, y + 32, Ui.FAINT, false);
-            g.text(font, "§8● normal  §c● coupé  §6● remplacé  §b● volume/hauteur", x + 8, y + 50, Ui.FAINT, false);
+            g.text(font, Lang.t("Choisis un son à gauche."), x + 8, y + 8, Ui.FAINT, false);
+            g.text(font, Lang.t("§8Astuce : fais l'action en jeu, puis prends-le"), x + 8, y + 22, Ui.FAINT, false);
+            g.text(font, Lang.t("§8dans « Derniers sons »."), x + 8, y + 32, Ui.FAINT, false);
+            g.text(font, Lang.t("§8● normal  §c● coupé  §6● remplacé  §b● volume/hauteur"), x + 8, y + 50, Ui.FAINT, false);
             return;
         }
         SoundBook.Seen s = Sounds.book.get(selSound);
@@ -593,22 +594,22 @@ public class SoundScreen extends BaseScreen {
         final String scope = selScope;
         RateConfig.SoundRule r = editRule(selSound, scope);
         String known = fr.rate.core.FishingSounds.labelOf(selSound);
-        String title = "§l" + (known != null ? known : Sounds.label(selSound)) + (scope != null ? " §r§6· seulement " + scope : " §r§8· partout");
+        String title = "§l" + (known != null ? Lang.t(known) : Sounds.label(selSound)) + (scope != null ? Lang.t(" §r§6· seulement ") + scope : Lang.t(" §r§8· partout"));
         g.text(font, Ui.ellipsis(font, title, w - 16), x + 8, y + 6, Ui.TEXT, false);
-        String info = s.count == 0 ? "§8" + Sounds.label(selSound) + " · pas encore entendu"
-                : "§8" + (known != null ? Sounds.label(selSound) + " · " : "") + (s.category == null ? "?" : s.category) + " · entendu " + s.count
-                + " fois · dernier " + fr.rate.core.Stats.date(s.last).substring(6);
+        String info = s.count == 0 ? "§8" + Sounds.label(selSound) + Lang.t(" · pas encore entendu")
+                : "§8" + (known != null ? Sounds.label(selSound) + " · " : "") + (s.category == null ? "?" : s.category) + Lang.t(" · entendu ") + s.count
+                + Lang.t(" fois · dernier ") + fr.rate.core.Stats.date(s.last).substring(6);
         g.text(font, Ui.ellipsis(font, info, w - 16), x + 8, y + 17, Ui.FAINT, false);
         int ry = y + 30;
         if (s.sources != null && !s.sources.isEmpty()) {
             List<Map.Entry<String, Long>> src = new ArrayList<>(s.sources.entrySet());
             src.sort((p, o) -> Long.compare(o.getValue(), p.getValue()));
-            StringBuilder sb = new StringBuilder("§7Fait par : ");
+            StringBuilder sb = new StringBuilder(Lang.t("§7Fait par : "));
             for (int i = 0; i < Math.min(4, src.size()); i++) sb.append(i > 0 ? "§7, " : "").append("§f").append(src.get(i).getKey()).append(" §8×").append(src.get(i).getValue());
             g.text(font, Ui.ellipsis(font, sb.toString(), w - 16), x + 8, ry, Ui.TEXT, false);
             ry += 12;
         }
-        g.text(font, "Où :", x + 8, ry, Ui.MUTED, false);
+        g.text(font, Lang.t("Où :"), x + 8, ry, Ui.MUTED, false);
         int wx = x + 30;
         List<Map.Entry<String, Long>> places = new ArrayList<>(s.where.entrySet());
         places.sort((p, o) -> Long.compare(o.getValue(), p.getValue()));
@@ -622,7 +623,7 @@ public class SoundScreen extends BaseScreen {
 
         String[] modes = {"NORMAL", "MUTE", "REPLACE"};
         int msel = Math.max(0, java.util.Arrays.asList(modes).indexOf(r.mode));
-        ui.segmented(x + 8, ry, Math.min(w - 16, 240), new String[]{"Normal", "Couper", "Remplacer"}, msel, i -> {
+        ui.segmented(x + 8, ry, Math.min(w - 16, 240), new String[]{"Normal", Lang.t("Couper"), Lang.t("Remplacer")}, msel, i -> {
             r.mode = modes[i];
             if (i == 2 && r.sound == null) r.sound = Alerts.PRESETS.get(0);
         });
@@ -631,23 +632,23 @@ public class SoundScreen extends BaseScreen {
             ry = volumePitch(g, x, ry, w, () -> r.volume, v -> r.volume = v, () -> r.pitch, p -> r.pitch = p);
         }
         ui.button(x + 8, ry, 90, 15, "▶ Original", false, () -> Sounds.play(selSound, 100, 100));
-        ui.button(x + 102, ry, 90, 15, "▶ Résultat", false, () -> {
+        ui.button(x + 102, ry, 90, 15, Lang.t("▶ Résultat"), false, () -> {
             if ("MUTE".equals(r.mode)) return;
             Sounds.play("REPLACE".equals(r.mode) ? r.sound : selSound, r.volume, r.pitch);
         });
-        ui.button(x + w - 70, ry, 62, 15, "Réinitialiser", false, () -> {
+        ui.button(x + w - 70, ry, 62, 15, Lang.t("Réinitialiser"), false, () -> {
             if (scope == null) cfg().soundRules.remove(selSound);
             else cfg().sourceRules.remove(scope + "|" + selSound);
         });
         ry += 20;
         if ("REPLACE".equals(r.mode)) {
-            g.text(font, "§7Remplacé par : §f" + Ui.ellipsis(font, Sounds.label(r.sound), w - 110), x + 8, ry, Ui.TEXT, false);
+            g.text(font, Lang.t("§7Remplacé par : §f") + Ui.ellipsis(font, Sounds.label(r.sound), w - 110), x + 8, ry, Ui.TEXT, false);
             ry += 12;
             chooser(g, x, ry, w, y + h - ry, r.sound, snd -> r.sound = snd);
         } else if ("MUTE".equals(r.mode)) {
-            g.text(font, "§cCe son ne sera plus joué.", x + 8, ry, Ui.BAD, false);
+            g.text(font, Lang.t("§cCe son ne sera plus joué."), x + 8, ry, Ui.BAD, false);
         } else if (r.volume != 100 || r.pitch != 100) {
-            g.text(font, "§8Le son réglé est joué sans position (comme un son d'interface).", x + 8, ry, Ui.FAINT, false);
+            g.text(font, Lang.t("§8Le son réglé est joué sans position (comme un son d'interface)."), x + 8, ry, Ui.FAINT, false);
         }
     }
 
@@ -661,7 +662,7 @@ public class SoundScreen extends BaseScreen {
         g.text(font, v, x + w / 2 - 30 - font.width(v) / 2, y + 4, Ui.TEXT, false);
         ui.icon(x + w / 2 - 16, y, "+", () -> setVol.accept(Math.min(200, vol.getAsInt() + 10)));
         int px = x + w / 2 + 6;
-        g.text(font, "Hauteur", px, y + 4, Ui.TEXT, false);
+        g.text(font, Lang.t("Hauteur"), px, y + 4, Ui.TEXT, false);
         String p = pitch.getAsInt() + " %";
         ui.icon(x + w - 76, y, "−", () -> setPitch.accept(Math.max(50, pitch.getAsInt() - 10)));
         g.text(font, p, x + w - 46 - font.width(p) / 2, y + 4, Ui.TEXT, false);
@@ -672,7 +673,7 @@ public class SoundScreen extends BaseScreen {
     /** Liste des sons à choisir : sons Minecraft, fichiers importés, sons déjà entendus en jeu. */
     private void chooser(GuiGraphicsExtractor g, int x, int y, int w, int h, String current, java.util.function.Consumer<String> pick) {
         if (h < 40) return;
-        ui.segmented(x + 8, y, w - 16, new String[]{"Minecraft", "Mes fichiers", "Entendus"}, chooserTab, i -> {
+        ui.segmented(x + 8, y, w - 16, new String[]{"Minecraft", Lang.t("Mes fichiers"), Lang.t("Entendus")}, chooserTab, i -> {
             chooserTab = i;
             chooserScroll = 0;
         });
@@ -683,18 +684,18 @@ public class SoundScreen extends BaseScreen {
             default -> Alerts.PRESETS;
         };
         if (chooserTab == 1) {
-            ui.button(x + 8, ly, 110, 14, "Ouvrir le dossier", false, () -> {
-                if (!Sounds.openFolder()) toast("Dossier : config/rate/sounds");
+            ui.button(x + 8, ly, 110, 14, Lang.t("Ouvrir le dossier"), false, () -> {
+                if (!Sounds.openFolder()) toast(Lang.t("Dossier : config/rate/sounds"));
             });
-            ui.button(x + 122, ly, 70, 14, "Recharger", false, () -> {
+            ui.button(x + 122, ly, 70, 14, Lang.t("Recharger"), false, () -> {
                 files = Sounds.files();
                 FilePlayer.clearCache();
-                toast(files.size() + " fichier(s) trouvé(s)");
+                toast(files.size() + Lang.t(" fichier(s) trouvé(s)"));
             });
             ly += 18;
             if (options.isEmpty()) {
-                g.text(font, "§8Mets des fichiers .ogg ou .wav dans", x + 8, ly + 2, Ui.FAINT, false);
-                g.text(font, "§8config/rate/sounds puis « Recharger ».", x + 8, ly + 12, Ui.FAINT, false);
+                g.text(font, Lang.t("§8Mets des fichiers .ogg ou .wav dans"), x + 8, ly + 2, Ui.FAINT, false);
+                g.text(font, Lang.t("§8config/rate/sounds puis « Recharger »."), x + 8, ly + 12, Ui.FAINT, false);
                 return;
             }
         }

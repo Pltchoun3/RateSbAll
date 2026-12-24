@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
@@ -140,9 +141,9 @@ final class CastDetector {
         int used = STOCK.update(bait, rem, mc.gui.screen() != null, now);
         if (used > 0) {
             RateMod.tracker.onBaitUsed(now, bait, used);
-            DropLog.write("APPÂT consommé : " + used + "x " + bait + " (reste " + rem + ")");
+            DropLog.write("APPÂT consommé : " + used + "x " + bait + Lang.t(" (reste ") + rem + ")");
         }
-        fr.rate.core.Stats.baitLine = bait == null ? null : bait + (rem >= 0 ? " · reste " + rem : "");
+        fr.rate.core.Stats.baitLine = bait == null ? null : bait + (rem >= 0 ? Lang.t(" · reste ") + rem : "");
     }
 
     private static boolean biteNear(Minecraft mc, Object hookEntity) {

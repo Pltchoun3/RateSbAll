@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
 import fr.rate.core.Stats;
@@ -50,6 +51,11 @@ public final class RateHud {
         int[] max = new int[8];
         int n = 0, free = 0;
         for (String l : lines) {
+            int right = l.indexOf(Stats.RIGHT);
+            if (right >= 0) {
+                free = Math.max(free, textWidth(font, l.substring(0, right)) + 8 + textWidth(font, l.substring(right + 1)));
+                continue;
+            }
             String[] c = l.split(String.valueOf(Stats.COL), -1);
             if (c.length == 1) { // titre ou texte seul : n'élargit pas les colonnes
                 free = Math.max(free, textWidth(font, l));
@@ -206,6 +212,30 @@ public final class RateHud {
     /** Pause et remise à zéro de chaque colonne. */
     static final fr.rate.core.PartView VIEW = new fr.rate.core.PartView();
 
+    /**
+     * Sessions affichées : en changeant de lieu de pêche, seul le dernier reste à l'écran. L'autre session n'est pas
+     * perdue, elle reprend si tu y retournes tout de suite, sinon elle se ferme toute seule.
+     */
+    static List<Session> shown() {
+        List<Session> out = new ArrayList<>();
+        Session fishing = null;
+        for (Session s : RateMod.tracker.openSessions()) {
+            if (fishing(s) && (fishing == null || s.lastEvent > fishing.lastEvent)) fishing = s;
+        }
+        for (Session s : RateMod.tracker.openSessions()) if (!fishing(s) || s == fishing) out.add(s);
+        return out;
+    }
+
+    private static boolean fishing(Session s) {
+        RateConfig.Activity a = RateMod.config.activity(s.activity);
+        return a != null && "fishing".equals(a.group);
+    }
+
+    /** Type de HUD d'une activité (son fond se règle à part) : diana, slayer ou fishing. */
+    static String type(RateConfig.Activity a) {
+        return a.group == null || a.group.isEmpty() ? a.id : a.group;
+    }
+
     /** Les boutons pause et reset ne valent que pour la session en cours. */
     static boolean sessionScope() {
         return "SESSION".equals(RateMod.config.hudScope);
@@ -218,11 +248,11 @@ public final class RateHud {
         List<Block> blocks = new ArrayList<>();
         if (preview && previewActivity != null && cfg.activity(previewActivity) != null) {
             RateConfig.Activity a = cfg.activity(previewActivity);
-            blocks.add(new Block(a, columns(a, previewData(a), cfg, "· aperçu", 0, 0)));
+            blocks.add(new Block(a, columns(a, previewData(a), cfg, Lang.t("· aperçu"), 0, 0)));
             return blocks;
         }
         long eventStart = eventStart();
-        for (Session s : RateMod.tracker.openSessions()) {
+        for (Session s : shown()) {
             RateConfig.Activity a = cfg.activity(s.activity);
             if (a == null) continue;
             Session data = part != null ? VIEW.view(part, s) : Stats.scoped(RateMod.history.of(s.activity), s, cfg.hudScope, eventStart);
@@ -232,7 +262,7 @@ public final class RateHud {
         // Rien en cours (pas de Diana, slayer ni pêche) : le HUD ne s'affiche pas, quelle que soit la portée.
         if (blocks.isEmpty() && preview && !cfg.activities.isEmpty()) {
             RateConfig.Activity a = cfg.activities.get(0);
-            blocks.add(new Block(a, columns(a, previewData(a), cfg, "· aperçu", 0, 0)));
+            blocks.add(new Block(a, columns(a, previewData(a), cfg, Lang.t("· aperçu"), 0, 0)));
         }
         return blocks;
     }
@@ -247,7 +277,7 @@ public final class RateHud {
         if (out.isEmpty()) {
             List<String> keys = new ArrayList<>();
             keys.add(null);
-            out.add(new Stats.Column("§e§l" + HudLines.partName(part) + (VIEW.paused(part) ? " §c§lPAUSE" : ""), List.of("§8rien pour l'instant"), part, keys));
+            out.add(new Stats.Column("§e§l" + HudLines.partName(part) + (VIEW.paused(part) ? " §c§lPAUSE" : ""), List.of(Lang.t("§8rien pour l'instant")), part, keys));
         }
         return out;
     }
@@ -292,35 +322,46 @@ public final class RateHud {
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(scale, scale);
-        switch (style) {
-            case "TEXT" -> {
-                if (forceBackground) g.fill(0, 0, layout.w(), layout.h(), 0x40121620);
-            }
-            case "LIST" -> g.fill(0, 0, layout.w(), layout.h(), 0x78000000);
-            case "COMPACT" -> fr.rate.ui.Ui.round(g, 0, 0, layout.w(), layout.h(), cfg.hudBackground || forceBackground ? 0xB0121620 : 0x50121620);
-            default -> {
-                if (cfg.hudBackground || forceBackground) {
-                    fr.rate.ui.Ui.round(g, 0, 0, layout.w(), layout.h(), cfg.hudBackground ? 0xC8121620 : 0x50121620);
-                    fr.rate.ui.Ui.outline(g, 0, 0, layout.w(), layout.h(), cfg.hudBackground ? 0xFF2A3142 : 0x602A3142);
-                }
-            }
+        String type = layout.pieces().isEmpty() ? "diana" : type(layout.pieces().get(0).activity());
+        boolean bg = cfg.hudBackground(type) && !("TEXT".equals(style) && cfg.hudLook(type).background == null);
+        boolean red = Afk.on() && !bg; // pas de fond à colorer : c'est le texte qui passe au rouge
+        if (bg) {
+            boolean list = "LIST".equals(style);
+            int alpha = cfg.hudOpacity(type, list ? 47 : "COMPACT".equals(style) ? 69 : 78) * 255 / 100;
+            int color = Afk.background(alpha << 24 | (list ? 0 : 0x121620));
+            if (list) g.fill(0, 0, layout.w(), layout.h(), color);
+            else fr.rate.ui.Ui.round(g, 0, 0, layout.w(), layout.h(), color);
+            if ("CARDS".equals(style)) fr.rate.ui.Ui.outline(g, 0, 0, layout.w(), layout.h(), Afk.background(Math.min(255, alpha + 55) << 24 | 0x2A3142));
+        } else if (forceBackground) {
+            g.fill(0, 0, layout.w(), layout.h(), 0x20FFFFFF); // éditeur : la zone reste visible
         }
         if ("CARDS".equals(style)) { // filet doré sous les titres
             for (Piece p : layout.pieces()) {
-                int tw = p.width();
-                g.fill(p.dx(), p.dy() + lineH - 1, p.dx() + tw, p.dy() + lineH, 0x60FFB020);
+                g.fill(p.dx(), p.dy() + lineH - 1, p.dx() + p.width(), p.dy() + lineH, red ? 0x60FF5555 : 0x60FFB020);
             }
         }
         for (Piece p : layout.pieces()) {
             for (int i = 0; i < p.lines().size(); i++) {
-                String[] c = p.lines().get(i).split(String.valueOf(Stats.COL), -1);
-                int ty = p.dy() + i * lineH;
-                g.text(font, c[0], p.dx(), ty, 0xFFFFFFFF, true);
+                String line = Afk.text(p.lines().get(i), red);
+                int ty = p.dy() + i * lineH, white = red ? Afk.TEXT : 0xFFFFFFFF, right = line.indexOf(Stats.RIGHT);
+                if (right >= 0) { // le chrono, tout à droite, en gras et brillant
+                    String time = line.substring(right + 1);
+                    line = line.substring(0, right);
+                    g.text(font, time, layout.w() - PAD - textWidth(font, time), ty, red ? Afk.TEXT : shine(), true);
+                }
+                String[] c = line.split(String.valueOf(Stats.COL), -1);
+                g.text(font, c[0], p.dx(), ty, white, true);
                 for (int k = 1; k < c.length; k++) { // chiffres alignés à droite de leur colonne
-                    if (!c[k].isEmpty()) g.text(font, c[k], p.dx() + p.cols()[k - 1] - font.width(c[k]), ty, 0xFFFFFFFF, true);
+                    if (!c[k].isEmpty()) g.text(font, c[k], p.dx() + p.cols()[k - 1] - font.width(c[k]), ty, white, true);
                 }
             }
         }
         g.pose().popMatrix();
+    }
+
+    /** Doré qui s'éclaircit doucement, toutes les 2 secondes. */
+    private static int shine() {
+        double f = 0.5 + 0.5 * Math.sin(System.currentTimeMillis() % 2000 / 2000.0 * 2 * Math.PI);
+        return 0xFFFF0000 | (int) (0xD0 + (0xFF - 0xD0) * f) << 8 | (int) (0x40 + (0xE0 - 0x40) * f);
     }
 }

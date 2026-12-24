@@ -1,5 +1,6 @@
 package fr.rate.ui;
 
+import fr.rate.core.Lang;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -125,6 +126,7 @@ public final class Ui {
     }
 
     public static String ellipsis(Font font, String s, int maxW) {
+        s = Lang.t(s); // libellés constants (listes, catégories…) : traduits ici
         if (font.width(s) <= maxW) return s;
         String t = s;
         while (t.length() > 1 && font.width(t + "…") > maxW) t = t.substring(0, t.length() - 1);

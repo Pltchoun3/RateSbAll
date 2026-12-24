@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.FishingData;
 import fr.rate.core.Session;
 import fr.rate.ui.BaseScreen;
@@ -29,7 +30,7 @@ public class FishingMessagesScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· pêche : messages du chat";
+        return Lang.t("§7· pêche : messages du chat");
     }
 
     /** Créatures éteintes dans la liste. */
@@ -38,7 +39,7 @@ public class FishingMessagesScreen extends BaseScreen {
     }
 
     protected String help() {
-        return "Allumé = affiché dans le chat, éteint = caché (toujours compté)";
+        return Lang.t("Allumé = affiché dans le chat, éteint = caché (toujours compté)");
     }
 
     /** Réglages au-dessus de la liste. @return hauteur prise */
@@ -60,9 +61,9 @@ public class FishingMessagesScreen extends BaseScreen {
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         Set<String> hidden = hidden();
-        ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
+        ui.button(x, y, 52, 16, Lang.t("◀ Retour"), false, this::onClose);
         g.text(font, Ui.ellipsis(font, help(), w - 190), x + 60, y + 4, Ui.MUTED, false);
-        String n = hidden.isEmpty() ? "" : hidden.size() + " caché(s) en tout";
+        String n = hidden.isEmpty() ? "" : hidden.size() + Lang.t(" caché(s) en tout");
         Ui.right(g, font, n, x + w, y + 4, Ui.ACCENT);
 
         // lieux, sur deux rangées
@@ -77,9 +78,9 @@ public class FishingMessagesScreen extends BaseScreen {
 
         int by = ty + 40;
         List<FishingData.Creature> list = cur.creatures;
-        ui.button(x, by, 90, 16, "Tout afficher", false, () -> { for (FishingData.Creature c : list) hidden.remove(c.name); });
-        ui.button(x + 94, by, 80, 16, "Tout cacher", false, () -> { for (FishingData.Creature c : list) hidden.add(c.name); });
-        ui.button(x + 178, by, 210, 16, "Cacher communes et peu communes", false, () -> {
+        ui.button(x, by, 90, 16, Lang.t("Tout afficher"), false, () -> { for (FishingData.Creature c : list) hidden.remove(c.name); });
+        ui.button(x + 94, by, 80, 16, Lang.t("Tout cacher"), false, () -> { for (FishingData.Creature c : list) hidden.add(c.name); });
+        ui.button(x + 178, by, 210, 16, Lang.t("Cacher communes et peu communes"), false, () -> {
             for (FishingData.Creature c : list) if ("COMMON".equals(c.rarity) || "UNCOMMON".equals(c.rarity)) hidden.add(c.name);
         });
 

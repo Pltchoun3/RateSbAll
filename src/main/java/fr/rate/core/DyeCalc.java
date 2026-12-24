@@ -131,7 +131,7 @@ public final class DyeCalc {
     /** "3j 4h", "5h12", "47min". */
     public static String hoursText(double h) {
         if (Double.isInfinite(h) || Double.isNaN(h)) return "—";
-        if (h >= 48) return String.format(java.util.Locale.ROOT, "%dj %dh", (long) (h / 24), Math.round(h % 24));
+        if (h >= 48) return String.format(java.util.Locale.ROOT, Lang.t("%dj %dh"), (long) (h / 24), Math.round(h % 24));
         if (h >= 1) return String.format(java.util.Locale.ROOT, "%dh%02d", (long) h, Math.round((h % 1) * 60) % 60);
         return Math.max(1, Math.round(h * 60)) + "min";
     }

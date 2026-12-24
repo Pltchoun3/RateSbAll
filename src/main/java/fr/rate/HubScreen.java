@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.HtmlExporter;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
@@ -22,6 +23,26 @@ public class HubScreen extends BaseScreen {
     @Override
     protected String heading() {
         return "§7· menu";
+    }
+
+    /** Version, GitHub, Discord et réglages. */
+    @Override
+    protected void titleBar(GuiGraphicsExtractor g, int right) {
+        int x = right - 16;
+        ui.button(x, py + 5, 16, 14, "⚙", false, () -> minecraft.gui.setScreen(new SettingsScreen(this)));
+        for (Logo l : new Logo[]{Logo.DISCORD, Logo.GITHUB}) {
+            String name = l == Logo.GITHUB ? "GitHub" : "Discord", url = l == Logo.GITHUB ? Links.GITHUB : Links.DISCORD;
+            int w = font.width(name) + 23;
+            x -= w + 3;
+            ui.button(x, py + 5, w, 14, "", false, () -> Links.open(url));
+            l.draw(g, x + 4, py + 6, 12);
+            g.text(font, name, x + 19, py + 8, ui.hover(x, py + 5, w, 14) ? 0xFFFFFFFF : Ui.TEXT, false);
+        }
+        String v = Updates.label();
+        int vw = font.width(v);
+        if (x - vw - 8 < px + 90) return;
+        g.text(font, v, x - vw - 8, py + 8, Ui.TEXT, false);
+        if (Updates.outdated()) ui.area(x - vw - 10, py + 5, vw + 4, 14, () -> Links.open(Links.RELEASES));
     }
 
     /** Sessions (historique + en cours) de toutes les activités d'un groupe ou d'une activité. */
@@ -56,7 +77,7 @@ public class HubScreen extends BaseScreen {
             bigCard(g, x, cy, cw, ch, "Diana", "Griffin Feather", 0xFFB78CFF, new String[]{
                     t.get("burrows") + " burrows · " + t.get("mobs") + " mobs",
                     Stats.duration(t.activeMs) + " · " + Stats.fmt(Stats.perHour(t, "burrows")) + " burrows/h",
-                    Ui.money(Stats.profit(t, RateMod.prices)) + " §7de profit"},
+                    Ui.money(Stats.profit(t, RateMod.prices)) + Lang.t(" §7de profit")},
                     true, mouseX, mouseY, () -> minecraft.gui.setScreen(new RateScreen("diana", this)));
         }
         List<RateConfig.Activity> slayers = group("slayer");
@@ -64,9 +85,9 @@ public class HubScreen extends BaseScreen {
         int active = 0;
         for (RateConfig.Activity a : slayers) if (RateScreen.hasData(a)) active++;
         bigCard(g, x + cw + gap, cy, cw, ch, "Slayer", "Wolf Tooth", 0xFFFF6B6B, new String[]{
-                st.get("bosses") + " boss · " + active + " slayer" + (active > 1 ? "s" : ""),
+                st.get("bosses") + Lang.t(" boss · ") + active + " slayer" + (active > 1 ? "s" : ""),
                 Stats.duration(st.activeMs) + " · " + Stats.fmt(Stats.perHour(st, "bosses")) + " boss/h",
-                Ui.money(grossNet(slayers)) + " §7de profit net"},
+                Ui.money(grossNet(slayers)) + Lang.t(" §7de profit net")},
                 true, mouseX, mouseY, () -> minecraft.gui.setScreen(new GroupMenuScreen(this, "slayer")));
         List<RateConfig.Activity> spots = group("fishing");
         Session ft = Stats.total(sessionsOf(spots), "fishing");
@@ -74,10 +95,10 @@ public class HubScreen extends BaseScreen {
         for (RateConfig.Activity a : spots) if (RateScreen.hasData(a)) places++;
         double cpc = Stats.castsPerCatch(ft);
         bigCard(g, x + (cw + gap) * 2, cy, cw, ch, "Fishing", "Fishing Rod", 0xFF5CD7FF, new String[]{
-                ft.get("spawned") + " sea creatures · " + places + " lieu" + (places > 1 ? "x" : ""),
+                ft.get("spawned") + " sea creatures · " + places + Lang.t(" lieu") + (places > 1 ? "x" : ""),
                 Stats.duration(ft.activeMs) + " · " + Stats.fmt(Stats.perHour(ft, "spawned")) + " SC/h"
-                        + (cpc > 0 ? String.format(java.util.Locale.ROOT, " · %.1f lancers/SC", cpc) : ""),
-                Ui.money(grossNet(spots)) + " §7de profit net"},
+                        + (cpc > 0 ? String.format(java.util.Locale.ROOT, Lang.t(" · %.1f lancers/SC"), cpc) : ""),
+                Ui.money(grossNet(spots)) + Lang.t(" §7de profit net")},
                 true, mouseX, mouseY, () -> minecraft.gui.setScreen(new GroupMenuScreen(this, "fishing")));
 
         // minions : nombre sur l'île, profit par jour (calcul Inferno / mesuré)
@@ -93,31 +114,31 @@ public class HubScreen extends BaseScreen {
             }
         }
         bigCard(g, x + (cw + gap) * 3, cy, cw, ch, "Minions", "Inferno Minion XI", 0xFFFFAA00, new String[]{
-                onIsland + " sur l'île · " + mc.size() + " type" + (mc.size() > 1 ? "s" : ""),
-                mAny ? "net " + Ui.money(mNet) + " §7/ jour" : "ouvre un minion pour le calculer",
-                "stats gardées par type"},
+                onIsland + Lang.t(" sur l'île · ") + mc.size() + " type" + (mc.size() > 1 ? "s" : ""),
+                mAny ? "net " + Ui.money(mNet) + Lang.t(" §7/ jour") : Lang.t("ouvre un minion pour le calculer"),
+                Lang.t("stats gardées par type")},
                 true, mouseX, mouseY, () -> minecraft.gui.setScreen(new MinionScreen(this)));
 
         record Tool(String label, String hint, String icon, int color, Runnable open) {}
         Tool[] tools = {
-                new Tool("Dyes", "chances, compteurs", "BRUSH", 0xE25822, () -> minecraft.gui.setScreen(new DyeScreen(this))),
-                new Tool("Prix des objets", "Bazaar, AH, manuel", "GOLD_INGOT", 0xFFD84A, () -> minecraft.gui.setScreen(new PricesScreen(this, "diana"))),
-                new Tool("Animations", "drops et roulette", "FIREWORK_ROCKET", 0xFF7BFF, () -> minecraft.gui.setScreen(new AnimationScreen(this))),
-                new Tool("Sons", "alertes, sons du jeu", "NOTE_BLOCK", 0x55FF55, () -> minecraft.gui.setScreen(new SoundScreen(this))),
-                new Tool("Éditer les HUD", "place, taille, lignes", "PAINTING", 0x5CD7FF, () -> minecraft.gui.setScreen(new HudEditorScreen(this))),
-                new Tool("Importer les logs", "anciennes sessions", "WRITABLE_BOOK", 0xB78CFF, () -> {
+                new Tool("Dyes", Lang.t("chances, compteurs"), "BRUSH", 0xE25822, () -> minecraft.gui.setScreen(new DyeScreen(this))),
+                new Tool(Lang.t("Prix des objets"), Lang.t("Bazaar, AH, manuel"), "GOLD_INGOT", 0xFFD84A, () -> minecraft.gui.setScreen(new PricesScreen(this, "diana"))),
+                new Tool("Animations", Lang.t("drops et roulette"), "FIREWORK_ROCKET", 0xFF7BFF, () -> minecraft.gui.setScreen(new AnimationScreen(this))),
+                new Tool(Lang.t("Sons"), Lang.t("alertes, sons du jeu"), "NOTE_BLOCK", 0x55FF55, () -> minecraft.gui.setScreen(new SoundScreen(this))),
+                new Tool(Lang.t("Éditer les HUD"), Lang.t("place, taille, lignes"), "PAINTING", 0x5CD7FF, () -> minecraft.gui.setScreen(new HudPickScreen(this))),
+                new Tool(Lang.t("Importer les logs"), Lang.t("anciennes sessions"), "WRITABLE_BOOK", 0xB78CFF, () -> {
                     RateMod.startImport();
-                    toast("Import lancé : le résultat arrive dans le chat");
+                    toast(Lang.t("Import lancé : le résultat arrive dans le chat"));
                 }),
-                new Tool("Exporter en HTML", "rapport à partager", "MAP", 0x9FD3C7, () -> {
+                new Tool(Lang.t("Exporter en HTML"), Lang.t("rapport à partager"), "MAP", 0x9FD3C7, () -> {
                     try {
                         Path out = HtmlExporter.export(RateMod.dir.resolve("rate-report.html"), RateMod.config, RateMod.history.all());
-                        toast("Rapport créé : config/rate/" + out.getFileName());
+                        toast(Lang.t("Rapport créé : config/rate/") + out.getFileName());
                     } catch (Exception e) {
-                        toast("§cExport impossible : " + e.getMessage());
+                        toast(Lang.t("§cExport impossible : ") + e.getMessage());
                     }
                 }),
-                new Tool("§cHard reset", "tout effacer", "TNT", 0xFF5555, () -> minecraft.gui.setScreen(new HardResetScreen(this)))};
+                new Tool("§cHard reset", Lang.t("tout effacer"), "TNT", 0xFF5555, () -> minecraft.gui.setScreen(new HardResetScreen(this)))};
         for (int i = 0; i < tools.length; i++) {
             Tool t = tools[i];
             tool(g, x + (i % 4) * (cw + gap), cy + ch + gap + (i / 4) * (toolH + gap), cw, toolH, t.label(), t.hint(), t.icon(), t.color(), mouseX, mouseY, t.open());

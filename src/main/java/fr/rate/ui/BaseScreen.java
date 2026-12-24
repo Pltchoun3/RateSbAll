@@ -29,6 +29,9 @@ public abstract class BaseScreen extends Screen {
     /** Titre affiché dans la barre du haut. */
     protected abstract String heading();
 
+    /** Boutons en plus dans la barre du haut, à gauche de {@code right}. */
+    protected void titleBar(GuiGraphicsExtractor g, int right) {}
+
     /** Petit message temporaire en bas du panneau. */
     protected void toast(String text) {
         toast = text;
@@ -56,6 +59,7 @@ public abstract class BaseScreen extends Screen {
         g.text(font, "§lRATE", px + 10, py + 8, Ui.ACCENT, true);
         g.text(font, heading(), px + 14 + font.width("§lRATE"), py + 8, Ui.TEXT, true);
         ui.button(px + pw - 22, py + 5, 16, 14, "✕", false, this::onClose);
+        titleBar(g, px + pw - 26);
         g.fill(px + 8, py + 22, px + pw - 8, py + 23, Ui.BORDER);
 
         draw(g, px + 10, py + 30, pw - 20, ph - 38, mouseX, mouseY);

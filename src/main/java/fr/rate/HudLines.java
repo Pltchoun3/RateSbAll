@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.Stats;
 import fr.rate.ui.Ui;
 import net.minecraft.client.gui.Font;
@@ -57,14 +58,14 @@ final class HudLines {
                     }
                     cross(g, cx + (CROSS_W - 5) / 2, y0 + (y1 - y0 - 5) / 2, over ? 0xFFFFFFFF : 0xFFFF5555);
                     if (part) {
-                        if (over) hint = "Retirer toute la partie " + partName(p.key());
+                        if (over) hint = Lang.t("Retirer toute la partie ") + partName(p.key());
                         ui.area(cx, y0, CROSS_W, y1 - y0, () -> {
                             RateMod.config.hudPart(p.key()).enabled = false; // se rallume avec l'interrupteur du même nom
                             changed.run();
                         });
                     } else {
                         String hidden = Stats.hideKey(piece.activity(), key);
-                        if (over) hint = "Retirer « " + Stats.hiddenName(hidden) + " » (" + Stats.hiddenGroup(hidden) + ")";
+                        if (over) hint = Lang.t("Retirer « ") + Stats.hiddenName(hidden) + " » (" + Stats.hiddenGroup(hidden) + ")";
                         ui.area(cx, y0, CROSS_W, y1 - y0, () -> {
                             RateMod.config.hudHidden.add(hidden);
                             last = hidden;
@@ -88,7 +89,7 @@ final class HudLines {
         return switch (key) {
             case "mobs" -> "Mobs";
             case "loot" -> "Loot";
-            default -> "Général";
+            default -> Lang.t("Général");
         };
     }
 
@@ -104,12 +105,12 @@ final class HudLines {
         ui.area(listX, listY, LIST_W, listH, () -> {});
         Ui.round(g, listX, listY, LIST_W, listH, 0xF8121620);
         Ui.outline(g, listX, listY, LIST_W, listH, Ui.ACCENT);
-        g.text(font, "Clique pour remettre", listX + 8, listY + 9, Ui.MUTED, false);
+        g.text(font, Lang.t("Clique pour remettre"), listX + 8, listY + 9, Ui.MUTED, false);
         if (hidden.isEmpty()) {
-            g.text(font, "Aucune ligne masquée", listX + 8, listY + 29, Ui.FAINT, false);
+            g.text(font, Lang.t("Aucune ligne masquée"), listX + 8, listY + 29, Ui.FAINT, false);
             return;
         }
-        ui.button(listX + LIST_W - 88, listY + 5, 80, 16, "Tout remettre", false, () -> {
+        ui.button(listX + LIST_W - 88, listY + 5, 80, 16, Lang.t("Tout remettre"), false, () -> {
             RateMod.config.hudHidden.clear();
             changed.run();
         });
@@ -118,7 +119,7 @@ final class HudLines {
             int y = listY + 26 + i * LIST_ROW;
             boolean over = mouseX >= listX + 4 && mouseX < listX + LIST_W - 4 && mouseY >= y && mouseY < y + LIST_ROW;
             if (over) Ui.round(g, listX + 4, y, LIST_W - 8, LIST_ROW, Ui.CARD_HOVER);
-            String right = over ? "+ remettre" : Stats.hiddenGroup(h);
+            String right = over ? Lang.t("+ remettre") : Stats.hiddenGroup(h);
             Ui.right(g, font, right, listX + LIST_W - 8, y + 4, over ? Ui.ACCENT : Ui.FAINT);
             g.text(font, Ui.ellipsis(font, Stats.hiddenName(h), LIST_W - 24 - font.width(right)), listX + 8, y + 4, Ui.TEXT, false);
             ui.area(listX + 4, y, LIST_W - 8, LIST_ROW, () -> {

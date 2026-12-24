@@ -31,7 +31,7 @@ public class Session {
     public java.util.List<String> perks = new java.util.ArrayList<>();
 
     public String mayorLabel() {
-        if (mayor == null) return "Inconnu";
+        if (mayor == null) return Lang.t("Inconnu");
         return minister == null || minister.isEmpty() ? mayor : mayor + " + " + minister;
     }
 

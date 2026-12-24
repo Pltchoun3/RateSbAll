@@ -12,7 +12,7 @@ public final class BaitCraft {
 
     public static final String BOX = "Box of Whale Bait", BAIT = "Whale Bait";
     public static final int BAITS = 160;
-    private static final String SCALE = "Glistening Scale", COD = "Enchanted Raw Cod", RAW_COD = "Raw Cod", HEART = "Hydra Heart";
+    private static final String SCALE = "Glistening Scale", COD = "Enchanted Raw Cod", RAW_COD = "Raw Cod", HEART = "Hydra Heart", HEAD = "Water Hydra Head";
     private static final int RAW_PER_COD = 160;
 
     /**
@@ -39,13 +39,38 @@ public final class BaitCraft {
         return Math.max(0, prices.quote(item, src).price());
     }
 
+    /** Boîtes fabricables avec ces drops. */
+    public static long possible(Map<String, Long> drops) {
+        long scale = drops.getOrDefault(SCALE, 0L), heart = drops.getOrDefault(HEART, 0L);
+        if (scale <= 0 || heart <= 0) return 0;
+        long cod = Math.max(0, drops.getOrDefault(COD, 0L)), raw = Math.max(0, drops.getOrDefault(RAW_COD, 0L));
+        return Math.min(Math.min(scale, heart), cod + raw / RAW_PER_COD);
+    }
+
+    /**
+     * Profit par heure d'une session en vendant ses Whale Box (ou leurs 160 appâts) à la place des ingrédients.
+     * @param noHead la même chose sans compter les Water Hydra Head, un coup de chance qui fausse la moyenne
+     */
+    public record Hourly(long boxes, double profit, double noHead, long heads) {}
+
+    /** null si la session n'a pas de quoi fabriquer une boîte et n'a pas eu de Water Hydra Head. */
+    public static Hourly hourly(Session s, Prices prices) {
+        Craft c = craft(s.drops, prices);
+        long heads = s.drops.getOrDefault(HEAD, 0L);
+        if (c == null && heads == 0) return null;
+        double profit = Stats.profit(s, prices);
+        if (c != null) profit += c.value() - c.parts() - bonus(s.drops, prices); // le craft est compté même si l'option est coupée
+        double head = heads * Math.max(0, prices.price(HEAD));
+        return new Hourly(c == null ? 0 : c.boxes(), profit / s.hours(), (profit - head) / s.hours(), heads);
+    }
+
     /** null si une boîte complète n'est pas fabricable, si l'option est coupée ou si les prix manquent. */
     public static Craft of(Map<String, Long> drops, Prices prices) {
-        if (prices == null || prices.config() == null || !prices.config().whaleBoxCraft) return null;
-        long scale = drops.getOrDefault(SCALE, 0L), heart = drops.getOrDefault(HEART, 0L);
-        if (scale <= 0 || heart <= 0) return null;
-        long cod = Math.max(0, drops.getOrDefault(COD, 0L)), raw = Math.max(0, drops.getOrDefault(RAW_COD, 0L));
-        long boxes = Math.min(Math.min(scale, heart), cod + raw / RAW_PER_COD);
+        return prices == null || prices.config() == null || !prices.config().whaleBoxCraft ? null : craft(drops, prices);
+    }
+
+    private static Craft craft(Map<String, Long> drops, Prices prices) {
+        long boxes = possible(drops), cod = Math.max(0, drops.getOrDefault(COD, 0L));
         if (boxes <= 0) return null;
         double box = sellOffer(prices, BOX), baits = sellOffer(prices, BAIT) * BAITS;
         if (box <= 0 && baits <= 0) return null;

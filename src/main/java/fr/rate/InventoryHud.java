@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.RateConfig;
 import fr.rate.ui.Ui;
 import net.minecraft.client.Minecraft;
@@ -17,7 +18,10 @@ final class InventoryHud {
     private static final Ui UI = new Ui();
 
     private static final HudLines LINES = new HudLines();
-    private static final String OBJECTS = "± Objets";
+    private static String objects() {
+        return Lang.t("± Objets");
+    }
+
     /** Déplacer, −, +, pause, remise à zéro. */
     private static final int ICONS = 5;
     private static String resetKey;
@@ -69,11 +73,19 @@ final class InventoryHud {
         }
     }
 
+    private static final String BOX = "Whale Box";
+
+    /** Une session de pêche affichée a de quoi fabriquer au moins une boîte. */
+    private static boolean craftable() {
+        for (fr.rate.core.Session s : RateHud.shown()) if (fr.rate.core.BaitCraft.possible(s.drops) > 0) return true;
+        return false;
+    }
+
     /** Boutons d'une partie : déplacer, plus petit, plus grand. Au-dessus d'elle, ou en dessous si elle touche le haut. */
     private static void strip(GuiGraphicsExtractor g, Font font, RateHud.Placed p, int screenW) {
         boolean loot = p.key().equals("loot");
-        int objW = loot ? font.width(OBJECTS) + 8 : 0;
-        int w = STRIP_B * ICONS + 2 + objW, x = Math.max(0, Math.min(p.x(), screenW - w)), y = stripBelow(p) ? p.y() + p.h() + 1 : p.y() - STRIP_H - 1;
+        int objW = loot ? font.width(objects()) + 8 : 0, boxW = loot && craftable() ? font.width(BOX) + 8 : 0;
+        int w = STRIP_B * ICONS + 2 + objW + boxW, x = Math.max(0, Math.min(p.x(), screenW - w)), y = stripBelow(p) ? p.y() + p.h() + 1 : p.y() - STRIP_H - 1;
         boolean moving = p.key().equals(dragKey);
         Ui.round(g, x, y, w, STRIP_H, 0xE6121620);
         Ui.outline(g, x, y, w, STRIP_H, moving ? Ui.ACCENT : Ui.BORDER);
@@ -116,20 +128,31 @@ final class InventoryHud {
                 }
             }
             if (over && !moving) tip = switch (i) {
-                case 0 -> "Glisser pour déplacer « " + name + " »";
-                case 1 -> "Plus petit (" + Math.round(part.scale * 100) + " %)";
-                case 2 -> "Plus grand (" + Math.round(part.scale * 100) + " %)";
-                case 3 -> !RateHud.sessionScope() ? "Pause : seulement avec la période « Session »" : paused ? "Reprendre « " + name + " »" : "Mettre « " + name + " » en pause";
-                default -> !RateHud.sessionScope() ? "Reset : seulement avec la période « Session »" : sure ? "Reclique pour confirmer" : "Remettre « " + name + " » à zéro (l'historique est gardé)";
+                case 0 -> Lang.t("Glisser pour déplacer « ") + name + " »";
+                case 1 -> Lang.t("Plus petit (") + Math.round(part.scale * 100) + " %)";
+                case 2 -> Lang.t("Plus grand (") + Math.round(part.scale * 100) + " %)";
+                case 3 -> !RateHud.sessionScope() ? Lang.t("Pause : seulement avec la période « Session »") : paused ? Lang.t("Reprendre « ") + name + " »" : Lang.t("Mettre « ") + name + Lang.t(" » en pause");
+                default -> !RateHud.sessionScope() ? Lang.t("Reset : seulement avec la période « Session »") : sure ? Lang.t("Reclique pour confirmer") : Lang.t("Remettre « ") + name + Lang.t(" » à zéro (l'historique est gardé)");
             };
         }
         if (loot) { // corriger les objets à la main
             int ox = x + 1 + STRIP_B * ICONS;
             boolean over = dragKey == null && UI.hover(ox, y, objW, STRIP_H);
             if (over || LootEditor.open) g.fill(ox, y + 1, ox + objW, y + STRIP_H - 1, LootEditor.open ? Ui.ACCENT_BG : 0xFF3A4358);
-            g.text(font, OBJECTS, ox + 4, y + 2, LootEditor.open ? Ui.ACCENT : Ui.TEXT, false);
-            if (over) tip = "Ajouter ou retirer des objets à la main";
+            g.text(font, objects(), ox + 4, y + 2, LootEditor.open ? Ui.ACCENT : Ui.TEXT, false);
+            if (over) tip = Lang.t("Ajouter ou retirer des objets à la main");
             UI.area(ox, y, objW, STRIP_H, LootEditor::toggle);
+            if (boxW > 0) { // compter ou non le craft des Whale Box
+                int wx = ox + objW;
+                boolean craft = RateMod.config.whaleBoxCraft, hover = dragKey == null && UI.hover(wx, y, boxW, STRIP_H);
+                if (hover || craft) g.fill(wx, y + 1, wx + boxW, y + STRIP_H - 1, craft ? Ui.ACCENT_BG : 0xFF3A4358);
+                g.text(font, BOX, wx + 4, y + 2, craft ? Ui.ACCENT : Ui.MUTED, false);
+                if (hover) tip = craft ? Lang.t("Craft des Whale Box compté · clic : garder les ingrédients") : Lang.t("Craft des Whale Box ignoré · clic : le compter");
+                UI.area(wx, y, boxW, STRIP_H, () -> {
+                    RateMod.config.whaleBoxCraft = !RateMod.config.whaleBoxCraft;
+                    RateMod.saveConfig();
+                });
+            }
         }
         UI.area(x + 1, y, STRIP_B, STRIP_H, () -> {
             dragKey = p.key();
@@ -252,7 +275,7 @@ final class InventoryHud {
         boolean treasure = false;
         for (RateHud.Piece p : l.pieces()) {
             if (p.lines().isEmpty() || !p.lines().get(0).contains("Loot")) continue;
-            int tIdx = p.lines().indexOf("§6§lTrésors");
+            int tIdx = p.lines().indexOf(Lang.t("§6§lTrésors"));
             int row = (int) ((ly - p.dy()) / lineH);
             if (lx >= p.dx() - 6 && tIdx > 0 && row >= tIdx) treasure = true;
         }

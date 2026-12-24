@@ -69,8 +69,14 @@ public final class DyeHud {
         g.pose().translate(x, y);
         g.pose().scale(cfg.dyeHudScale, cfg.dyeHudScale);
         int h = rows.size() * ROW_H + PAD;
-        Ui.round(g, 0, 0, W, h, forceBackground ? 0xE0121620 : 0xC8121620);
-        Ui.outline(g, 0, 0, W, h, 0xFF2A3142);
+        boolean bg = cfg.hudBackground("dyes"), red = Afk.on() && !bg;
+        if (bg) {
+            int alpha = cfg.hudOpacity("dyes", 78) * 255 / 100;
+            Ui.round(g, 0, 0, W, h, Afk.background(alpha << 24 | 0x121620));
+            Ui.outline(g, 0, 0, W, h, Afk.background(Math.min(255, alpha + 55) << 24 | 0x2A3142));
+        } else if (forceBackground) {
+            g.fill(0, 0, W, h, 0x20FFFFFF); // éditeur : la zone reste visible
+        }
 
         int ry = PAD;
         for (int i = 0; i < rows.size(); i++) {
@@ -80,18 +86,18 @@ public final class DyeHud {
             ItemIcons.draw(g, r.dye().name(), r.color(), PAD, ry + 1);
 
             String name = r.dye().name().replace(" Dye", "") + (r.sourceLabel().isEmpty() ? "" : " §7" + r.sourceLabel());
-            g.text(font, name, PAD + 21, ry + 1, text, true);
+            g.text(font, Afk.text(name, red), PAD + 21, ry + 1, Afk.color(text, red), true);
             String owned = "×" + r.owned();
-            g.text(font, owned, W - PAD - font.width(owned), ry + 1, r.owned() > 0 ? Ui.GOOD : 0xFF7FD8E8, true);
+            g.text(font, Afk.text(owned, red), W - PAD - font.width(owned), ry + 1, Afk.color(r.owned() > 0 ? Ui.GOOD : 0xFF7FD8E8, red), true);
 
             String pct = String.format(Locale.ROOT, "%.2f%%", 100 * r.chance());
-            g.text(font, pct, W - PAD - font.width(pct), ry + 11, text, true);
+            g.text(font, Afk.text(pct, red), W - PAD - font.width(pct), ry + 11, Afk.color(text, red), true);
             String info = Stats.fmt(r.kills()) + " kills";
             if (r.rngProgress() >= 0) {
                 info = Stats.fmt(r.kills()) + String.format(Locale.ROOT, r.rngSelected() ? " §d· RNG %.1f%% ×%.2f" : " §8· RNG %.1f%%",
                         100 * Math.min(1, r.rngProgress()), r.rngMult());
             }
-            g.text(font, Ui.ellipsis(font, info, W - PAD * 2 - 21 - font.width(pct) - 4), PAD + 21, ry + 11, Ui.FAINT, false);
+            g.text(font, Afk.text(Ui.ellipsis(font, info, W - PAD * 2 - 21 - font.width(pct) - 4), red), PAD + 21, ry + 11, Afk.color(Ui.FAINT, red), false);
 
             Ui.bar(g, PAD, ry + 21, W - PAD * 2, 5, r.chance(), color);
             if (r.rngProgress() >= 0) { // remplissage du RNG Meter, fine barre rose sous la barre de chance

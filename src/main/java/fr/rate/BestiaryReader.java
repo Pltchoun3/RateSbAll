@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.DyeTracking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -53,8 +54,8 @@ final class BestiaryReader {
             if (mc.player != null) {
                 long total = 0;
                 for (long v : read.values()) total += v;
-                mc.player.sendSystemMessage(RateMod.msg("Bestiary lu : §f" + read.size() + " mobs Diana, "
-                        + total + " kills §7(utilisés pour le HUD des dyes)"));
+                mc.player.sendSystemMessage(RateMod.msg(Lang.t("Bestiary lu : §f") + read.size() + Lang.t(" mobs Diana, ")
+                        + total + Lang.t(" kills §7(utilisés pour le HUD des dyes)")));
             }
         }
     }

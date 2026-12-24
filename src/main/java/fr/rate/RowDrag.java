@@ -70,7 +70,7 @@ final class RowDrag {
         Row r = rowAt(parts, mx, my);
         if (!movable(r)) return false;
         key = r.key();
-        text = r.piece().lines().get(r.index()).replace(Stats.COL, ' ');
+        text = r.piece().lines().get(r.index()).replaceAll(Stats.COL + "+", " ");
         part = r.part().key();
         activity = r.piece().activity();
         startX = (int) mx;

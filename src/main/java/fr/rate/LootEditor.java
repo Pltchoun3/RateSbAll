@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
 import fr.rate.ui.Ui;
@@ -73,14 +74,14 @@ final class LootEditor {
         ui.area(x, y, W, h, () -> {}); // rien ne traverse le panneau
         Ui.round(g, x, y, W, h, 0xFF121620);
         Ui.outline(g, x, y, W, h, Ui.ACCENT);
-        g.text(font, "Objets · " + a.name, x + 6, y + 6, Ui.ACCENT, false);
+        g.text(font, Lang.t("Objets · ") + a.name, x + 6, y + 6, Ui.ACCENT, false);
         ui.button(x + W - 16, y + 3, 13, 13, "", false, () -> open = false);
         HudLines.cross(g, x + W - 12, y + 7, 0xFFFF5555);
         if (sessions.size() > 1) { // Diana et pêche en même temps, par exemple
             String next = sessions.get((sessions.indexOf(s) + 1) % sessions.size()).activity;
-            ui.button(x + W - 74, y + 3, 54, 13, "Suivant", false, () -> activity = next.equals(activity) ? activity : pick(next));
+            ui.button(x + W - 74, y + 3, 54, 13, Lang.t("Suivant"), false, () -> activity = next.equals(activity) ? activity : pick(next));
         }
-        g.text(font, "Lignes dans le HUD", x + 6, y + 21, Ui.MUTED, false);
+        g.text(font, Lang.t("Lignes dans le HUD"), x + 6, y + 21, Ui.MUTED, false);
         RateConfig cfg = RateMod.config;
         stepper(ui, g, font, y + 18, String.valueOf(cfg.hudMaxItems), cfg.hudMaxItems > 1, d -> {
             cfg.hudMaxItems = Math.max(1, Math.min(30, cfg.hudMaxItems + d));

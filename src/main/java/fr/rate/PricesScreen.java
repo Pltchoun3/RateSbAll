@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.Prices;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
@@ -41,13 +42,13 @@ public class PricesScreen extends BaseScreen {
     }
 
     public PricesScreen(Screen parent, String activityId) {
-        super("Rate — prix", parent);
+        super(Lang.t("Rate — prix"), parent);
         if (activityId != null && (ALL.equals(activityId) || RateMod.config.activity(activityId) != null)) current = activityId;
     }
 
     @Override
     protected String heading() {
-        return "§7· prix des objets";
+        return Lang.t("§7· prix des objets");
     }
 
     private static RateConfig.Activity activity() {
@@ -91,7 +92,7 @@ public class PricesScreen extends BaseScreen {
         java.util.Arrays.fill(bound, null);
         for (int i = 0; i < MAX_ROWS; i++) {
             int row = i;
-            EditBox b = new EditBox(font, 0, 0, 62, 10, Component.literal("Mon prix"));
+            EditBox b = new EditBox(font, 0, 0, 62, 10, Component.literal(Lang.t("Mon prix")));
             b.setBordered(false);
             b.setMaxLength(16);
             b.setResponder(text -> {
@@ -102,7 +103,7 @@ public class PricesScreen extends BaseScreen {
             addRenderableWidget(b);
         }
 
-        searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal("Recherche"));
+        searchBox = new EditBox(font, 0, 0, 150, 10, Component.literal(Lang.t("Recherche")));
         searchBox.setBordered(false);
         searchBox.setMaxLength(40);
         searchBox.setValue(search);
@@ -167,7 +168,7 @@ public class PricesScreen extends BaseScreen {
         boolean all = ALL.equals(current);
         String[] groups = {null, "slayer", "fishing"};
         int gsel = all ? 3 : cur.group == null ? 0 : "slayer".equals(cur.group) ? 1 : 2;
-        ui.segmented(x, y, 210, new String[]{"Diana", "Slayer", "Fishing", "Tous"}, gsel, i -> {
+        ui.segmented(x, y, 210, new String[]{"Diana", "Slayer", "Fishing", Lang.t("Tous")}, gsel, i -> {
             if (i == 3) pick(ALL);
             else if (i == 0) pick("diana");
             else {
@@ -187,8 +188,8 @@ public class PricesScreen extends BaseScreen {
             }
         }
         long scan = RateMod.prices.ahScanTime();
-        String ah = RateMod.prices.ahScanning() ? "§eScan de l'AH en cours…"
-                : scan > 0 ? "§aAH scanné à " + Stats.date(scan).substring(6) : "§8AH pas encore scanné";
+        String ah = RateMod.prices.ahScanning() ? Lang.t("§eScan de l'AH en cours…")
+                : scan > 0 ? Lang.t("§aAH scanné à ") + Stats.date(scan).substring(6) : Lang.t("§8AH pas encore scanné");
         Ui.right(g, font, ah, x + w, y + 4, Ui.MUTED);
 
         // barre de recherche (à droite du choix Diana / Slayer / Fishing)
@@ -198,7 +199,7 @@ public class PricesScreen extends BaseScreen {
         searchBox.setY(y + 4);
         searchBox.setWidth(sw - 20);
         g.text(font, "⌕", sx + 5, y + 4, Ui.FAINT, false);
-        if (search.isEmpty() && !searchBox.isFocused()) g.text(font, "Rechercher un objet…", sx + 16, y + 4, Ui.FAINT, false);
+        if (search.isEmpty() && !searchBox.isFocused()) g.text(font, Lang.t("Rechercher un objet…"), sx + 16, y + 4, Ui.FAINT, false);
 
         List<String> items = items();
         if (!search.isBlank()) {
@@ -215,13 +216,13 @@ public class PricesScreen extends BaseScreen {
         // en-têtes
         int srcW = 112, cName = listX + 26, cSrc = listX + listW - 322, cAnim = cSrc + srcW + 8, cMine = cAnim + 50, cPrice = listX + listW - 10;
         g.text(font, "Anim.", cAnim, listY + 5, Ui.FAINT, false);
-        g.text(font, "Objet", cName, listY + 5, Ui.FAINT, false);
+        g.text(font, Lang.t("Objet"), cName, listY + 5, Ui.FAINT, false);
         g.text(font, "Source", cSrc, listY + 5, Ui.FAINT, false);
-        g.text(font, "Mon prix", cMine, listY + 5, Ui.ACCENT, false);
-        Ui.right(g, font, "Prix utilisé", cPrice, listY + 5, Ui.FAINT);
+        g.text(font, Lang.t("Mon prix"), cMine, listY + 5, Ui.ACCENT, false);
+        Ui.right(g, font, Lang.t("Prix utilisé"), cPrice, listY + 5, Ui.FAINT);
         g.fill(listX + 6, listY + 15, listX + listW - 6, listY + 16, Ui.BORDER);
 
-        if (items.isEmpty()) g.text(font, "Aucun objet ne correspond à « " + search.trim() + " »", listX + 26, listY + 24, Ui.FAINT, false);
+        if (items.isEmpty()) g.text(font, Lang.t("Aucun objet ne correspond à « ") + search.trim() + " »", listX + 26, listY + 24, Ui.FAINT, false);
         int visible = Math.min(MAX_ROWS, Math.max(1, (listH - 20) / ROW_H));
         scroll = Math.max(0, Math.min(scroll, Math.max(0, items.size() - visible)));
         int ry = listY + 18, used = 0;
@@ -265,8 +266,8 @@ public class PricesScreen extends BaseScreen {
             if (box.getValue().isEmpty() && !sel) g.text(font, "auto", cMine + 5, ry + 6, Ui.FAINT, false);
 
             Prices.Quote q = RateMod.prices.quote(item);
-            String price = q.source() == Prices.Source.NONE ? "§8ignoré"
-                    : q.known() ? "§a" + Stats.fmt(q.price()) + " §8" + q.source().tag : "§cinconnu";
+            String price = q.source() == Prices.Source.NONE ? Lang.t("§8ignoré")
+                    : q.known() ? "§a" + Stats.fmt(q.price()) + " §8" + q.source().tag : Lang.t("§cinconnu");
             Ui.right(g, font, price, cPrice, ry + 6, Ui.TEXT);
             ry += ROW_H;
         }
@@ -290,7 +291,7 @@ public class PricesScreen extends BaseScreen {
         int right = 0;
         if (!typed.isEmpty()) {
             boolean confirm = System.currentTimeMillis() < clearConfirm;
-            String label = confirm ? "§cConfirmer ?" : "Effacer mes prix (" + typed.size() + ")";
+            String label = confirm ? Lang.t("§cConfirmer ?") : Lang.t("Effacer mes prix (") + typed.size() + ")";
             right = font.width(label) + 14;
             ui.button(x + w - right, by, right, 16, label, false, () -> {
                 if (System.currentTimeMillis() < clearConfirm) {
@@ -302,7 +303,7 @@ public class PricesScreen extends BaseScreen {
                 }
             });
         }
-        g.text(font, Ui.ellipsis(font, "« Mon prix » : tape 250k, 1.5m ou 2b (par objet). Vide = prix automatique.", w - right - 8),
+        g.text(font, Ui.ellipsis(font, Lang.t("« Mon prix » : tape 250k, 1.5m ou 2b (par objet). Vide = prix automatique."), w - right - 8),
                 x, by + 4, Ui.FAINT, false);
     }
 

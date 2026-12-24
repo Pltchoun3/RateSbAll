@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.RateConfig;
 import fr.rate.ui.Ui;
 import net.minecraft.client.gui.Font;
@@ -37,12 +38,12 @@ final class OptionsBar {
 
     private static int widest(Font font, String... names) {
         int w = 0;
-        for (String n : names) w = Math.max(w, font.width(n));
+        for (String n : names) w = Math.max(w, font.width(Lang.t(n)));
         return w + 8;
     }
 
     private static int resetW(Font font) {
-        return widest(font, "Reset", "Sûr ?");
+        return widest(font, "Reset", Lang.t("Sûr ?"));
     }
 
     private static int width(Font font) {
@@ -104,18 +105,18 @@ final class OptionsBar {
 
         int cx = 1, w = widest(font, SCOPE_NAMES);
         int scope = indexOf(SCOPES, cfg.hudScope), sort = indexOf(SORTS, cfg.hudLootSort);
-        chip(cx, 1, w, SCOPE_NAMES[scope], false, "Période affichée · clic : " + SCOPE_NAMES[(scope + 1) % 3], () -> cfg.hudScope = SCOPES[(scope + 1) % 3]);
+        chip(cx, 1, w, Lang.t(SCOPE_NAMES[scope]), false, Lang.t("Période affichée · clic : ") + Lang.t(SCOPE_NAMES[(scope + 1) % 3]), () -> cfg.hudScope = SCOPES[(scope + 1) % 3]);
         cx += w + GAP;
         w = widest(font, SORT_NAMES);
-        chip(cx, 1, w, SORT_NAMES[sort], false, "Tri du loot · clic : " + SORT_NAMES[(sort + 1) % 3], () -> cfg.hudLootSort = SORTS[(sort + 1) % 3]);
+        chip(cx, 1, w, Lang.t(SORT_NAMES[sort]), false, Lang.t("Tri du loot · clic : ") + Lang.t(SORT_NAMES[(sort + 1) % 3]), () -> cfg.hudLootSort = SORTS[(sort + 1) % 3]);
         cx += w + GAP;
-        chip(cx, 1, STEP, "−", false, "Moins d'objets", () -> cfg.hudMaxItems = Math.max(1, cfg.hudMaxItems - 1));
+        chip(cx, 1, STEP, "−", false, Lang.t("Moins d'objets"), () -> cfg.hudMaxItems = Math.max(1, cfg.hudMaxItems - 1));
         String n = String.valueOf(cfg.hudMaxItems);
         g.text(font, n, cx + STEP + (NUM - font.width(n)) / 2 + 1, 3, Ui.TEXT, false);
-        chip(cx + STEP + NUM, 1, STEP, "+", false, "Plus d'objets", () -> cfg.hudMaxItems = Math.min(30, cfg.hudMaxItems + 1));
+        chip(cx + STEP + NUM, 1, STEP, "+", false, Lang.t("Plus d'objets"), () -> cfg.hudMaxItems = Math.min(30, cfg.hudMaxItems + 1));
         cx += STEP + NUM + STEP + GAP;
         boolean confirm = System.currentTimeMillis() < confirmUntil; // remise à zéro en deux clics
-        chip(cx, 1, resetW(font), confirm ? "§cSûr ?" : "Reset", confirm, "Remettre la session à zéro", () -> {
+        chip(cx, 1, resetW(font), confirm ? Lang.t("§cSûr ?") : "Reset", confirm, Lang.t("Remettre la session à zéro"), () -> {
             if (System.currentTimeMillis() < confirmUntil) {
                 RateMod.resetSessions();
                 confirmUntil = 0;
@@ -138,21 +139,21 @@ final class OptionsBar {
         for (String k : off) {
             String name = HudLines.partName(k);
             int w = font.width("+ " + name) + 8;
-            chip(cx, ry + 1, w, "+ " + name, false, "Remettre la partie « " + name + " »", () -> cfg.hudPart(k).enabled = true);
+            chip(cx, ry + 1, w, "+ " + name, false, Lang.t("Remettre la partie « ") + name + " »", () -> cfg.hudPart(k).enabled = true);
             cx += w + GAP;
         }
         if (n > 0) {
-            String label = n + (n > 1 ? " masquées" : " masquée");
+            String label = n + (n > 1 ? Lang.t(" masquées") : Lang.t(" masquée"));
             int w = font.width(label) + 8;
-            chip(cx, ry + 1, w, label, lines.open, "Lignes masquées : choisir lesquelles remettre", () -> lines.open = !lines.open);
+            chip(cx, ry + 1, w, label, lines.open, Lang.t("Lignes masquées : choisir lesquelles remettre"), () -> lines.open = !lines.open);
             cx += w + GAP;
         }
         if (!cfg.hudPlaces.isEmpty()) {
-            int w = font.width("Ordre d'origine") + 8;
-            chip(cx, ry + 1, w, "Ordre d'origine", false, "Remettre à leur place les lignes déplacées (" + cfg.hudPlaces.size() + ")", () -> cfg.hudPlaces.clear());
+            int w = font.width(Lang.t("Ordre d'origine")) + 8;
+            chip(cx, ry + 1, w, Lang.t("Ordre d'origine"), false, Lang.t("Remettre à leur place les lignes déplacées (") + cfg.hudPlaces.size() + ")", () -> cfg.hudPlaces.clear());
             cx += w + GAP;
         }
-        if (lines.canUndo()) chip(cx, ry + 1, font.width("Annuler") + 8, "Annuler", false, "Remettre la dernière ligne masquée", () -> lines.restore(lines.last));
+        if (lines.canUndo()) chip(cx, ry + 1, font.width(Lang.t("Annuler")) + 8, Lang.t("Annuler"), false, Lang.t("Remettre la dernière ligne masquée"), () -> lines.restore(lines.last));
     }
 
     private static void chip(int cx, int cy, int w, String label, boolean active, String help, Runnable action) {

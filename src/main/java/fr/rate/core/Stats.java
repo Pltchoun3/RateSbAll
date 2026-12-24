@@ -57,7 +57,7 @@ public final class Stats {
             out.add(new Metric(pretty(tierKey) + "/h", s -> perHour(s, tierKey), false));
         }
         if ("fishing".equals(a.group)) {
-            out.add(new Metric("Lancers/SC", Stats::castsPerCatch, false));
+            out.add(new Metric(Lang.t("Lancers/SC"), Stats::castsPerCatch, false));
             out.add(new Metric("Double hook %", Stats::doubleHookPct, true));
         }
         for (RateConfig.Ratio r : a.ratios) {
@@ -82,7 +82,7 @@ public final class Stats {
             "doubleHooks", "Double hooks", "catches", "Captures", "lootShare", "Loot share", "cocooned", "Cocooned");
 
     public static String pretty(String key) {
-        if (LABELS.containsKey(key)) return LABELS.get(key);
+        if (LABELS.containsKey(key)) return Lang.t(LABELS.get(key));
         if (key.startsWith("tier:")) return "Tier " + key.substring(5);
         int i = key.indexOf(':');
         String s = i >= 0 ? key.substring(i + 1) : key;
@@ -155,13 +155,13 @@ public final class Stats {
     private static Map<String, String> fishingRows(Session s) {
         Map<String, String> out = new java.util.LinkedHashMap<>();
         double cpc = castsPerCatch(s);
-        out.put("g:castsPerCatch", "§bLancers/SC:" + COL + "§f" + (cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—"));
+        out.put("g:castsPerCatch", Lang.t("§bLancers/SC:") + COL + "§f" + (cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—"));
         out.put("g:doubleHook", "§bDouble hook:" + COL + "§f" + s.get("doubleHooks") + COL + "§7(" + String.format(java.util.Locale.ROOT, "%.1f%%", doubleHookPct(s)) + ")");
         out.put("g:lootShare", "§bLoot share:" + COL + "§f" + s.get("lootShare") + COL + "§7(" + fmt(perHour(s, "lootShare")) + "/h)");
         out.put("g:cocooned", "§bCocooned:" + COL + "§f" + s.get("cocooned") + COL + "§7(" + fmt(perHour(s, "cocooned")) + "/h)");
         long used = Costs.baitsUsed(s);
         if (used > 0 || baitLine != null) { // consommation réelle (stock du sac), pas un appât par lancer
-            out.put("g:baits", "§bAppâts utilisés:" + COL + "§f" + used + (s.get("casts") > 0 ? COL + "§7/ " + s.get("casts") + " lancers" : ""));
+            out.put("g:baits", Lang.t("§bAppâts utilisés:") + COL + "§f" + used + (s.get("casts") > 0 ? COL + "§7/ " + s.get("casts") + Lang.t(" lancers") : ""));
         }
         return out;
     }
@@ -276,6 +276,21 @@ public final class Stats {
         return rarity == null || rarity.isEmpty() ? other : Prices.tierCode(rarity, other);
     }
 
+    private static final List<String> TIERS = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
+
+    private static int rarityRank(String key) {
+        Object[] c = key.startsWith("mob:") ? FishingData.byName(key.substring(4)) : null;
+        return c == null ? -1 : TIERS.indexOf(((FishingData.Creature) c[1]).rarity);
+    }
+
+    /** Mobs du plus rare au moins rare : la rareté d'abord, puis le moins vu. Boss et tiers de slayer : le plus fait d'abord. */
+    public static final java.util.Comparator<Map.Entry<String, Long>> RAREST = (x, y) -> {
+        boolean mx = x.getKey().startsWith("mob:"), my = y.getKey().startsWith("mob:");
+        if (!mx || !my) return mx != my ? Boolean.compare(my, mx) : Long.compare(y.getValue(), x.getValue());
+        int r = Integer.compare(rarityRank(y.getKey()), rarityRank(x.getKey()));
+        return r != 0 ? r : Long.compare(x.getValue(), y.getValue());
+    };
+
     // ---- lignes déplacées à la main (glisser-déposer)
 
     /** Place choisie pour cette ligne, ou null : la sienne (aussi quand la partie choisie est éteinte). */
@@ -301,6 +316,27 @@ public final class Stats {
         return "g:profit".equals(key) && !"general".equals(part);
     }
 
+    /**
+     * Met les cellules d'une ligne déplacée dans les colonnes de sa nouvelle place : le montant du profit s'aligne avec
+     * les prix du loot, et « (2M/h) » se range à côté du nom au lieu d'élargir la fenêtre.
+     */
+    static String reshape(String line, String from, String to) {
+        String[] c = line.split(String.valueOf(COL), -1);
+        if (c.length == 1 || from.equals(to)) return line;
+        String label = c[0], value, note = "";
+        if ("loot".equals(from) && !listStyle) {
+            label += " " + c[1];
+            note = c.length > 2 ? c[2] : "";
+            value = c.length > 3 ? c[3] : "";
+        } else {
+            value = c[1];
+            if (c.length > 2) note = c[2];
+        }
+        String named = note.isEmpty() ? label : label + " " + note;
+        if ("general".equals(to) || "mobs".equals(to) && !listStyle) return label + COL + value + (note.isEmpty() ? "" : COL + note);
+        return listStyle ? named + COL + value : named + COL + COL + COL + value;
+    }
+
     /** Sort les lignes déplacées de leur colonne et les pose à la place choisie. */
     private static void arrange(List<Column> cols, RateConfig cfg, RateConfig.Activity a) {
         if (cfg == null || cfg.hudPlaces == null || cfg.hudPlaces.isEmpty()) return;
@@ -309,7 +345,7 @@ public final class Stats {
             for (int i = 0; i < c.keys().size(); i++) {
                 RateConfig.HudPlace p = placeOf(cfg, a, c.keys().get(i));
                 if (p == null || cols.stream().noneMatch(o -> o.kind().equals(p.part))) continue;
-                moved.add(new Moved(c.keys().remove(i), c.lines().remove(i), p));
+                moved.add(new Moved(c.keys().remove(i), reshape(c.lines().remove(i), c.kind(), p.part), p));
                 i--;
             }
         }
@@ -347,6 +383,22 @@ public final class Stats {
         RateConfig.HudPlace p = new RateConfig.HudPlace();
         p.part = part;
         cfg.hudPlaces.put(hideKey(a, key), p);
+        // un mob rangé à la main : toute la liste garde l'ordre affiché, au lieu de se retrier au kill suivant
+        if (same && key.startsWith("mob:")) {
+            for (String k : order) {
+                if (k == null || !k.startsWith("mob:") || cfg.hudPlaces.containsKey(hideKey(a, k))) continue;
+                RateConfig.HudPlace o = new RateConfig.HudPlace();
+                o.part = part;
+                cfg.hudPlaces.put(hideKey(a, k), o);
+            }
+            int i = 0;
+            for (String k : order) {
+                RateConfig.HudPlace o = k == null ? null : cfg.hudPlaces.get(hideKey(a, k));
+                if (o != null) o.index = i;
+                i++;
+            }
+            return true;
+        }
         reindex(cfg, a, order, null);
         return true;
     }
@@ -366,7 +418,7 @@ public final class Stats {
     /** « fishing/loot:Raw Cod » → « Raw Cod ». */
     public static String hiddenName(String hidden) {
         String key = hidden.substring(hidden.indexOf('/') + 1);
-        if (ROW_NAMES.containsKey(key)) return ROW_NAMES.get(key);
+        if (ROW_NAMES.containsKey(key)) return Lang.t(ROW_NAMES.get(key));
         if (key.startsWith("g:")) return pretty(key.substring(2));
         return key.startsWith("loot:") ? key.substring(5) : pretty(key);
     }
@@ -375,13 +427,15 @@ public final class Stats {
     public static String hiddenGroup(String hidden) {
         String g = hidden.substring(0, Math.max(0, hidden.indexOf('/')));
         return switch (g) {
-            case "fishing" -> "Pêche";
+            case "fishing" -> Lang.t("Pêche");
             case "slayer" -> "Slayers";
             case "diana" -> "Diana";
             default -> g;
         };
     }
 
+    /** Dans un titre : ce qui suit va tout à droite du HUD (le chrono). */
+    public static final char RIGHT = '\u0001';
     /** Sépare les colonnes d'une ligne du HUD : la première est à gauche, les suivantes sont alignées à droite. */
     public static final char COL = '\t';
 
@@ -442,12 +496,12 @@ public final class Stats {
             double profit = s.coins + prices.value(drops) + BaitCraft.bonus(drops, prices) - cost.total();
             int unpriced = prices.unpricedCount(drops);
             general.add("g:profit", "§aProfit:" + COL + "§f" + fmt(profit) + COL + "§7(" + fmt(profit / s.hours()) + "/h)");
-            if (s.coins > 0) general.add("g:coins", "§6Pièces:" + COL + "§f" + fmt(s.coins));
-            if (cost.total() > 0) general.add("g:costs", "§cCoûts:" + COL + "§f-" + fmt(cost.total()) + COL + ("fishing".equals(a.group) ? "§8(appâts)" : "§8(quêtes…)"));
-            if (unpriced > 0) general.add("g:unpriced", "§8" + unpriced + " objet(s) sans prix");
-            if (!prices.loaded()) general.add(null, "§8prix en chargement…");
+            if (s.coins > 0) general.add("g:coins", Lang.t("§6Pièces:") + COL + "§f" + fmt(s.coins));
+            if (cost.total() > 0) general.add("g:costs", Lang.t("§cCoûts:") + COL + "§f-" + fmt(cost.total()) + COL + ("fishing".equals(a.group) ? Lang.t("§8(appâts)") : Lang.t("§8(quêtes…)")));
+            if (unpriced > 0) general.add("g:unpriced", "§8" + unpriced + Lang.t(" objet(s) sans prix"));
+            if (!prices.loaded()) general.add(null, Lang.t("§8prix en chargement…"));
         }
-        cols.add(general.column("§6§l" + a.name + " §7" + duration(s.activeMs) + (scopeLabel.isEmpty() ? "" : " §8" + scopeLabel), "general"));
+        cols.add(general.column("§6§l" + a.name + (scopeLabel.isEmpty() ? "" : " §8" + scopeLabel) + RIGHT + "§l" + duration(s.activeMs), "general"));
 
         // ---- Détail par type (clés "mob:..." pour Diana, "boss:..." pour les slayers)
         if (showMobs) {
@@ -458,7 +512,7 @@ public final class Stats {
                 String k = e.getKey(); // seulement les mobs / boss / tiers (pas les appâts ni les compteurs de dyes)
                 if (k.startsWith("mob:") || k.startsWith("boss:") || k.startsWith("tier:")) sub.add(e);
             }
-            sub.sort((x, y) -> Long.compare(y.getValue(), x.getValue()));
+            sub.sort(RAREST);
             Rows lines = new Rows(hc, a);
             long base = s.get(a.rateBase);
             for (Map.Entry<String, Long> e : sub) {
@@ -492,7 +546,7 @@ public final class Stats {
             lastTreasureSize = treasure.size();
             Rows lines = new Rows(hc, a);
             if (box != null) {
-                String how = box.worth() ? box.asBox() ? "§7boîte" : "§7160 baits" : "§8non rentable", val = (box.worth() ? "§a" : "§8") + fmt(box.value());
+                String how = box.worth() ? box.asBox() ? Lang.t("§7boîte") : "§7160 baits" : Lang.t("§8non rentable"), val = (box.worth() ? "§a" : "§8") + fmt(box.value());
                 lines.add("g:whaleBox", listStyle ? "§7- §f" + box.boxes() + "x §dCraft Whale Box " + how + COL + val
                         : "§dCraft Whale Box" + COL + "§fx" + box.boxes() + COL + how + COL + val);
             }
@@ -500,10 +554,10 @@ public final class Stats {
             for (Map.Entry<String, Long> d : placed) lines.add("loot:" + d.getKey(), lootLine(a, s, prices, d.getKey(), d.getValue()));
             if (!a.treasureLoot.isEmpty() && !isHidden(hc, a, "section:treasure")) {
                 lines.add(null, "");
-                lines.add("section:treasure", "§6§lTrésors");
+                lines.add("section:treasure", Lang.t("§6§lTrésors"));
                 lootLines(lines, a, s, prices, treasure, maxItems, sort, treasureOffset);
             }
-            cols.add(lines.column("§b§lLoot des mobs", "loot"));
+            cols.add(lines.column(Lang.t("§b§lLoot des mobs"), "loot"));
         }
         arrange(cols, hc, a);
         return cols;
@@ -524,7 +578,7 @@ public final class Stats {
 
     public static String scopeLabel(String scope) {
         return switch (scope) {
-            case "EVENT" -> "événement";
+            case "EVENT" -> Lang.t("événement");
             case "TOTAL" -> "total";
             default -> "session";
         };
@@ -546,11 +600,11 @@ public final class Stats {
         });
         max = Math.max(1, max);
         int from = Math.max(0, Math.min(offset, list.size() - max));
-        if (from > 0) lines.add(null, "§8▲ " + from + " de plus");
+        if (from > 0) lines.add(null, "§8▲ " + from + Lang.t(" de plus"));
         int n = 0;
         for (Map.Entry<String, Long> d : list.subList(from, list.size())) {
             if (n++ >= max) {
-                lines.add(null, "§8▼ " + (list.size() - from - max) + " de plus");
+                lines.add(null, "§8▼ " + (list.size() - from - max) + Lang.t(" de plus"));
                 break;
             }
             lines.add("loot:" + d.getKey(), lootLine(a, s, prices, d.getKey(), d.getValue()));
@@ -572,7 +626,7 @@ public final class Stats {
     public static List<String> hudLines(RateConfig.Activity a, Session s, Prices prices) {
         List<String> out = new ArrayList<>();
         for (Column c : hudColumns(a, s, prices, true, true, true)) {
-            out.add(c.title());
+            out.add(c.title().replace(RIGHT, ' '));
             for (String l : c.lines()) out.add(l.replace(COL, ' '));
         }
         return out;

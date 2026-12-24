@@ -123,7 +123,7 @@ public class Mayors {
         if (minister != null) {
             t.minister = str(minister, "name");
             JsonObject perk = obj(minister, "perk");
-            if (perk != null && str(perk, "name") != null) t.perks.add(str(perk, "name") + " (ministre)");
+            if (perk != null && str(perk, "name") != null) t.perks.add(str(perk, "name") + Lang.t(" (ministre)"));
         }
         return t.mayor == null ? null : t;
     }

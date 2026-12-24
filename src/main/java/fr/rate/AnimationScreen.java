@@ -1,5 +1,6 @@
 package fr.rate;
 
+import fr.rate.core.Lang;
 import fr.rate.core.OtherMods;
 import fr.rate.core.RateConfig;
 import fr.rate.core.Session;
@@ -33,7 +34,7 @@ public class AnimationScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· animations des drops rares";
+        return Lang.t("§7· animations des drops rares");
     }
 
     private static RateConfig cfg() {
@@ -51,11 +52,11 @@ public class AnimationScreen extends BaseScreen {
 
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
-        ui.button(x, y, 52, 16, "◀ Retour", false, this::onClose);
+        ui.button(x, y, 52, 16, Lang.t("◀ Retour"), false, this::onClose);
         int gx = x + 62;
         ui.toggle(gx, y + 1, 150, "Animations", cfg().rareAnimation, () -> cfg().rareAnimation = !cfg().rareAnimation);
-        ui.toggle(gx + 166, y + 1, 90, "Son", cfg().rareSound, () -> cfg().rareSound = !cfg().rareSound);
-        ui.button(x + w - 70, y, 70, 16, "Tester", false, () -> {
+        ui.toggle(gx + 166, y + 1, 90, Lang.t("Son"), cfg().rareSound, () -> cfg().rareSound = !cfg().rareSound);
+        ui.button(x + w - 70, y, 70, 16, Lang.t("Tester"), false, () -> {
             Session fake = new Session();
             fake.activity = "diana";
             fake.counters.put("mobs", 11219L);
@@ -69,8 +70,8 @@ public class AnimationScreen extends BaseScreen {
         ui.toggle(gx, r2 + 1, 150, "Roulette (slayers)", cfg().slayerRoulette, () -> cfg().slayerRoulette = !cfg().slayerRoulette);
         int dsel = 0;
         for (int i = 0; i < SPINS.length; i++) if (Math.abs(SPINS[i] - cfg().rouletteMs) < 500) dsel = i;
-        ui.segmented(gx + 166, r2, 210, new String[]{"Courte 3 s", "Normale 5 s", "Longue 8 s"}, dsel, i -> cfg().rouletteMs = SPINS[i]);
-        ui.button(x + w - 110, r2, 110, 16, "Tester la roulette", false, () -> {
+        ui.segmented(gx + 166, r2, 210, new String[]{Lang.t("Courte 3 s"), Lang.t("Normale 5 s"), Lang.t("Longue 8 s")}, dsel, i -> cfg().rouletteMs = SPINS[i]);
+        ui.button(x + w - 110, r2, 110, 16, Lang.t("Tester la roulette"), false, () -> {
             RateMod.pendingTest = () -> RareDropAnimation.test(null);
             backToGame();
         });
@@ -81,8 +82,8 @@ public class AnimationScreen extends BaseScreen {
         int lsel = 0;
         for (int i = 0; i < DYE_MS.length; i++) if (Math.abs(DYE_MS[i] - cfg().dyeAnimMs) < 500) lsel = i;
         ui.segmented(gx + 166, rd, 170, new String[]{"10 s", "15 s", "25 s"}, lsel, i -> cfg().dyeAnimMs = DYE_MS[i]);
-        ui.button(x + w - 170, rd, 56, 16, "Placer", false, () -> minecraft.gui.setScreen(HudEditorScreen.onDyes(this)));
-        ui.button(x + w - 110, rd, 110, 16, "Tester une dye", false, () -> {
+        ui.button(x + w - 170, rd, 56, 16, Lang.t("Placer"), false, () -> minecraft.gui.setScreen(HudEditorScreen.onDyes(this)));
+        ui.button(x + w - 110, rd, 110, 16, Lang.t("Tester une dye"), false, () -> {
             RateMod.pendingTest = () -> RareDropAnimation.testDye(null);
             backToGame();
         });
@@ -90,7 +91,7 @@ public class AnimationScreen extends BaseScreen {
         // animations de drop des autres mods : gardées, sauf si l'utilisateur les coupe (effet au prochain lancement)
         boolean mute = cfg().muteOtherMods != null ? cfg().muteOtherMods : mutedBefore;
         int r3 = y + 66, ox = gx, ow = (x + w - gx) / OtherMods.ALL.size();
-        g.text(font, "Animations des autres mods §8(changement au prochain lancement du jeu)", gx, r3, Ui.MUTED, false);
+        g.text(font, Lang.t("Animations des autres mods §8(changement au prochain lancement du jeu)"), gx, r3, Ui.MUTED, false);
         for (OtherMods.Mod m : OtherMods.ALL) {
             boolean kept = !mute || cfg().keepAnimations.contains(m.id());
             ui.toggle(ox, r3 + 12, ow - 10, m.name(), kept, () -> {
@@ -107,10 +108,10 @@ public class AnimationScreen extends BaseScreen {
         int ty = y + 98;
         int cName = x + 10, cOn = x + w * 24 / 100, cVal = x + w * 38 / 100, cRng = x + w - 150;
         Ui.card(g, x, ty, w, h - (ty - y));
-        g.text(font, "Activité", cName, ty + 7, Ui.FAINT, false);
+        g.text(font, Lang.t("Activité"), cName, ty + 7, Ui.FAINT, false);
         g.text(font, "Animation", cOn, ty + 7, Ui.FAINT, false);
-        g.text(font, "Si le drop vaut au moins", cVal, ty + 7, Ui.FAINT, false);
-        g.text(font, "Drops RNGesus", cRng, ty + 7, Ui.FAINT, false);
+        g.text(font, Lang.t("Si le drop vaut au moins"), cVal, ty + 7, Ui.FAINT, false);
+        g.text(font, Lang.t("Drops RNGesus"), cRng, ty + 7, Ui.FAINT, false);
         g.fill(x + 6, ty + 18, x + w - 6, ty + 19, Ui.BORDER);
 
         // une seule ligne pour toute la pêche (elle règle tous les lieux d'un coup)
@@ -127,7 +128,7 @@ public class AnimationScreen extends BaseScreen {
         String lastGroup = null;
         for (RateConfig.Activity a : acts) {
             RateConfig.AnimRule r = cfg().animRule(a);
-            String label = "slayer".equals(a.group) ? "Slayer · " + a.name : "fishing".equals(a.group) ? "Fishing (tous les lieux)" : a.name;
+            String label = "slayer".equals(a.group) ? "Slayer · " + a.name : "fishing".equals(a.group) ? Lang.t("Fishing (tous les lieux)") : a.name;
             boolean off = !r.enabled || !cfg().rareAnimation;
             if (a.group != null && !a.group.equals(lastGroup) && lastGroup == null && ry > ty + 24) {
                 g.fill(x + 6, ry - 4, x + w - 6, ry - 3, 0x30FFFFFF);
@@ -142,7 +143,7 @@ public class AnimationScreen extends BaseScreen {
             ui.toggle(cRng, ry + 1, 140, "Pray to RNGesus", r.rngesus, () -> rule(a).rngesus = !rule(a).rngesus);
             ry += rowH;
         }
-        g.text(font, Ui.ellipsis(font, "Animation si le drop vaut au moins la valeur choisie, ou s'il est annoncé PRAY TO RNGESUS / RNGESUS INCARNATE.", w - 20),
+        g.text(font, Ui.ellipsis(font, Lang.t("Animation si le drop vaut au moins la valeur choisie, ou s'il est annoncé PRAY TO RNGESUS / RNGESUS INCARNATE."), w - 20),
                 x + 10, y + h - 12, Ui.FAINT, false);
     }
 }
