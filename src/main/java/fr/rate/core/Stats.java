@@ -89,9 +89,15 @@ public final class Stats {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    public static String oneIn(long num, long den) {
-        if (num <= 0 || den <= 0) return "—";
-        return "1/" + fmt(den / (double) num);
+    /** Taux en %, avec assez de chiffres pour rester lisible : « 33.3% », « 9.5% », « 0.56% », « 0.0012% ». */
+    public static String pct(long num, long den) {
+        return num <= 0 || den <= 0 ? "—" : pct(100.0 * num / den);
+    }
+
+    public static String pct(double p) {
+        int digits = p >= 100 ? 0 : p >= 1 ? 1 : (int) Math.min(8, 1 - Math.floor(Math.log10(p)));
+        String t = String.format(Locale.ROOT, "%." + digits + "f", p);
+        return (t.contains(".") ? t.replaceFirst("0+$", "").replaceFirst("\\.$", "") : t) + "%";
     }
 
     public static String fmt(double v) {
@@ -276,7 +282,7 @@ public final class Stats {
         return rarity == null || rarity.isEmpty() ? other : Prices.tierCode(rarity, other);
     }
 
-    private static final List<String> TIERS = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
+    static final List<String> TIERS = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
 
     private static int rarityRank(String key) {
         Object[] c = key.startsWith("mob:") ? FishingData.byName(key.substring(4)) : null;
@@ -517,8 +523,8 @@ public final class Stats {
             long base = s.get(a.rateBase);
             for (Map.Entry<String, Long> e : sub) {
                 String color = mobColor(e.getKey(), rare.contains(e.getKey()) ? "§d" : "§f");
-                lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + COL + "§8" + oneIn(e.getValue(), base)
-                        : color + pretty(e.getKey()) + ":" + COL + "§f" + e.getValue() + COL + "§7(" + oneIn(e.getValue(), base) + ")");
+                lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + COL + "§8" + pct(e.getValue(), base)
+                        : color + pretty(e.getKey()) + ":" + COL + "§f" + e.getValue() + COL + "§7(" + pct(e.getValue(), base) + ")");
             }
             if (lines.lines.isEmpty()) lines.add(null, "§7—");
             cols.add(lines.column("§e§l" + pretty(a.rateBase), "mobs"));
@@ -619,7 +625,7 @@ public final class Stats {
         if (listStyle) { // « - 82x Glistening Scale  12M »
             return "§7- §f" + c + "x " + color + shown + (q.known() ? COL + "§6" + fmt(q.price() * c) : "");
         }
-        return color + shown + COL + "§fx" + c + COL + "§7" + oneIn(s.drops.getOrDefault(item, c), s.get(a.sourceOf(item))) + (q.known() ? COL + "§a" + fmt(q.price() * c) : "");
+        return color + shown + COL + "§fx" + c + COL + "§7" + pct(s.drops.getOrDefault(item, c), s.get(a.sourceOf(item))) + (q.known() ? COL + "§a" + fmt(q.price() * c) : "");
     }
 
     /** Version « liste » : toutes les colonnes l'une sous l'autre. */

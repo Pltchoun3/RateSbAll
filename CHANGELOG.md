@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0
+
+### Added
+- **Mobs & loots**, a new button for every fishing place. All the sea creatures of the place, from the rarest to the most common. Click one to see its drops: how many you got, your rate, the base chance, and the price and animation settings.
+- On each sea creature: visible to all or "in party: mine only", chat message on or off, sounds on or off.
+- A **Treasures** tab with the outstanding, great and good catches, the normal catches and the junk of each place.
+
+### Changed
+- **Rates are shown in %** instead of 1/X, in the HUD, the screens and the HTML report.
+- **Right-click to delete a session or a day.** A left click no longer does it.
+- **Game sounds** are easier to read: "Zombie · hurt" instead of `entity.zombie.hurt`, a button to listen to each sound, an on/off switch on each line, and filters (mobs, you, blocks, others). A new button clears the list and keeps your settings.
+- "Profit & baits" is no longer in each fishing place. It is still in the Fishing menu, under "Profit & costs".
+
 ## 1.7.3
 
 ### Changed

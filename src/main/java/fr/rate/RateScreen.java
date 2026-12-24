@@ -130,7 +130,7 @@ public class RateScreen extends BaseScreen {
             scope = drawCalendar(g, a, metric, all, x + 8, cy + 6, w - 16, ch - 12, mouseX, mouseY);
             scopeName = Lang.t(MONTHS[month.getMonthValue() - 1]);
         } else {
-            g.text(font, metric.label() + (view == 1 ? Lang.t(" par maire") : a.virtual ? Lang.t(" par session") : Lang.t(" par session §8· clic sur une barre pour l'effacer")), x + 8, cy + 6, Ui.TEXT, false);
+            g.text(font, metric.label() + (view == 1 ? Lang.t(" par maire") : a.virtual ? Lang.t(" par session") : Lang.t(" par session §8· clic droit sur une barre pour l'effacer")), x + 8, cy + 6, Ui.TEXT, false);
             drawChart(g, a, metric, all, live, x + 8, cy + 18, w - 16, ch - 30, mouseX, mouseY);
         }
 
@@ -157,7 +157,7 @@ public class RateScreen extends BaseScreen {
             });
         }
         if ("slayer".equals(a.group)) bx = action(bx, ay, Lang.t("Profit & coûts"), () -> minecraft.gui.setScreen(new ProfitScreen(this, a.id)));
-        if ("fishing".equals(a.group) && (!a.virtual || a.id.equals(fr.rate.core.AllFishing.ID))) bx = action(bx, ay, Lang.t("Profit & appâts"), () -> minecraft.gui.setScreen(new FishingCostScreen(this, a.id)));
+        if ("fishing".equals(a.group)) bx = action(bx, ay, "Mobs & loots", () -> minecraft.gui.setScreen(new MobLootScreen(this, a.id)));
         bx = action(bx, ay, Lang.t("Prix des objets"), () -> minecraft.gui.setScreen(new PricesScreen(this, a.id)));
         bx = action(bx, ay, "Animations", () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         action(bx, ay, "Dyes", () -> minecraft.gui.setScreen(new DyeScreen(this)));
@@ -347,11 +347,11 @@ public class RateScreen extends BaseScreen {
                 g.text(font, lab, bx, y + plotH + 3, isLive ? Ui.GOOD : Ui.FAINT, false);
             }
             if (over) {
-                tip(s, infos.get(i), view == 0 && !a.virtual ? Lang.t("clic : effacer cette session") : null);
+                tip(s, infos.get(i), view == 0 && !a.virtual ? Lang.t("clic droit : effacer cette session") : null);
             }
-            if (view == 0 && s.start > 0 && !a.virtual) { // vue par session : clic sur une barre = effacer cette session
+            if (view == 0 && s.start > 0 && !a.virtual) { // vue par session : clic droit sur une barre = effacer cette session
                 final long start = s.start;
-                ui.area(left + i * slot, y, slot, plotH, () -> minecraft.gui.setScreen(HardResetScreen.session(this, a, start)));
+                ui.rightArea(left + i * slot, y, slot, plotH, () -> minecraft.gui.setScreen(HardResetScreen.session(this, a, start)));
             }
         }
     }
@@ -378,7 +378,7 @@ public class RateScreen extends BaseScreen {
         ly = row(g, x, ly, w, a.group != null ? Lang.t("Profit net") : "Profit", Ui.money(Stats.profit(t, RateMod.prices)) + "  §8"
                 + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h", y + h);
         for (RateConfig.Ratio r : a.ratios) {
-            ly = row(g, x, ly, w, "§d" + r.label, t.get(r.num) + "  §8" + Stats.oneIn(t.get(r.num), t.get(r.den)), y + h);
+            ly = row(g, x, ly, w, "§d" + r.label, t.get(r.num) + "  §8" + Stats.pct(t.get(r.num), t.get(r.den)), y + h);
         }
     }
 
@@ -392,7 +392,7 @@ public class RateScreen extends BaseScreen {
     private void drawDrops(GuiGraphicsExtractor g, RateConfig.Activity a, Session t, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
         g.text(font, "Drops", x + 8, y + 6, Ui.ACCENT, false);
-        g.text(font, Lang.t("taux sur le mob qui le donne"), x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
+        g.text(font, "fishing".equals(a.group) ? Lang.t("% par sea creature") : Lang.t("% sur le mob qui le donne"), x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
         int ly = y + 23;
         if (t.drops.isEmpty()) {
             g.text(font, Lang.t("Aucun drop"), x + 8, ly + 2, Ui.FAINT, false);
@@ -411,7 +411,7 @@ public class RateScreen extends BaseScreen {
             ItemIcons.draw(g, d.getKey(), 0x808080, x + 6, ly - 4);
             double mf = t.avgMf(d.getKey());
             double value = RateMod.prices.price(d.getKey()) * d.getValue();
-            String right = "§f" + d.getValue() + " §8" + Stats.oneIn(d.getValue(), t.get(a.sourceOf(d.getKey())))
+            String right = "§f" + d.getValue() + " §8" + Stats.pct(d.getValue(), t.get(a.sourceOf(d.getKey())))
                     + (mf >= 0 ? " §d✯" + Math.round(mf) : "") + (value > 0 ? " §a" + Stats.fmt(value) : "");
             int rw = font.width(right);
             g.text(font, Ui.ellipsis(font, d.getKey(), w - 34 - rw), x + 26, ly, Ui.TEXT, false);
@@ -443,7 +443,7 @@ public class RateScreen extends BaseScreen {
         String sum = metric.label() + Lang.t(" du mois : §f") + fmt(metric.fn().applyAsDouble(mt), metric)
                 + " §8· " + mt.get(a.rateBase) + " " + Stats.pretty(a.rateBase).toLowerCase(Locale.ROOT) + Lang.t(" en ") + Stats.duration(mt.activeMs);
         Ui.right(g, font, sum, x + w, y + 4, Ui.MUTED);
-        String hint = Lang.t("§8clic sur un jour pour l'effacer");
+        String hint = Lang.t("§8clic droit sur un jour pour l'effacer");
         int hx = x + 26 + font.width(title) + 24;
         if (hx + font.width(hint) < x + w - font.width(sum) - 10) g.text(font, hint, hx, y + 4, Ui.FAINT, false);
 
@@ -482,12 +482,12 @@ public class RateScreen extends BaseScreen {
                 } else {
                     Ui.right(g, font, vs, cx + cw - 5, cy + 2, Ui.TEXT);
                 }
-                ui.area(cx, cy, cw - 2, chh - 2, () -> minecraft.gui.setScreen(HardResetScreen.day(this, a, date)));
+                ui.rightArea(cx, cy, cw - 2, chh - 2, () -> minecraft.gui.setScreen(HardResetScreen.day(this, a, date)));
                 if (over) {
                     int n = 0;
                     for (Session o : inMonth) if (java.time.Instant.ofEpochMilli(o.start).atZone(zone).toLocalDate().equals(date)) n++;
                     tip(d, date.getDayOfMonth() + " " + (Lang.french ? MONTHS[date.getMonthValue() - 1].toLowerCase(Locale.ROOT) : Lang.t(MONTHS[date.getMonthValue() - 1])) + " " + date.getYear()
-                            + " · " + n + " session" + (n > 1 ? "s" : ""), Lang.t("clic : effacer ce jour"));
+                            + " · " + n + " session" + (n > 1 ? "s" : ""), Lang.t("clic droit : effacer ce jour"));
                 }
             }
         }

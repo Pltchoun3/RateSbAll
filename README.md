@@ -28,6 +28,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 
 **Extras**
 - Rare drop animation, with a roulette for slayer drops
+- Mobs & loots: every sea creature of a fishing place with its drops, your rates, prices, and per-mob visibility, chat message and sounds
 - Sound manager: mute, replace or add sounds, including your own files
 - Hide the "You caught a..." chat message for the sea creatures you choose
 - Item prices from the Bazaar, Auction House, NPCs or your own values

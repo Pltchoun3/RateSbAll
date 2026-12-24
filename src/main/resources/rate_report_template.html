@@ -65,7 +65,7 @@ const pretty = k => { const s = k.includes(":") ? k.split(":")[1] : k; return s.
 const hours = s => Math.max(s.activeMs, 60000) / 3600000;
 const get = (s, k) => (s.counters && s.counters[k]) || 0;
 const profit = s => (s.coins || 0) + (s.dropValue || 0);
-const oneIn = (n, d) => n > 0 ? "1/" + fmt(d / n) : "—";
+const pct = (n, d) => { if (!(n > 0 && d > 0)) return "—"; const p = 100 * n / d; return parseFloat(p.toFixed(p >= 100 ? 0 : p >= 1 ? 1 : Math.min(8, 1 - Math.floor(Math.log10(p))))) + "%"; };
 const date = ms => new Date(ms).toLocaleString("fr-FR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" });
 const dur = ms => { const m = Math.floor(ms / 60000); return m >= 60 ? Math.floor(m/60) + "h" + String(m%60).padStart(2,"0") : m + "min"; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
@@ -128,17 +128,17 @@ function render() {
   $("mayors").innerHTML = `<tr><th>Maire (+ ministre)</th><th>Sessions</th><th>Temps</th><th>${esc(pretty(act.rateBase))}/h</th><th>Profit/h</th>` +
     act.ratios.map(r => `<th>${esc(r.label)}</th>`).join("") + `<th>Perks</th></tr>` +
     gs.map(x => `<tr><td>${esc(x.label)}</td><td>${x.n}</td><td>${dur(x.t.activeMs)}</td><td>${fmt(get(x.t, act.rateBase) / hours(x.t))}</td>
-      <td>${fmt(profit(x.t) / hours(x.t))}</td>` + act.ratios.map(r => `<td>${oneIn(get(x.t, r.num), get(x.t, r.den))}</td>`).join("") +
+      <td>${fmt(profit(x.t) / hours(x.t))}</td>` + act.ratios.map(r => `<td>${pct(get(x.t, r.num), get(x.t, r.den))}</td>`).join("") +
       `<td style="white-space:normal;text-align:left;color:var(--muted)">${esc(x.perks.join(", ") || "—")}</td></tr>`).join("");
 
   const rateRows = act.hudKeys.map(k => [pretty(k), get(t, k), fmt(get(t, k) / hours(t)) + "/h"])
-    .concat(act.ratios.map(r => [r.label, get(t, r.num), oneIn(get(t, r.num), get(t, r.den)) + " " + r.den]));
+    .concat(act.ratios.map(r => [r.label, get(t, r.num), pct(get(t, r.num), get(t, r.den)) + " " + r.den]));
   $("rates").innerHTML = `<tr><th>Compteur</th><th>Total</th><th>Taux</th></tr>` +
     rateRows.map(r => `<tr><td>${esc(r[0])}</td><td>${r[1]}</td><td>${esc(r[2])}</td></tr>`).join("");
 
   const drops = Object.entries(t.drops).sort((a, b) => a[1] - b[1]);
   $("drops").innerHTML = `<tr><th>Drop</th><th>Nombre</th><th>Taux (${esc(act.rateBase)})</th><th>MF moy.</th></tr>` +
-    (drops.length ? drops.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td><td>${oneIn(v, get(t, act.rateBase))}</td>
+    (drops.length ? drops.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td><td>${pct(v, get(t, act.rateBase))}</td>
       <td>${t.mfCount[k] ? "✯" + Math.round(t.mfSum[k] / t.mfCount[k]) : "—"}</td></tr>`).join("")
                   : `<tr><td colspan="4" class="muted">Aucun drop enregistré</td></tr>`);
 

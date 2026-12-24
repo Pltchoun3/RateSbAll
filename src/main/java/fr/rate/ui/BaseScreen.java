@@ -79,6 +79,7 @@ public abstract class BaseScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && ui.click(event.x(), event.y())) return true;
+        if (event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT && ui.rightClick(event.x(), event.y())) return true;
         return super.mouseClicked(event, doubleClick);
     }
 

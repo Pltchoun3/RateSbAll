@@ -437,7 +437,7 @@ public class RateConfig {
         }
     }
 
-    /** Taux affiché comme "1/X" : num divisé par den (deux clés de compteurs). */
+    /** Taux affiché en % : num divisé par den (deux clés de compteurs). */
     public static class Ratio {
         public String label;
         public String num;

@@ -101,7 +101,7 @@ public class MinionTypeScreen extends BaseScreen {
             if (e.getValue() <= 0) continue; // passé dans le compacteur depuis (compté dans le total)
             double p = Math.max(0, RateMod.prices.price(e.getKey()));
             ItemIcons.draw(g, e.getKey(), 0x808080, x + 6, ly - 3);
-            String rare = r.resources() > 0 && e.getValue() * 20 < r.resources() ? " §d1/" + Stats.fmt((double) r.resources() / e.getValue()) : "";
+            String rare = r.resources() > 0 && e.getValue() * 20 < r.resources() ? " §d" + Stats.pct(e.getValue(), r.resources()) : "";
             String right = "§f" + e.getValue() + " §7· " + MinionMenuHud.qty(per) + rare + (p > 0 ? " §a" + Stats.fmt(per * p) : "");
             g.text(font, Ui.ellipsis(font, e.getKey(), w - 40 - font.width(right)), x + 26, ly + 1, Ui.TEXT, false);
             Ui.right(g, font, right, x + w - 8, ly + 1, Ui.TEXT);

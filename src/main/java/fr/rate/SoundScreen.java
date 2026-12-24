@@ -4,6 +4,7 @@ import fr.rate.core.Lang;
 import fr.rate.core.Alerts;
 import fr.rate.core.RateConfig;
 import fr.rate.core.SoundBook;
+import fr.rate.core.SoundNames;
 import fr.rate.ui.BaseScreen;
 import fr.rate.ui.Ui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,12 +32,24 @@ public class SoundScreen extends BaseScreen {
     private static int chooserTab = 0;
     private static int leftScroll, chooserScroll;
     private static String search = "";
+    /** Famille affichée dans « Sons du jeu », null = toutes. */
+    private static String family;
+    private long clearConfirm;
     private EditBox searchBox;
     private int listX, listY, listW, listH, chX, chY, chW, chH;
     private List<String> files = Sounds.files();
 
     public SoundScreen(Screen parent) {
         super("Rate", parent);
+    }
+
+    /** Onglet « Pêche », limité aux sons de cette créature. */
+    static SoundScreen of(Screen parent, String creature) {
+        tab = 0;
+        search = creature;
+        leftScroll = 0;
+        selSound = null;
+        return new SoundScreen(parent);
     }
 
     @Override
@@ -212,7 +225,7 @@ public class SoundScreen extends BaseScreen {
             for (String id : Sounds.book.heardIn("Fishing")) if (!listed.contains(id)) others.add(id);
             if (!others.isEmpty()) {
                 rows.add(new Row(0, Lang.t("Autres sons entendus en pêchant"), null, null));
-                for (String id : others) rows.add(new Row(1, Sounds.label(id), id, "×" + Sounds.book.get(id).count));
+                for (String id : others) rows.add(new Row(1, SoundNames.label(id), id, "×" + Sounds.book.get(id).count));
             }
         }
         if (!notFished.isEmpty()) rows.add(new Row(3, Lang.t("Pas encore pêché : ") + String.join(", ", notFished), null, null));
@@ -230,7 +243,7 @@ public class SoundScreen extends BaseScreen {
             rows.add(new Row(5, action, String.join("\n", e.getValue()), null, source));
             for (String id : e.getValue()) {
                 long n = Sounds.book.get(id).sources.getOrDefault(source, 0L);
-                rows.add(new Row(1, fr.rate.core.SoundActions.shortName(id), id, "×" + n, source));
+                rows.add(new Row(1, SoundNames.label(id), id, "×" + n, source));
             }
         }
     }
@@ -372,7 +385,7 @@ public class SoundScreen extends BaseScreen {
         String source = r.scope();
         boolean off = Boolean.TRUE.equals(cfg().mutedSources.get(source));
         if (ui.hover(x + 3, ry, w - 160, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
-        g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 10, ry + 3, off ? Ui.MUTED : color, false);
+        g.text(font, (open ? "▾ " : "▸ ") + Lang.t(r.text()), x + 10, ry + 3, off ? Ui.MUTED : color, false);
         g.text(font, off ? Lang.t("§ctous ses sons coupés") : Lang.t("§8tous ses sons"), x + w - 40 - font.width(off ? Lang.t("tous ses sons coupés") : Lang.t("tous ses sons")), ry + 3, Ui.FAINT, false);
         ui.toggle(x + w - 34, ry, 26, "", !off, () -> {
             if (off) cfg().mutedSources.remove(source);
@@ -389,7 +402,7 @@ public class SoundScreen extends BaseScreen {
             if (rule == null || !"MUTE".equals(rule.mode)) allMuted = false;
         }
         if (ui.hover(x + 3, ry, w - 100, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
-        g.text(font, (open ? "▾ " : "▸ ") + r.text(), x + 22, ry + 3, allMuted ? Ui.MUTED : 0xFFC8D0E0, false);
+        g.text(font, (open ? "▾ " : "▸ ") + Lang.t(r.text()), x + 22, ry + 3, allMuted ? Ui.MUTED : 0xFFC8D0E0, false);
         String count = "§8" + ids.length + Lang.t(" son") + (ids.length > 1 ? "s" : "");
         g.text(font, count, x + w - 40 - font.width(count), ry + 3, Ui.FAINT, false);
         final boolean muteAll = !allMuted;
@@ -513,13 +526,34 @@ public class SoundScreen extends BaseScreen {
         // recherche
         searchBar(g, x + 6, y + 6, w - 12, Lang.t("Rechercher un son ou un lieu…"));
 
+        // à quoi sert cet onglet, et le tri par famille
+        g.text(font, Ui.ellipsis(font, Lang.t("§8Tous les sons entendus en jeu : coupe ou remplace ceux qui te gênent, partout."), w - 16), x + 8, y + 26, Ui.FAINT, false);
+        String[] fams = {null, SoundNames.MOB, SoundNames.YOU, SoundNames.BLOCK, SoundNames.OTHER};
+        String[] famNames = {Lang.t("Tous"), "Mobs", Lang.t("Toi"), Lang.t("Blocs"), Lang.t("Autres")};
+        boolean sure = System.currentTimeMillis() < clearConfirm;
+        String wipe = sure ? Lang.t("§cConfirmer ?") : Lang.t("Vider la liste");
+        int ww = font.width(wipe) + 12;
+        ui.segmented(x + 6, y + 38, w - 16 - ww, famNames, java.util.Arrays.asList(fams).indexOf(family), i -> {
+            family = fams[i];
+            leftScroll = 0;
+        });
+        ui.button(x + w - 6 - ww, y + 38, ww, 16, wipe, false, () -> { // les réglages (coupé, remplacé) sont gardés
+            if (System.currentTimeMillis() < clearConfirm && Sounds.book != null) {
+                Sounds.book.clear();
+                selSound = null;
+                clearConfirm = 0;
+            } else {
+                clearConfirm = System.currentTimeMillis() + 3000;
+            }
+        });
+
         // derniers sons entendus
-        int ry = y + 28;
+        int ry = y + 60;
         g.text(font, Lang.t("Derniers sons :"), x + 8, ry, Ui.FAINT, false);
         int cx = x + 12 + font.width(Lang.t("Derniers sons :"));
         if (Sounds.book != null) {
             for (SoundBook.Recent r : Sounds.book.recent(6)) {
-                String lab = Ui.ellipsis(font, Sounds.label(r.id()), 110);
+                String lab = Ui.ellipsis(font, SoundNames.label(r.id()), 130);
                 int cw = font.width(lab) + 8;
                 if (cx + cw > x + w - 6) break;
                 ui.button(cx, ry - 3, cw, 13, lab, r.id().equals(selSound), () -> {
@@ -538,7 +572,8 @@ public class SoundScreen extends BaseScreen {
         String q = search.trim().toLowerCase(Locale.ROOT);
         List<String> shown = new ArrayList<>();
         for (String id : ids) {
-            if (q.isEmpty() || id.toLowerCase(Locale.ROOT).contains(q) || place(id).toLowerCase(Locale.ROOT).contains(q)) shown.add(id);
+            if (family != null && !family.equals(SoundNames.family(id))) continue;
+            if (q.isEmpty() || id.toLowerCase(Locale.ROOT).contains(q) || SoundNames.label(id).toLowerCase(Locale.ROOT).contains(q) || place(id).toLowerCase(Locale.ROOT).contains(q)) shown.add(id);
         }
         listX = x;
         listY = ry;
@@ -558,7 +593,7 @@ public class SoundScreen extends BaseScreen {
             boolean sel = id.equals(selSound);
             if (sel) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.ACCENT_BG);
             else if (ui.hover(x + 3, ry, w - 6, rowH)) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.CARD_HOVER);
-            ui.area(x + 3, ry, w - 6, rowH, () -> {
+            ui.area(x + 3, ry, w - 56, rowH, () -> {
                 selSound = id;
                 selScope = null;
                 chooserScroll = 0;
@@ -568,15 +603,21 @@ public class SoundScreen extends BaseScreen {
             String count = "×" + (s == null ? 0 : s.count);
             String pl = Ui.ellipsis(font, place(id), w / 3);
             int right = font.width(count) + font.width(pl) + 14;
-            g.text(font, Ui.ellipsis(font, Sounds.label(id), w - 24 - right), x + 18, ry + 3, sel ? Ui.ACCENT : Ui.TEXT, false);
-            Ui.right(g, font, "§8" + pl + " §7" + count, x + w - 8, ry + 3, Ui.MUTED);
+            boolean muted = r != null && "MUTE".equals(r.mode);
+            g.text(font, Ui.ellipsis(font, SoundNames.label(id), w - 72 - right), x + 18, ry + 3, sel ? Ui.ACCENT : muted ? Ui.MUTED : Ui.TEXT, false);
+            Ui.right(g, font, "§8" + pl + " §7" + count, x + w - 56, ry + 3, Ui.MUTED);
+            ui.link(x + w - 49, ry + 3, "▶", Ui.MUTED, () -> Sounds.play(id, 100, 100)); // l'écouter pour savoir ce que c'est
+            ui.toggle(x + w - 34, ry, 26, "", !muted, () -> {
+                RateConfig.SoundRule rule = editRule(id, null);
+                rule.mode = "MUTE".equals(rule.mode) ? "NORMAL" : "MUTE";
+            });
             ry += rowH;
         }
         scrollbar(g, x + w - 4, listY, listH, leftScroll, visible, shown.size());
     }
 
     private static String place(String id) {
-        return Sounds.book == null ? "" : Sounds.book.mainPlace(id);
+        return Sounds.book == null ? "" : Lang.t(Sounds.book.mainPlace(id));
     }
 
     private void editSound(GuiGraphicsExtractor g, int x, int y, int w, int h) {
@@ -594,10 +635,10 @@ public class SoundScreen extends BaseScreen {
         final String scope = selScope;
         RateConfig.SoundRule r = editRule(selSound, scope);
         String known = fr.rate.core.FishingSounds.labelOf(selSound);
-        String title = "§l" + (known != null ? Lang.t(known) : Sounds.label(selSound)) + (scope != null ? Lang.t(" §r§6· seulement ") + scope : Lang.t(" §r§8· partout"));
+        String title = "§l" + (known != null ? Lang.t(known) : SoundNames.label(selSound)) + (scope != null ? Lang.t(" §r§6· seulement ") + scope : Lang.t(" §r§8· partout"));
         g.text(font, Ui.ellipsis(font, title, w - 16), x + 8, y + 6, Ui.TEXT, false);
         String info = s.count == 0 ? "§8" + Sounds.label(selSound) + Lang.t(" · pas encore entendu")
-                : "§8" + (known != null ? Sounds.label(selSound) + " · " : "") + (s.category == null ? "?" : s.category) + Lang.t(" · entendu ") + s.count
+                : "§8" + Sounds.label(selSound) + " · " + (s.category == null ? "?" : s.category) + Lang.t(" · entendu ") + s.count
                 + Lang.t(" fois · dernier ") + fr.rate.core.Stats.date(s.last).substring(6);
         g.text(font, Ui.ellipsis(font, info, w - 16), x + 8, y + 17, Ui.FAINT, false);
         int ry = y + 30;

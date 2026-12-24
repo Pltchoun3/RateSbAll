@@ -37,6 +37,8 @@ public final class Ui {
 
     private final List<Hit> hits = new ArrayList<>();
     private final List<Hit> pending = new ArrayList<>();
+    /** Zones du clic droit (effacer une session…). */
+    private final List<Hit> rightHits = new ArrayList<>(), rightPending = new ArrayList<>();
     private Font font;
     private GuiGraphicsExtractor g;
     private int mx, my;
@@ -48,19 +50,30 @@ public final class Ui {
         this.mx = mouseX;
         this.my = mouseY;
         pending.clear();
+        rightPending.clear();
     }
 
     /** À appeler à la fin de chaque image : les zones de cette image deviennent cliquables. */
     public void end() {
         hits.clear();
         hits.addAll(pending);
+        rightHits.clear();
+        rightHits.addAll(rightPending);
     }
 
     /** Exécute l'action sous la souris. @return true si un contrôle a été cliqué. */
     public boolean click(double x, double y) {
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            if (hits.get(i).contains(x, y)) {
-                hits.get(i).action().run();
+        return run(hits, x, y);
+    }
+
+    public boolean rightClick(double x, double y) {
+        return run(rightHits, x, y);
+    }
+
+    private static boolean run(List<Hit> list, double x, double y) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i).contains(x, y)) {
+                list.get(i).action().run();
                 return true;
             }
         }
@@ -212,6 +225,11 @@ public final class Ui {
     /** Zone cliquable invisible (ex. une ligne de liste). */
     public void area(int x, int y, int w, int h, Runnable action) {
         pending.add(new Hit(x, y, w, h, action));
+    }
+
+    /** Zone du clic droit seulement : pour ce qui efface, jamais par erreur. */
+    public void rightArea(int x, int y, int w, int h, Runnable action) {
+        rightPending.add(new Hit(x, y, w, h, action));
     }
 
     /** Cadre d'un champ de saisie (l'EditBox, sans bordure, est posée dedans). */
