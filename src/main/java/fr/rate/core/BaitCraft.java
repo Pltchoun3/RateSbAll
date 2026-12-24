@@ -49,19 +49,20 @@ public final class BaitCraft {
 
     /**
      * Profit par heure d'une session en vendant ses Whale Box (ou leurs 160 appâts) à la place des ingrédients.
+     * @param sold   sans rien crafter : tous les ingrédients vendus tels quels
      * @param noHead la même chose sans compter les Water Hydra Head, un coup de chance qui fausse la moyenne
      */
-    public record Hourly(long boxes, double profit, double noHead, long heads) {}
+    public record Hourly(long boxes, double sold, double profit, double noHead, long heads) {}
 
     /** null si la session n'a pas de quoi fabriquer une boîte et n'a pas eu de Water Hydra Head. */
     public static Hourly hourly(Session s, Prices prices) {
         Craft c = craft(s.drops, prices);
         long heads = s.drops.getOrDefault(HEAD, 0L);
         if (c == null && heads == 0) return null;
-        double profit = Stats.profit(s, prices);
-        if (c != null) profit += c.value() - c.parts() - bonus(s.drops, prices); // le craft est compté même si l'option est coupée
+        double sold = Stats.profit(s, prices) - bonus(s.drops, prices); // les deux chiffres ne dépendent pas de l'option « Whale Box »
+        double profit = c == null ? sold : sold + c.value() - c.parts();
         double head = heads * Math.max(0, prices.price(HEAD));
-        return new Hourly(c == null ? 0 : c.boxes(), profit / s.hours(), (profit - head) / s.hours(), heads);
+        return new Hourly(c == null ? 0 : c.boxes(), sold / s.hours(), profit / s.hours(), (profit - head) / s.hours(), heads);
     }
 
     /** null si une boîte complète n'est pas fabricable, si l'option est coupée ou si les prix manquent. */

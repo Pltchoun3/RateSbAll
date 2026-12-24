@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.3
+
+### Changed
+- **Session and calendar details:** a new line shows the profit per hour if you craft nothing, right above the one with Whale Boxes, and how much the craft adds.
+
 ## 1.7.2
 
 ### Changed

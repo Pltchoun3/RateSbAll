@@ -205,7 +205,8 @@ public class RateScreen extends BaseScreen {
 
         // place : l'en-tête, 3 rangées de mobs au plus, le reste pour les drops
         fr.rate.core.BaitCraft.Hourly whale = "fishing".equals(a.group) ? fr.rate.core.BaitCraft.hourly(s, RateMod.prices) : null;
-        int extra = whale == null ? 0 : 24;
+        boolean crafts = whale != null && whale.boxes() > 0;
+        int extra = whale == null ? 0 : crafts ? 36 : 24;
         int mobRows = Math.min(3, (mobs.size() + 1) / 2), fixed = 48 + extra + (mobRows > 0 ? 14 + mobRows * 11 : 0) + 14 + (tipHint == null ? 4 : 15);
         int dropRows = Math.max(1, Math.min((drops.size() + 1) / 2, (maxH - fixed) / 13));
         int h = fixed + dropRows * 13;
@@ -219,15 +220,23 @@ public class RateScreen extends BaseScreen {
         g.text(font, Ui.ellipsis(font, tipTitle, w - 16), x + 8, y + 7, Ui.ACCENT, false);
         g.text(font, Stats.duration(s.activeMs) + " · " + s.get(a.rateBase) + " " + Stats.pretty(a.rateBase).toLowerCase(Locale.ROOT)
                 + " §8(" + Stats.fmt(Stats.perHour(s, a.rateBase)) + "/h)", x + 8, y + 20, Ui.TEXT, false);
-        g.text(font, "Profit " + Ui.money(Stats.profit(s, RateMod.prices)) + " §8(" + Stats.fmt(Stats.profitPerHour(s, RateMod.prices)) + "/h)",
+        boolean counted = crafts && fr.rate.core.BaitCraft.bonus(s.drops, RateMod.prices) > 0; // le profit du haut compte déjà le craft
+        g.text(font, "Profit " + Ui.money(Stats.profit(s, RateMod.prices)) + " §8(" + Stats.fmt(Stats.profitPerHour(s, RateMod.prices)) + "/h)" + (counted ? Lang.t(" §8· craft compris") : ""),
                 x + 8, y + 32, Ui.MUTED, false);
         int ly = y + 45 + extra;
-        if (whale != null) { // deux façons de lire le profit de la session
+        if (whale != null) { // plusieurs façons de lire le profit de la session
+            int wy = y + 44;
+            if (crafts) {
+                g.text(font, Lang.t("Sans craft §8(tout vendu tel quel)"), x + 8, wy, Ui.MUTED, false);
+                Ui.right(g, font, Ui.money(whale.sold()) + "§7/h", x + w - 8, wy, Ui.TEXT);
+                wy += 12;
+            }
             String boxes = whale.boxes() == 0 ? Lang.t("Aucune Whale Box à craft") : Lang.t("Avec ") + whale.boxes() + " Whale Box §8(" + whale.boxes() * fr.rate.core.BaitCraft.BAITS + " baits)";
-            g.text(font, boxes, x + 8, y + 44, Ui.MUTED, false);
-            Ui.right(g, font, Ui.money(whale.profit()) + "§7/h", x + w - 8, y + 44, Ui.TEXT);
-            g.text(font, Lang.t("Pareil, sans les Hydra Head §8(x") + whale.heads() + ")", x + 8, y + 56, Ui.MUTED, false);
-            Ui.right(g, font, Ui.money(whale.noHead()) + "§7/h", x + w - 8, y + 56, Ui.TEXT);
+            g.text(font, boxes, x + 8, wy, Ui.MUTED, false);
+            double gain = whale.profit() - whale.sold();
+            Ui.right(g, font, (crafts ? (gain >= 0 ? "§a(+" : "§c(-") + Stats.fmt(Math.abs(gain)) + ") " : "") + Ui.money(whale.profit()) + "§7/h", x + w - 8, wy, Ui.TEXT);
+            g.text(font, Lang.t("Pareil, sans les Hydra Head §8(x") + whale.heads() + ")", x + 8, wy + 12, Ui.MUTED, false);
+            Ui.right(g, font, Ui.money(whale.noHead()) + "§7/h", x + w - 8, wy + 12, Ui.TEXT);
         }
         if (mobRows > 0) {
             g.text(font, "Mobs" + (mobs.size() > mobRows * 2 ? " §8(" + mobs.size() + Lang.t(" différents)") : ""), x + 8, ly, Ui.ACCENT, false);
