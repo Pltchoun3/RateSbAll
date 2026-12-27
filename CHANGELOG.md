@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.10.0
+
+### Added
+- **Mining info HUD:** commissions, mineshaft pity and its chance, last mineshaft, entrance cave-in timer, cold, pickaxe ability, current event and Sky Mall. Each line can be turned off.
+- **On-screen mining alerts** with a sound: mineshaft found, Suspicious Scrap, Golden and Diamond Goblins, commission done, events, ability ready and cold.
+- **Commission places** in the Dwarven Mines and the Glacite Tunnels, and emissaries when a commission is done.
+- **Fetchur and Puzzler** answers.
+- All of the mining options are in Mining, "HUD, alerts & helpers".
+- **Sounds by activity:** the sound manager now sorts every sound you hear by what you are doing (fishing, mining, farming, foraging, Diana, slayers, dungeons, combat, menus) and by place, then by who makes it: you, a mob, the blocks. Mute, replace or adjust a sound in one place only, or turn off a whole place. What you already heard is sorted too.
+- **Every sea creature is in the sound manager**, even those you have not heard yet, with all the sounds it can make. You can mute them in advance.
+- **Party alert (fishing):** a big "Hub Guardian - Hescong" on screen when someone in your party catches a big sea creature. It reads the announcements of every mod in party chat, and the bobbers near you.
+- **Health bars** for legendary and mythic sea creatures, with who caught it and a check mark when your loot is safe. Both are in Fishing, "Mobs & lootshare".
+- **Dyes follow what you do:** the dye HUD shows the dyes of your current activity (Revenant: Matcha, water fishing: Aquamarine and Treasure, Garden, dungeons...). Your own list is shown when nothing matches. You can turn it off in the dye screen.
+- **The right stat for each dye:** the dye screen shows Magic Find for mobs, Overbloom for crops and pests, or neither. Magic Find now counts for the Pelt Dye.
+- **Dyes are grouped** by how you get them: fishing, slayers, Diana, mining, Garden...
+- **Vincent's boosts are filled in by themselves** every SkyBlock year, from the Hypixel SkyBlock Wiki, or from his menu if you open it.
+- **Slayer helper** for all six slayers: a HUD with your boss's health, phase, time and best time, big on-screen alerts, and outlines on your boss and minibosses (only when you can see them).
+  - Inferno: the shield of the boss and demons, the right dagger to use, fire pillars and fire pits.
+  - Sven V: the possessed wolf, Bloodfrenzy and when it is vulnerable. Pups for the other tiers.
+  - Voidgloom: hit shield, laser timer, Yang Glyph timer and position, Nukekubi heads.
+  - Tarantula: eggs to shoot and hatchlings. Revenant V: BOOM. Riftstalker: Twinclaws, Mania and Steak Stake.
+  - Everything can be turned off in Slayer, "Boss helper".
+- **Duplicates in other mods:** every category has an "Other mods" button. It lists what SkyHanni, Skyblocker, SkyOcean, Skysoft, CaribouStonks, Feesh, RFU, SBO, DyeAddons and Enhanced Sound Control already do like Rate, with a switch for each mod. Nothing is turned off unless you click. Changes apply the next time you start the game, and Rate can put everything back.
+
+### Fixed
+- The sound manager showed sounds as on when they were muted everywhere. It now says how many are muted, and one button turns them back on for the current activity only.
+- Corpse boxes of the last mineshaft stayed on screen after going back to the Base Camp.
+
 ## 1.9.0
 
 ### Added

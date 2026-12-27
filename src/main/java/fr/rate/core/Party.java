@@ -16,6 +16,25 @@ public final class Party {
     private static final Pattern COUNT = Pattern.compile("^Party Members \\((\\d+)\\)$");
 
     private static volatile boolean in;
+    /** Membres connus (messages du chat et « /p list »), sans toi. */
+    private static final java.util.Set<String> MEMBERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Pattern TALK = Pattern.compile("^Party > (?:[^\\w\\[]+ ?)?(?:\\[[^\\]]+\\] )?(\\w{1,16})[^:]*: ");
+    private static final Pattern LISTED = Pattern.compile("^(?:Party Leader|Party Moderators|Party Members|You'll be partying with): (.+)$");
+    private static final Pattern CAME = Pattern.compile("^(?:You have joined )?(?:\\[[^\\]]+\\] )?(\\w{1,16})(?: joined the party\\.|'s party!)$");
+    private static final Pattern GONE = Pattern.compile("^(?:Kicked )?(?:\\[[^\\]]+\\] )?(\\w{1,16}) (?:has left|has been removed|was removed|because they were).*");
+
+    public static boolean member(String name) {
+        return name != null && MEMBERS.contains(name.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private static void names(String l) {
+        java.util.regex.Matcher m = TALK.matcher(l);
+        if (m.find()) MEMBERS.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+        else if ((m = LISTED.matcher(l)).matches()) {
+            for (String w : m.group(1).replaceAll("\\[[^\\]]*\\]", " ").split("[^\\w]+")) if (w.length() > 1) MEMBERS.add(w.toLowerCase(java.util.Locale.ROOT));
+        } else if ((m = CAME.matcher(l)).matches()) MEMBERS.add(m.group(1).toLowerCase(java.util.Locale.ROOT));
+        else if ((m = GONE.matcher(l)).matches()) MEMBERS.remove(m.group(1).toLowerCase(java.util.Locale.ROOT));
+    }
     private static volatile int size = 1;
 
     /** Joueurs dans ta party, toi compris (compté dans les messages ; « /p list » le corrige). */
@@ -26,6 +45,7 @@ public final class Party {
     public static void onChat(String raw) {
         for (String line : raw.split("\n")) {
             String l = Tracker.clean(line);
+            names(l);
             java.util.regex.Matcher c = COUNT.matcher(l);
             if (c.matches()) size = Integer.parseInt(c.group(1));
             else if (JOIN.matcher(l).matches()) size++;
@@ -35,6 +55,7 @@ public final class Party {
             if (IN.matcher(l).matches()) in = true;
             else if (OUT.matcher(l).matches()) {
                 in = false;
+                MEMBERS.clear();
                 size = 1;
             }
         }

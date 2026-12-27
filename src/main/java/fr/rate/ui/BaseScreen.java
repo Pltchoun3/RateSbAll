@@ -1,6 +1,8 @@
 package fr.rate.ui;
 
+import fr.rate.OtherModsScreen;
 import fr.rate.RateMod;
+import fr.rate.core.Lang;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -30,7 +32,19 @@ public abstract class BaseScreen extends Screen {
     protected abstract String heading();
 
     /** Boutons en plus dans la barre du haut, à gauche de {@code right}. */
-    protected void titleBar(GuiGraphicsExtractor g, int right) {}
+    protected void titleBar(GuiGraphicsExtractor g, int right) {
+        String cat = category();
+        if (cat == null || !OtherModsScreen.any(cat)) return;
+        int n = OtherModsScreen.active(cat);
+        String t = Lang.t("Autres mods") + (n > 0 ? " §6" + n : "");
+        int w = font.width(t) + 12;
+        ui.button(right - w, py + 5, w, 14, t, false, () -> minecraft.gui.setScreen(new OtherModsScreen(this, cat)));
+    }
+
+    /** Catégorie de {@link fr.rate.core.Rivals} : ajoute le bouton « Autres mods » dans la barre du haut. */
+    protected String category() {
+        return null;
+    }
 
     /** Petit message temporaire en bas du panneau. */
     protected void toast(String text) {

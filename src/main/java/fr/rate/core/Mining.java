@@ -51,6 +51,8 @@ public final class Mining {
 
     /** Dans un Glacite Mineshaft (et non dans les tunnels). */
     public static boolean shaft(String zone, String island) {
+        // « Glacite Mineshafts » est aussi une zone des Dwarven Mines, près des entrées
+        if (island != null && island.toLowerCase(Locale.ROOT).contains("dwarven")) return false;
         return island != null && island.toLowerCase(Locale.ROOT).contains("mineshaft") || zone != null && zone.toLowerCase(Locale.ROOT).contains("mineshaft");
     }
 

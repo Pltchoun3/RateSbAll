@@ -30,6 +30,7 @@ final class ShaftWatch {
     private static final double SURE = 20;
 
     private static Object level;
+    private static long levelAt;
     static String code;
     private static boolean announced;
     /** Corpses du mineshaft, d'après le Tab. */
@@ -58,13 +59,17 @@ final class ShaftWatch {
     static void tick(Minecraft mc) {
         if (mc.level != level) {
             level = mc.level;
+            levelAt = System.currentTimeMillis();
             reset();
         }
-        if (mc.level == null || mc.player == null) return;
         long now = System.currentTimeMillis();
+        // juste après un changement de serveur, le scoreboard et le Tab lus sont encore ceux d'avant
+        if (mc.level == null || mc.player == null || now - levelAt < 3000) return;
         List<String> board = ScoreboardReader.lastLines;
         if (!Mining.shaft(ScoreboardReader.area, RateMod.tracker.area.get())) {
-            code = null;
+            if (code != null) reset();
+            // dehors, il ne reste que les positions de la party, qui s'effacent toutes seules
+            Waypoints.POINTS.removeIf(p -> p.kind == Waypoints.Kind.SPOT || p.kind == Waypoints.Kind.FOUND || p.kind == Waypoints.Kind.PARTY && p.until == 0);
             Rpf.room(null, now);
             return;
         }

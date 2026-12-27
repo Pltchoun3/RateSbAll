@@ -19,6 +19,11 @@ public class FishingMobsScreen extends FishingMessagesScreen {
     }
 
     @Override
+    protected String category() {
+        return fr.rate.core.Rivals.FISHING;
+    }
+
+    @Override
     protected String heading() {
         return Lang.t("§7· pêche : mobs à l'écran");
     }
@@ -47,7 +52,16 @@ public class FishingMobsScreen extends FishingMessagesScreen {
         ui.segmented(x + 110, y + 19, 180, new String[]{Lang.t("Jamais"), Lang.t("En party"), Lang.t("Toujours")}, index(WHEN, cfg.hideMobsWhen), i -> cfg.hideMobsWhen = WHEN[i]);
         ui.toggle(x + 300, y + 20, 130, Lang.t("Garder les miens"), cfg.keepOwnMobs, () -> cfg.keepOwnMobs = !cfg.keepOwnMobs);
         if ("PARTY".equals(cfg.hideMobsWhen)) g.text(font, Ui.ellipsis(font, Party.in() ? Lang.t("§aen party") : Lang.t("§8pas en party"), w - 442), x + 442, y + 23, Ui.MUTED, false);
-        return 59;
+        y += 38;
+        String[] min = {"OFF", "EPIC", "LEGENDARY", "MYTHIC"}, names = {Lang.t("Éteint"), Lang.t("Épique+"), Lang.t("Légendaire+"), Lang.t("Mythique")};
+        g.text(font, Lang.t("Alerte de la party"), x, y + 4, Ui.TEXT, false);
+        ui.segmented(x + 110, y, 270, names, index(min, cfg.fishAlert), i -> cfg.fishAlert = min[i]);
+        ui.toggle(x + 390, y + 1, 110, Lang.t("Les miens aussi"), cfg.fishAlertOwn, () -> cfg.fishAlertOwn = !cfg.fishAlertOwn);
+        y += 19;
+        g.text(font, Lang.t("Barres de vie"), x, y + 4, Ui.TEXT, false);
+        ui.segmented(x + 110, y, 270, names, index(min, cfg.fishHp), i -> cfg.fishHp = min[i]);
+        ui.button(x + 390, y, 90, 16, Lang.t("Placer le HUD"), false, () -> minecraft.gui.setScreen(new HudEditorScreen(this, "fishhp")));
+        return 97;
     }
 
     private static int index(String[] a, String v) {

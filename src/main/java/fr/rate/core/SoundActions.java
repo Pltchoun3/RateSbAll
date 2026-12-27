@@ -13,7 +13,7 @@ public final class SoundActions {
     public static final List<String> ORDER = List.of(
             "Lancer de la canne", "Ça mord", "Remonter la ligne", "Eau et éclaboussures",
             "XP ramassée", "Objet ramassé", "Attaques", "Dégâts", "Cri", "Mort", "Pas",
-            "Récompenses", "Capacités et effets", "Interface et notifications", "Autres");
+            "Récompenses", "Capacités et effets", "Blocs cassés et posés", "Interface et notifications", "Autres");
 
     /** @param creature vrai si la source est une créature (pas toi ni ta canne) */
     public static String actionOf(String id, boolean creature) {
@@ -29,6 +29,7 @@ public final class SoundActions {
         if (s.contains(".death")) return "Mort";
         if (creature && (s.contains(".ambient") || s.contains(".growl") || s.contains(".roar") || s.contains(".idle"))) return "Cri";
         if (s.contains(".step")) return "Pas";
+        if (s.contains("block.") && (s.endsWith(".break") || s.endsWith(".hit") || s.endsWith(".place"))) return "Blocs cassés et posés";
         if (s.contains("levelup") || s.contains("toast") || s.contains("challenge")) return "Récompenses";
         if (s.contains("explode") || s.contains("firework") || s.contains("lightning") || s.contains("item.") || s.contains("totem")
                 || s.contains("teleport") || s.contains("beacon")) return "Capacités et effets";

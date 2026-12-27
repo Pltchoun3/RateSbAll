@@ -21,8 +21,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Coupe les animations et titres de drop des autres mods, pour ne garder que l'animation de Rate.
- * Seules les valeurs true/false concernées sont remplacées dans leurs fichiers de réglages : tout le reste
+ * Coupe les animations de drop des autres mods et les fonctions en double choisies par l'utilisateur ({@link Rivals}).
+ * Seules les valeurs concernées sont remplacées dans leurs fichiers de réglages : tout le reste
  * (commentaires, mise en page, autres réglages) est gardé au caractère près. À appeler avant que ces mods les lisent.
  */
 public final class OtherMods {
@@ -44,6 +44,24 @@ public final class OtherMods {
             new Mod("feesh", "Feesh", "feesh/config.jsonc", List.of("Alerts.alertOnRareDrops")),
             new Mod("rfu", "RFU", "rfu/settings.jsonc", List.of("Drops.rareDrop.enabled")));
 
+    /** Les mêmes, plus ceux qui n'ont pas d'animation de drop mais des fonctions en double ({@link Rivals}). */
+    public static final List<Mod> MODS;
+
+    static {
+        List<Mod> l = new ArrayList<>(ALL);
+        l.add(new Mod("skyocean", "SkyOcean", "skyocean/config.jsonc", List.of()));
+        l.add(new Mod("skysoft", "Skysoft", "skysoft/skysoft.json", List.of()));
+        l.add(new Mod("sbo", "SBO", "sbo/config.jsonc", List.of()));
+        l.add(new Mod("dyeaddons", "DyeAddons", "dyeaddons/config.jsonc", List.of()));
+        l.add(new Mod("enhancedsoundcontrol", "Enhanced Sound Control", "enhancedsoundcontrol.json", List.of()));
+        MODS = List.copyOf(l);
+    }
+
+    public static String name(String id) {
+        for (Mod m : MODS) if (m.id().equals(id)) return m.name();
+        return id;
+    }
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /** Coupure activée ? Sans choix de l'utilisateur : seulement si une version précédente de Rate coupait déjà quelque chose. */
@@ -57,10 +75,12 @@ public final class OtherMods {
     }
 
     private static boolean enabled(Boolean choice, Map<String, Set<String>> cut) {
-        return choice != null ? choice : cut.values().stream().anyMatch(s -> !s.isEmpty());
+        if (choice != null) return choice;
+        for (Mod m : ALL) for (String p : m.paths()) if (cut.getOrDefault(m.id(), Set.of()).contains(p)) return true; // les animations seulement
+        return false;
     }
 
-    private static Map<String, Set<String>> readCut(Path stateFile) throws IOException {
+    static Map<String, Set<String>> readCut(Path stateFile) throws IOException {
         if (!Files.exists(stateFile)) return new LinkedHashMap<>();
         Map<String, Set<String>> m = GSON.fromJson(Files.readString(stateFile, StandardCharsets.UTF_8), new TypeToken<Map<String, Set<String>>>() {}.getType());
         return m != null ? m : new LinkedHashMap<>();
@@ -73,7 +93,7 @@ public final class OtherMods {
     public static List<String> apply(Path configDir) {
         List<String> log = new ArrayList<>();
         Path rate = configDir.resolve("rate"), stateFile = rate.resolve("other_mods.json");
-        Set<String> keep = new HashSet<>();
+        Set<String> keep = new HashSet<>(), dup = new HashSet<>();
         Boolean choice = null;
         Map<String, Set<String>> cut = new LinkedHashMap<>(); // ce que Rate a coupé lui-même : seul ça est rallumé
         try {
@@ -82,6 +102,7 @@ public final class OtherMods {
                 JsonObject o = JsonParser.parseString(Files.readString(rules, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (o.has("muteOtherMods") && o.get("muteOtherMods").isJsonPrimitive()) choice = o.get("muteOtherMods").getAsBoolean();
                 if (o.has("keepAnimations")) o.getAsJsonArray("keepAnimations").forEach(e -> keep.add(e.getAsString()));
+                if (o.has("modOff")) o.getAsJsonArray("modOff").forEach(e -> dup.add(e.getAsString()));
             }
             cut.putAll(readCut(stateFile));
         } catch (Exception e) {
@@ -89,17 +110,34 @@ public final class OtherMods {
             return log; // dans le doute on ne touche à rien
         }
         boolean mute = enabled(choice, cut);
-        for (Mod mod : ALL) {
+        for (Mod mod : MODS) {
             Path f = configDir.resolve(mod.file());
             if (!Files.isRegularFile(f)) continue;
             try {
-                boolean on = !mute || keep.contains(mod.id());
                 Set<String> mine = cut.computeIfAbsent(mod.id(), k -> new java.util.TreeSet<>());
-                Set<String> targets = new HashSet<>(on ? mine : mod.paths());
-                if (targets.isEmpty()) continue;
+                Map<String, String> off = new java.util.HashMap<>(), back = new java.util.HashMap<>(); // chemin → valeur à écrire
+                if (mute && !keep.contains(mod.id())) for (String p : mod.paths()) off.put(p, "false");
+                for (String p : Rivals.chosen(mod.id(), dup)) off.put(path(p), offValue(p));
+                for (String p : mine) if (!off.containsKey(path(p))) back.put(path(p), p.equals(path(p)) ? "true" : offValue(p));
+                if (off.isEmpty() && back.isEmpty()) continue;
                 String text = Files.readString(f, StandardCharsets.UTF_8);
-                Set<String> changed = new HashSet<>();
-                String out = set(text, targets, on, changed);
+                Map<String, String> cutNow = new java.util.HashMap<>();
+                Set<String> changed = new HashSet<>(), restored = new HashSet<>();
+                String out = edit(text, (path, value) -> {
+                    String no = off.get(path), yes = back.get(path);
+                    if (no != null && !no.equals(value) && value.startsWith("\"") == no.startsWith("\"")) {
+                        cutNow.put(path, value.equals("true") ? path : path + "=" + value.substring(1, value.length() - 1));
+                        changed.add(path);
+                        return no;
+                    }
+                    // rallumé seulement si c'est encore éteint : un choix fait entre-temps dans l'autre mod est gardé
+                    if (yes != null && (value.equals("false") || value.equalsIgnoreCase("\"off\"")) && value.startsWith("\"") == yes.startsWith("\"")) {
+                        changed.add(path);
+                        restored.add(path);
+                        return yes;
+                    }
+                    return null;
+                });
                 if (!changed.isEmpty()) {
                     Path bak = rate.resolve("sauvegarde-mods").resolve(mod.id() + "-" + f.getFileName());
                     Files.createDirectories(bak.getParent());
@@ -107,10 +145,11 @@ public final class OtherMods {
                     Path tmp = f.resolveSibling(f.getFileName() + ".rate-tmp");
                     Files.writeString(tmp, out, StandardCharsets.UTF_8);
                     Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
-                    log.add(mod.name() + " : " + changed.size() + (on ? " réglage(s) rallumé(s)" : " animation(s) coupée(s)"));
+                    if (!cutNow.isEmpty()) log.add(mod.name() + " : " + cutNow.size() + " fonction(s) coupée(s)");
+                    if (!restored.isEmpty()) log.add(mod.name() + " : " + restored.size() + " réglage(s) rallumé(s)");
                 }
-                if (on) mine.clear();
-                else mine.addAll(changed);
+                mine.removeIf(p -> back.containsKey(path(p)) || cutNow.containsKey(path(p)));
+                mine.addAll(cutNow.values());
             } catch (Exception e) {
                 log.add(mod.name() + " non modifié : " + e);
             }
@@ -124,8 +163,29 @@ public final class OtherMods {
         return log;
     }
 
-    /** Met à {@code value} les booléens situés à ces chemins ; le reste du texte (JSON avec ou sans commentaires) ne bouge pas. */
+    /** « chemin=VALEUR » → chemin. */
+    static String path(String spec) {
+        int i = spec.indexOf('=');
+        return i < 0 ? spec : spec.substring(0, i);
+    }
+
+    /** Valeur écrite dans le fichier : false, ou la valeur donnée après « = », entre guillemets. */
+    static String offValue(String spec) {
+        int i = spec.indexOf('=');
+        return i < 0 ? "false" : '"' + spec.substring(i + 1) + '"';
+    }
+
+    /** Met à {@code value} les booléens situés à ces chemins. */
     static String set(String s, Set<String> paths, boolean value, Set<String> changed) {
+        String v = String.valueOf(value);
+        return edit(s, (path, cur) -> !paths.contains(path) || cur.startsWith("\"") || cur.equals(v) || !changed.add(path) ? null : v);
+    }
+
+    /**
+     * Parcourt les valeurs true/false et texte ; {@code change} reçoit (chemin, valeur telle qu'écrite) et rend la nouvelle, ou null.
+     * Le reste du texte (JSON avec ou sans commentaires) ne bouge pas.
+     */
+    static String edit(String s, java.util.function.BinaryOperator<String> change) {
         StringBuilder out = new StringBuilder();
         Deque<String> path = new ArrayDeque<>(); // chemin des objets ouverts
         String key = null;
@@ -149,6 +209,11 @@ public final class OtherMods {
                     key = str;
                     i = k + 1;
                 } else {
+                    String now = key == null ? null : change.apply(path.peek() + key, s.substring(st - 1, i));
+                    if (now != null) {
+                        out.append(s, copied, st - 1).append(now);
+                        copied = i;
+                    }
                     key = null;
                 }
             } else if (c == '{' || c == '[') {
@@ -161,13 +226,11 @@ public final class OtherMods {
                 key = null;
                 i++;
             } else if (key != null && (s.startsWith("true", i) || s.startsWith("false", i))) {
-                boolean cur = c == 't';
-                int len = cur ? 4 : 5;
-                String full = path.peek() + key;
-                if (cur != value && paths.contains(full)) {
-                    out.append(s, copied, i).append(value);
+                int len = c == 't' ? 4 : 5;
+                String now = change.apply(path.peek() + key, s.substring(i, i + len));
+                if (now != null) {
+                    out.append(s, copied, i).append(now);
                     copied = i + len;
-                    changed.add(full);
                 }
                 i += len;
                 key = null;

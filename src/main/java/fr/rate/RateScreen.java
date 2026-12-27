@@ -36,6 +36,11 @@ public class RateScreen extends BaseScreen {
     }
 
     @Override
+    protected String category() {
+        return activity().group == null ? activity().id : activity().group;
+    }
+
+    @Override
     protected String heading() {
         RateConfig.Activity a = activity();
         return "§7· " + ("slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : fr.rate.core.Mining.is(a) ? "Mining · " : "") + a.name;

@@ -578,6 +578,10 @@ public final class LootShare {
 
     private static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
 
+    public static int rank(String rarity) {
+        return RARITIES.indexOf(rarity);
+    }
+
     public static boolean atLeast(String rarity, String min) {
         return RARITIES.indexOf(rarity) >= RARITIES.indexOf(min);
     }

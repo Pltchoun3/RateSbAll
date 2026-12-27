@@ -41,6 +41,8 @@ public class RateConfig {
     public Boolean muteOtherMods;
     /** Quand la coupure est activée : les mods dont on garde quand même les animations ({@link OtherMods}). */
     public java.util.Set<String> keepAnimations = new java.util.LinkedHashSet<>();
+    /** Fonctions des autres mods que l'utilisateur a coupées parce que Rate les fait déjà : « mod:chemin du réglage » ({@link Rivals}). */
+    public java.util.Set<String> modOff = new java.util.LinkedHashSet<>();
     /** Les mesures faussées par les piles vendues par l'entonnoir ont été remises à zéro. */
     public boolean minionHopperFixed;
     /** Animation des drops : centre de l'objet (en part de l'écran, 0 à 1) et taille. Se règle dans l'éditeur des HUD. */
@@ -138,7 +140,7 @@ public class RateConfig {
     /** Lieu dont la mise en page est utilisée en ce moment (null = la mise en page de base). */
     public String hudZone;
     /** Parties enregistrées pour chaque lieu : les 3 colonnes et le HUD des dyes. */
-    private static final List<String> ZONE_PARTS = List.of("general", "mobs", "loot", "dyes");
+    private static final List<String> ZONE_PARTS = List.of("general", "mobs", "loot", "dyes", "mine", "fishhp", "slayerhelp");
 
     public static String zoneOf(Activity a) {
         return "slayer".equals(a.group) ? "slayer" : a.id;
@@ -148,9 +150,20 @@ public class RateConfig {
     public void useHudZone(Activity a) {
         String zone = zoneOf(a), group = a.group == null || a.group.isEmpty() ? a.id : a.group;
         if (zone.equals(hudZone) && hudZones.containsKey(zone)) return;
-        if (!hudZones.containsKey(zone)) hudZones.put(zone, copyParts(hudZones.get(hudLast.get(group))));
+        ensureZone(a);
         hudZone = zone;
         hudLast.put(group, zone);
+    }
+
+    private void ensureZone(Activity a) {
+        String group = a.group == null || a.group.isEmpty() ? a.id : a.group;
+        if (!hudZones.containsKey(zoneOf(a))) hudZones.put(zoneOf(a), copyParts(hudZones.get(hudLast.get(group))));
+    }
+
+    /** Partie d'un lieu précis, sans changer le lieu affiché. */
+    public HudPart hudPart(Activity a, String key) {
+        ensureZone(a);
+        return hudZones.get(zoneOf(a)).computeIfAbsent(key, k -> basePart(k).copy());
     }
 
     private Map<String, HudPart> copyParts(Map<String, HudPart> from) {
@@ -193,6 +206,21 @@ public class RateConfig {
                 p.x = hudX;
                 p.y = hudY;
             }
+            if (key.equals("fishhp")) { // x = -1 : au milieu de l'écran
+                p.x = -1;
+                p.y = 24;
+                p.scale = 1;
+            }
+            if (key.equals("slayerhelp")) { // au milieu, sous les barres de boss
+                p.x = -1;
+                p.y = 40;
+                p.scale = 1;
+            }
+            if (key.equals("mine")) {
+                p.x = 4;
+                p.y = 150;
+                p.scale = 1;
+            }
             if (key.equals("dyes")) {
                 p.x = dyeHudX;
                 p.y = dyeHudY;
@@ -225,6 +253,8 @@ public class RateConfig {
      * Valeurs par défaut : année 531 (wiki Hypixel SkyBlock, page Vincent/Events).
      */
     public int vincentYear = 531;
+    /** D'où viennent ces boosts : GAME (menu de Vincent), WIKI, MANUAL, ou vide. */
+    public String vincentSource = "";
     public Map<String, Integer> vincentBoosts = new LinkedHashMap<>(Map.of(
             "Mythological Dye", 2, "Mango Dye", 2, "Cyclamen Dye", 3));
 
@@ -246,6 +276,25 @@ public class RateConfig {
     public boolean partyWaypoints = true;
     /** Corpses partagés entre joueurs de Rate dans le même mineshaft, par le serveur de Rate. */
     public boolean corpseSync = true;
+    // ---- pêche : alerte et barres de vie
+    /** Alerte quand un membre de la party pêche une sea creature de cette rareté ou plus (OFF = jamais). */
+    public String fishAlert = "LEGENDARY";
+    /** La même alerte pour les tiennes. */
+    public boolean fishAlertOwn = false;
+    /** Barres de vie des sea creatures de cette rareté ou plus (OFF = jamais). */
+    public String fishHp = "LEGENDARY";
+    // ---- minage : infos, alertes et aides
+    public boolean mineHudEnabled = true;
+    /** Réglages éteints : « hud:pity », « alert:cold », « help:fetchur »… */
+    public java.util.Set<String> mineOff = new java.util.LinkedHashSet<>(List.of("alert:ability"));
+    /** Froid à partir duquel prévenir. */
+    public int coldAlert = 50;
+    // ---- slayers : aide pendant le combat
+    public boolean slayerHelp = true;
+    /** Réglages éteints : « hud:time », « inferno:pillar », « mark:boss »… */
+    public java.util.Set<String> slayerOff = new java.util.LinkedHashSet<>();
+    /** Meilleurs temps, en ms (« INFERNO 4 »). */
+    public Map<String, Long> slayerBest = new LinkedHashMap<>();
     // ---- party finder (/rpf)
     /** Adresse du serveur, vide = celle du dépôt GitHub. */
     public String partyServer = "";
@@ -258,6 +307,8 @@ public class RateConfig {
 
     // ---- HUD des dyes (façon dye addon)
     public boolean dyeHudEnabled = true;
+    /** Le HUD montre les dyes de ce que tu fais ; sinon (ou si rien ne correspond) ta liste. */
+    public boolean dyeHudAuto = true;
     public int dyeHudX = 4;
     public int dyeHudY = 160;
     public float dyeHudScale = 1.0f;
@@ -397,6 +448,9 @@ public class RateConfig {
     /** Menus repliés / dépliés de l'écran des sons (clés dont l'état diffère de l'état par défaut). */
     public java.util.Set<String> soundUiToggled = new java.util.LinkedHashSet<>();
 
+    /** Type de mob du jeu de chaque mob vu (« Moogma » → « mooshroom »), pour connaître ses sons. */
+    public Map<String, String> mobTypes = new LinkedHashMap<>();
+
     /** Règle qui s'applique à ce son joué par cette source (null = rien à changer). */
     public SoundRule ruleFor(String id, String source) {
         if (source != null) {
@@ -409,6 +463,38 @@ public class RateConfig {
             if (scoped != null && !scoped.isDefault()) return scoped;
         }
         return soundRules.get(id);
+    }
+
+
+    /**
+     * Règle d'un son selon ce que tu fais. En pêchant, les réglages par créature passent d'abord ; ensuite ceux du lieu.
+     * @param place clé de {@link SoundPlace}
+     */
+    public SoundRule ruleFor(String id, String source, boolean fishing, String place) {
+        SoundRule r = fishing && source != null ? ruleFor(id, source) : null;
+        if (r != null && r != soundRules.get(id)) return r;
+        if (place != null && !place.isEmpty()) {
+            String who = SoundPlace.scope(place, source == null ? SoundPlace.FAMILY + SoundNames.family(id) : source);
+            if (Boolean.TRUE.equals(mutedSources.get(SoundPlace.scope(place, null))) || Boolean.TRUE.equals(mutedSources.get(who))) {
+                SoundRule mute = new SoundRule();
+                mute.mode = "MUTE";
+                return mute;
+            }
+            SoundRule scoped = sourceRules.get(who + "|" + id);
+            if (scoped != null && !scoped.isDefault()) return scoped;
+            if (mutedEverywhere(id, place) && scoped != null) return null; // rallumé exprès ici
+            if (!mutedEverywhere(id, place) && soundRules.get(id) != null && "MUTE".equals(soundRules.get(id).mode)) return null;
+        }
+        return soundRules.get(id);
+    }
+
+    /** Activités (« Mining »…) où les sons coupés « partout » s'entendent quand même. */
+    public java.util.Set<String> soundFree = new java.util.LinkedHashSet<>();
+
+    /** Ce son est-il muet ici à cause d'un réglage « partout » ? */
+    public boolean mutedEverywhere(String id, String place) {
+        SoundRule g = soundRules.get(id);
+        return g != null && "MUTE".equals(g.mode) && !soundFree.contains(SoundPlace.activity(place));
     }
 
     /** Alerte sonore de Rate (voir {@link Alerts}). */

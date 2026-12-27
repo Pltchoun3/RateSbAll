@@ -32,6 +32,8 @@ public class SoundScreen extends BaseScreen {
     private static int chooserTab = 0;
     private static int leftScroll, chooserScroll;
     private static String search = "";
+    /** Activité affichée dans l'onglet « Par activité ». */
+    private static String activity = fr.rate.core.SoundPlace.FISHING;
     /** Famille affichée dans « Sons du jeu », null = toutes. */
     private static String family;
     private long clearConfirm;
@@ -46,10 +48,16 @@ public class SoundScreen extends BaseScreen {
     /** Onglet « Pêche », limité aux sons de cette créature. */
     static SoundScreen of(Screen parent, String creature) {
         tab = 0;
+        activity = fr.rate.core.SoundPlace.FISHING;
         search = creature;
         leftScroll = 0;
         selSound = null;
         return new SoundScreen(parent);
+    }
+
+    @Override
+    protected String category() {
+        return fr.rate.core.Rivals.SOUNDS;
     }
 
     @Override
@@ -84,7 +92,7 @@ public class SoundScreen extends BaseScreen {
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         chH = 0;
         ui.button(x, y, 52, 16, Lang.t("◀ Retour"), false, this::onClose);
-        ui.segmented(x + 58, y, 330, new String[]{Lang.t("Pêche"), Lang.t("Alertes de Rate"), Lang.t("Sons du jeu")}, tab, i -> {
+        ui.segmented(x + 58, y, 330, new String[]{Lang.t("Par activité"), Lang.t("Alertes de Rate"), Lang.t("Sons du jeu")}, tab, i -> {
             tab = i;
             leftScroll = 0;
         });
@@ -188,7 +196,7 @@ public class SoundScreen extends BaseScreen {
             List<String> sounds = Sounds.book == null ? List.of() : Sounds.book.soundsOf(src);
             if (sounds.isEmpty()) continue;
             rows.add(new Row(4, src, null, null, src));
-            addByAction(rows, src, sounds, false);
+            addByAction(rows, src, sounds, false, null);
         }
         rows.add(new Row(0, Lang.t("Sons globaux (coupés partout)"), null, null));
         for (fr.rate.core.FishingSounds.Known k : fr.rate.core.FishingSounds.BASICS) {
@@ -196,29 +204,20 @@ public class SoundScreen extends BaseScreen {
             rows.add(new Row(1, k.label(), k.id(), n > 0 ? "×" + n : Lang.t("pas entendu")));
             listed.add(k.id());
         }
-        List<String> notFished = new ArrayList<>();
-        for (fr.rate.core.FishingData.Location l : fr.rate.core.FishingData.get().locations) {
-            RateConfig.Activity act = cfg().activity(l.id);
-            List<Row> block = new ArrayList<>();
-            List<String> unheard = new ArrayList<>();
+        List<fr.rate.core.FishingData.Location> spots = new ArrayList<>(fr.rate.core.FishingData.get().locations);
+        spots.sort(java.util.Comparator.comparing(l -> !fished(l.id))); // les lieux où tu as pêché d'abord
+        for (fr.rate.core.FishingData.Location l : spots) {
+            List<Row> block = new ArrayList<>(), silent = new ArrayList<>();
             for (fr.rate.core.FishingData.Creature c : l.creatures) {
                 List<String> sounds = Sounds.book == null ? List.of() : Sounds.book.soundsOf(c.name);
-                if (sounds.isEmpty()) {
-                    unheard.add(c.name);
-                    continue;
-                }
-                block.add(new Row(2, c.name, null, c.rarity, c.name));
-                addByAction(block, c.name, sounds, true);
+                List<Row> to = sounds.isEmpty() ? silent : block; // ceux que tu as entendus en premier
+                to.add(new Row(2, c.name, sounds.isEmpty() ? "?" : null, c.rarity, c.name));
+                addByAction(to, c.name, withPossible(c.name, sounds), true, null);
                 listed.addAll(sounds);
             }
-            boolean fished = act != null && RateScreen.hasData(act);
-            if (block.isEmpty() && !fished) {
-                notFished.add(Lang.t(l.name));
-                continue;
-            }
-            rows.add(new Row(0, "Sea creatures · " + Lang.t(l.name), null, null));
+            rows.add(new Row(0, "Sea creatures · " + Lang.t(l.name), null, fished(l.id) || !block.isEmpty() ? null : "closed"));
             rows.addAll(block);
-            if (!unheard.isEmpty()) rows.add(new Row(3, Lang.t("Pas encore entendues : ") + String.join(", ", unheard), null, null));
+            rows.addAll(silent);
         }
         if (Sounds.book != null) {
             List<String> others = new ArrayList<>();
@@ -228,12 +227,92 @@ public class SoundScreen extends BaseScreen {
                 for (String id : others) rows.add(new Row(1, SoundNames.label(id), id, "×" + Sounds.book.get(id).count));
             }
         }
-        if (!notFished.isEmpty()) rows.add(new Row(3, Lang.t("Pas encore pêché : ") + String.join(", ", notFished), null, null));
         return rows;
     }
 
+    private static long heardFrom(String id, String source) {
+        SoundBook.Seen s = Sounds.book == null ? null : Sounds.book.get(id);
+        return s == null || s.sources == null ? 0 : s.sources.getOrDefault(source, 0L);
+    }
+
+    private static boolean fished(String place) {
+        RateConfig.Activity a = cfg().activity(place);
+        return a != null && RateScreen.hasData(a);
+    }
+
+    private static final Map<String, List<String>> POSSIBLE = new java.util.HashMap<>();
+
+    /** Sons entendus, puis ceux que ce mob peut faire et que tu n'as pas encore entendus. */
+    private static List<String> withPossible(String mob, List<String> heard) {
+        List<String> out = new ArrayList<>(heard);
+        List<String> all = POSSIBLE.computeIfAbsent(mob + "|" + cfg().mobTypes.get(mob), k -> fr.rate.core.MobSounds.of(cfg(), mob, Sounds.registry()));
+        for (String id : all) if (!out.contains(id)) out.add(id);
+        return out;
+    }
+
+    /** Lieux d'une activité, puis qui fait les sons (toi, un mob, les blocs…), puis l'action. */
+    private List<Row> activityRows() {
+        List<Row> rows = new ArrayList<>();
+        if (Sounds.book == null) return rows;
+        for (String place : Sounds.book.places(activity)) {
+            String zone = fr.rate.core.SoundPlace.zoneOf(place);
+            rows.add(new Row(0, zone.isEmpty() ? Lang.t(activity) : zone, null, null));
+            rows.add(new Row(6, Lang.t("Tous les sons de ce lieu"), null, null, fr.rate.core.SoundPlace.scope(place, null)));
+            for (Map.Entry<String, Map<String, Long>> e : Sounds.book.inPlace(place).entrySet()) {
+                String scope = fr.rate.core.SoundPlace.scope(place, e.getKey());
+                int cut = 0;
+                for (String id : e.getValue().keySet()) if (silent(id, scope)) cut++;
+                rows.add(new Row(4, fr.rate.core.SoundPlace.sourceName(e.getKey()), null, cut == 0 ? null : cut + "/" + e.getValue().size(), scope));
+                boolean mob = !e.getKey().startsWith(fr.rate.core.SoundPlace.FAMILY) && !e.getKey().equals(Sounds.YOU) && !e.getKey().equals(Sounds.ROD);
+                addByAction(rows, scope, mob ? withPossible(e.getKey(), new ArrayList<>(e.getValue().keySet())) : new ArrayList<>(e.getValue().keySet()), mob, e.getValue());
+            }
+        }
+        return rows;
+    }
+
+    /** Des sons coupés « partout » manquent aussi dans cette activité : le dire, et pouvoir les rallumer ici. @return hauteur prise */
+    private int everywhereBar(GuiGraphicsExtractor g, int x, int y, int w) {
+        if (activity.equals(fr.rate.core.SoundPlace.FISHING) || Sounds.book == null) return 0;
+        boolean free = cfg().soundFree.contains(activity);
+        java.util.Set<String> cut = new java.util.HashSet<>();
+        for (String place : Sounds.book.places(activity)) for (Map<String, Long> m : Sounds.book.inPlace(place).values()) for (String id : m.keySet()) {
+            RateConfig.SoundRule r = cfg().soundRules.get(id);
+            if (r != null && "MUTE".equals(r.mode)) cut.add(id);
+        }
+        if (cut.isEmpty()) return 0;
+        String b = free ? Lang.t("Recouper") : Lang.t("Rallumer ici");
+        int bw = font.width(b) + 14;
+        String t = cut.size() + (free ? Lang.t(" sons coupés partout, mais rallumés ici") : Lang.t(" sons sont muets : tu les as coupés partout"));
+        g.text(font, Ui.ellipsis(font, t, w - bw - 8), x + 2, y + 4, free ? Ui.FAINT : Ui.ACCENT, false);
+        ui.button(x + w - bw, y, bw, 15, b, !free, () -> {
+            if (!cfg().soundFree.remove(activity)) cfg().soundFree.add(activity);
+        });
+        return 18;
+    }
+
+    /** Les activités où au moins un son a été entendu, sur une ou deux lignes. @return hauteur prise */
+    private int chips(GuiGraphicsExtractor g, int x, int y, int w) {
+        int cx = x, cy = y;
+        for (String a : fr.rate.core.SoundPlace.ORDER) {
+            if (!a.equals(fr.rate.core.SoundPlace.FISHING) && !a.equals(activity) && (Sounds.book == null || Sounds.book.places(a).isEmpty())) continue;
+            String t = Lang.t(a);
+            int cw = font.width(t) + 10;
+            if (cx + cw > x + w) {
+                cx = x;
+                cy += 16;
+            }
+            ui.button(cx, cy, cw, 14, t, a.equals(activity), () -> {
+                activity = a;
+                leftScroll = 0;
+                selSound = null;
+            });
+            cx += cw + 3;
+        }
+        return cy + 16 - y;
+    }
+
     /** Ajoute les sons d'une source regroupés par action : une ligne d'action (kind 5), puis ses sons. */
-    private static void addByAction(List<Row> rows, String source, List<String> sounds, boolean creature) {
+    private static void addByAction(List<Row> rows, String source, List<String> sounds, boolean creature, Map<String, Long> counts) {
         java.util.Map<String, List<String>> byAction = new java.util.LinkedHashMap<>();
         for (String a : fr.rate.core.SoundActions.ORDER) byAction.put(a, new ArrayList<>());
         for (String id : sounds) byAction.get(fr.rate.core.SoundActions.actionOf(id, creature)).add(id);
@@ -242,8 +321,8 @@ public class SoundScreen extends BaseScreen {
             String action = creature && e.getKey().equals("Dégâts") ? Lang.t("Blessée") : e.getKey();
             rows.add(new Row(5, action, String.join("\n", e.getValue()), null, source));
             for (String id : e.getValue()) {
-                long n = Sounds.book.get(id).sources.getOrDefault(source, 0L);
-                rows.add(new Row(1, SoundNames.label(id), id, "×" + n, source));
+                long n = counts != null ? counts.getOrDefault(id, 0L) : heardFrom(id, source);
+                rows.add(new Row(1, SoundNames.label(id), id, n > 0 ? "×" + n : Lang.t("pas entendu"), source));
             }
         }
     }
@@ -251,12 +330,12 @@ public class SoundScreen extends BaseScreen {
     private void drawFishing(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
         String q = search.trim().toLowerCase(Locale.ROOT);
-        List<Row> all = fishingRows();
+        List<Row> all = activity.equals(fr.rate.core.SoundPlace.FISHING) ? fishingRows() : activityRows();
         List<Row> filtered = filter(all, q);
         // pendant une recherche, tout est déplié pour voir les résultats
         List<Row> rows = q.isEmpty() ? collapse(filtered) : filtered;
         int barW = w - 12 - 152;
-        searchBar(g, x + 6, y + 6, barW, Lang.t("Chercher : créature, lieu, son (zombie, splash, Hub…)"));
+        searchBar(g, x + 6, y + 6, barW, Lang.t("Chercher : mob, lieu, son…"));
         if (!q.isEmpty()) { // actions groupées sur les résultats
             ui.button(x + w - 152, y + 6, 72, 16, Lang.t("Tout couper"), false, () -> bulk(filtered, true));
             ui.button(x + w - 77, y + 6, 71, 16, Lang.t("Tout activer"), false, () -> bulk(filtered, false));
@@ -264,15 +343,17 @@ public class SoundScreen extends BaseScreen {
             ui.button(x + w - 152, y + 6, 72, 16, Lang.t("Tout déplier"), false, () -> setAllOpen(all, true));
             ui.button(x + w - 77, y + 6, 71, 16, Lang.t("Tout replier"), false, () -> setAllOpen(all, false));
         }
+        int chipH = chips(g, x + 6, y + 26, w - 12);
+        chipH += everywhereBar(g, x + 6, y + 26 + chipH, w - 12);
         if (q.isEmpty()) {
-            g.text(font, Ui.ellipsis(font, Lang.t("§8Les sons des sea creatures s'ajoutent tout seuls quand tu les entends en pêchant."), w - 16), x + 8, y + 26, Ui.FAINT, false);
+            if (rows.isEmpty()) g.text(font, Ui.ellipsis(font, Lang.t("Les sons s'ajoutent tout seuls quand tu les entends."), w - 16), x + 8, y + 30 + chipH, Ui.FAINT, false);
         } else if (rows.isEmpty()) {
-            g.text(font, Lang.t("Aucun son ne correspond à « ") + search.trim() + " »", x + 8, y + 28, Ui.FAINT, false);
+            g.text(font, Lang.t("Aucun son ne correspond à « ") + search.trim() + " »", x + 8, y + 30 + chipH, Ui.FAINT, false);
         }
         listX = x;
-        listY = y + 38;
+        listY = y + 27 + chipH;
         listW = w;
-        listH = h - 42;
+        listH = h - 31 - chipH;
         int rowH = 14;
         int visible = Math.max(1, listH / rowH);
         leftScroll = Math.max(0, Math.min(leftScroll, Math.max(0, rows.size() - visible)));
@@ -293,6 +374,7 @@ public class SoundScreen extends BaseScreen {
                     actionHeader(g, x, ry, w, r, !q.isEmpty() || isOpen(r));
                     if (q.isEmpty()) ui.area(x + 3, ry, w - 100, rowH, () -> toggleOpen(r));
                 }
+                case 6 -> placeToggle(g, x, ry, w, r);
                 case 3 -> g.text(font, Ui.ellipsis(font, r.text(), w - 24), x + 14, ry + 3, Ui.FAINT, false);
                 default -> soundRow(g, x, ry, w, rowH, r.id(), r.text(), r.sub(), r.scope());
             }
@@ -313,7 +395,7 @@ public class SoundScreen extends BaseScreen {
     }
 
     private static boolean defaultOpen(Row r) {
-        return r.kind() == 0;
+        return r.kind() == 0 && !"closed".equals(r.sub());
     }
 
     private static boolean isOpen(Row r) {
@@ -386,10 +468,21 @@ public class SoundScreen extends BaseScreen {
         boolean off = Boolean.TRUE.equals(cfg().mutedSources.get(source));
         if (ui.hover(x + 3, ry, w - 160, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
         g.text(font, (open ? "▾ " : "▸ ") + Lang.t(r.text()), x + 10, ry + 3, off ? Ui.MUTED : color, false);
-        g.text(font, off ? Lang.t("§ctous ses sons coupés") : Lang.t("§8tous ses sons"), x + w - 40 - font.width(off ? Lang.t("tous ses sons coupés") : Lang.t("tous ses sons")), ry + 3, Ui.FAINT, false);
+        String all = off ? Lang.t("§ctous ses sons coupés") : "?".equals(r.id()) ? Lang.t("§8pas encore entendu") : r.kind() == 4 && r.sub() != null ? "§6" + r.sub() + Lang.t(" coupés") : Lang.t("§8tous ses sons");
+        g.text(font, all, x + w - 40 - font.width(all), ry + 3, Ui.FAINT, false);
         ui.toggle(x + w - 34, ry, 26, "", !off, () -> {
             if (off) cfg().mutedSources.remove(source);
             else cfg().mutedSources.put(source, true);
+        });
+    }
+
+    /** Interrupteur de tout un lieu. */
+    private void placeToggle(GuiGraphicsExtractor g, int x, int ry, int w, Row r) {
+        boolean off = Boolean.TRUE.equals(cfg().mutedSources.get(r.scope()));
+        g.text(font, r.text(), x + 14, ry + 3, off ? Ui.BAD : Ui.FAINT, false);
+        ui.toggle(x + w - 34, ry, 26, "", !off, () -> {
+            if (off) cfg().mutedSources.remove(r.scope());
+            else cfg().mutedSources.put(r.scope(), true);
         });
     }
 
@@ -398,8 +491,7 @@ public class SoundScreen extends BaseScreen {
         String[] ids = r.id().split("\n");
         boolean allMuted = true;
         for (String id : ids) {
-            RateConfig.SoundRule rule = ruleOf(id, r.scope());
-            if (rule == null || !"MUTE".equals(rule.mode)) allMuted = false;
+            if (!silent(id, r.scope())) allMuted = false;
         }
         if (ui.hover(x + 3, ry, w - 100, 14)) Ui.round(g, x + 3, ry, w - 6, 13, Ui.CARD_HOVER);
         g.text(font, (open ? "▾ " : "▸ ") + Lang.t(r.text()), x + 22, ry + 3, allMuted ? Ui.MUTED : 0xFFC8D0E0, false);
@@ -415,6 +507,14 @@ public class SoundScreen extends BaseScreen {
         return scope == null ? cfg().soundRules.get(id) : cfg().sourceRules.get(scope + "|" + id);
     }
 
+    /** Muet pour de vrai : coupé ici, ou coupé partout et pas rallumé ici. */
+    private static boolean silent(String id, String scope) {
+        RateConfig.SoundRule r = ruleOf(id, scope);
+        if (r != null) return "MUTE".equals(r.mode);
+        String place = fr.rate.core.SoundPlace.placeOf(scope);
+        return place != null && cfg().mutedEverywhere(id, place);
+    }
+
     private static RateConfig.SoundRule editRule(String id, String scope) {
         return scope == null ? cfg().soundRules.computeIfAbsent(id, k -> new RateConfig.SoundRule())
                 : cfg().sourceRules.computeIfAbsent(scope + "|" + id, k -> new RateConfig.SoundRule());
@@ -423,7 +523,7 @@ public class SoundScreen extends BaseScreen {
     /** Ligne d'un son : pastille d'état, libellé, détail, interrupteur actif / coupé (pour cette source si scope). */
     private void soundRow(GuiGraphicsExtractor g, int x, int ry, int w, int rowH, String id, String label, String sub, String scope) {
         RateConfig.SoundRule r = ruleOf(id, scope);
-        boolean muted = r != null && "MUTE".equals(r.mode);
+        boolean muted = silent(id, scope);
         boolean sel = id.equals(selSound) && java.util.Objects.equals(scope, selScope);
         if (sel) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.ACCENT_BG);
         else if (ui.hover(x + 3, ry, w - 40, rowH)) Ui.round(g, x + 3, ry, w - 6, rowH - 1, Ui.CARD_HOVER);
@@ -432,7 +532,7 @@ public class SoundScreen extends BaseScreen {
             selScope = scope;
             chooserScroll = 0;
         });
-        int dot = r == null || r.isDefault() ? 0xFF5A6275 : muted ? Ui.BAD : "REPLACE".equals(r.mode) ? Ui.ACCENT : Ui.CYAN;
+        int dot = muted ? Ui.BAD : r == null || r.isDefault() ? 0xFF5A6275 : "REPLACE".equals(r.mode) ? Ui.ACCENT : Ui.CYAN;
         int ind = scope != null ? 12 : 0; // sons rangés sous une action : un cran plus à droite
         Ui.round(g, x + 18 + ind, ry + 4, 5, 5, dot);
         String detail = sub == null ? "" : "§8" + sub;
@@ -440,8 +540,7 @@ public class SoundScreen extends BaseScreen {
         g.text(font, Ui.ellipsis(font, label, w - 80 - dw - ind), x + 28 + ind, ry + 3, muted ? Ui.MUTED : sel ? Ui.ACCENT : Ui.TEXT, false);
         g.text(font, detail, x + w - 40 - dw, ry + 3, Ui.FAINT, false);
         ui.toggle(x + w - 34, ry, 26, "", !muted, () -> {
-            RateConfig.SoundRule rule = editRule(id, scope);
-            rule.mode = "MUTE".equals(rule.mode) ? "NORMAL" : "MUTE";
+            editRule(id, scope).mode = muted ? "NORMAL" : "MUTE";
         });
     }
 
@@ -633,9 +732,16 @@ public class SoundScreen extends BaseScreen {
         if (s == null) s = new SoundBook.Seen();
         if (tab == 2) selScope = null; // l'onglet « Sons du jeu » règle les sons partout
         final String scope = selScope;
-        RateConfig.SoundRule r = editRule(selSound, scope);
+        // la règle n'est enregistrée que si tu changes quelque chose : juste regarder un son ne le rallume pas
+        RateConfig.SoundRule kept = ruleOf(selSound, scope), r = kept != null ? kept : new RateConfig.SoundRule();
+        if (kept == null && silent(selSound, scope)) r.mode = "MUTE";
+        final String id = selSound;
+        Runnable keep = () -> {
+            if (scope == null) cfg().soundRules.put(id, r);
+            else cfg().sourceRules.put(scope + "|" + id, r);
+        };
         String known = fr.rate.core.FishingSounds.labelOf(selSound);
-        String title = "§l" + (known != null ? Lang.t(known) : SoundNames.label(selSound)) + (scope != null ? Lang.t(" §r§6· seulement ") + scope : Lang.t(" §r§8· partout"));
+        String title = "§l" + (known != null ? Lang.t(known) : SoundNames.label(selSound)) + (scope != null ? Lang.t(" §r§6· seulement ") + fr.rate.core.SoundPlace.scopeName(scope) : Lang.t(" §r§8· partout"));
         g.text(font, Ui.ellipsis(font, title, w - 16), x + 8, y + 6, Ui.TEXT, false);
         String info = s.count == 0 ? "§8" + Sounds.label(selSound) + Lang.t(" · pas encore entendu")
                 : "§8" + Sounds.label(selSound) + " · " + (s.category == null ? "?" : s.category) + Lang.t(" · entendu ") + s.count
@@ -666,11 +772,18 @@ public class SoundScreen extends BaseScreen {
         int msel = Math.max(0, java.util.Arrays.asList(modes).indexOf(r.mode));
         ui.segmented(x + 8, ry, Math.min(w - 16, 240), new String[]{"Normal", Lang.t("Couper"), Lang.t("Remplacer")}, msel, i -> {
             r.mode = modes[i];
+            keep.run();
             if (i == 2 && r.sound == null) r.sound = Alerts.PRESETS.get(0);
         });
         ry += 22;
         if (!"MUTE".equals(r.mode)) {
-            ry = volumePitch(g, x, ry, w, () -> r.volume, v -> r.volume = v, () -> r.pitch, p -> r.pitch = p);
+            ry = volumePitch(g, x, ry, w, () -> r.volume, v -> {
+                r.volume = v;
+                keep.run();
+            }, () -> r.pitch, p -> {
+                r.pitch = p;
+                keep.run();
+            });
         }
         ui.button(x + 8, ry, 90, 15, "▶ Original", false, () -> Sounds.play(selSound, 100, 100));
         ui.button(x + 102, ry, 90, 15, Lang.t("▶ Résultat"), false, () -> {
@@ -687,7 +800,7 @@ public class SoundScreen extends BaseScreen {
             ry += 12;
             chooser(g, x, ry, w, y + h - ry, r.sound, snd -> r.sound = snd);
         } else if ("MUTE".equals(r.mode)) {
-            g.text(font, Lang.t("§cCe son ne sera plus joué."), x + 8, ry, Ui.BAD, false);
+            g.text(font, kept == null ? Lang.t("§6Coupé partout. « Normal » le rallume ici.") : Lang.t("§cCe son ne sera plus joué."), x + 8, ry, Ui.BAD, false);
         } else if (r.volume != 100 || r.pitch != 100) {
             g.text(font, Lang.t("§8Le son réglé est joué sans position (comme un son d'interface)."), x + 8, ry, Ui.FAINT, false);
         }

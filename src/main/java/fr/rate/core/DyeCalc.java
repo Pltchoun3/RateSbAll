@@ -207,9 +207,18 @@ public final class DyeCalc {
         return new Dye(name, activity, true, s, color, Lang.t("boss"));
     }
 
+    /** Stat du joueur qui augmente la chance d'une dye. */
+    public enum Stat { MAGIC_FIND, OVERBLOOM, NONE }
+
+    /** Mobs : Magic Find. Cultures et pests : Overbloom (il a remplacé la Magic Find). Trésors, corpses, coffres, visiteurs, dés… : rien. */
+    public static Stat stat(Dye d) {
+        if (d.name().equals("Dung Dye") || d.name().equals("Wild Strawberry Dye")) return Stat.OVERBLOOM;
+        return d.mobs() || d.name().equals("Pelt Dye") ? Stat.MAGIC_FIND : Stat.NONE; // Pelt : les animaux de Trevor sont des mobs
+    }
+
     /** Pour ce dye : la Magic Find et le Looting ne jouent que sur les mobs (pas sur un trésor, un corpse, un coffre…). */
     public static double multiplier(Dye d, double mf, int looting, double dyeBonusPct, int vincent) {
-        return d.mobs() ? multiplier(mf, looting, dyeBonusPct, vincent) : multiplier(0, 0, dyeBonusPct, vincent);
+        return d.mobs() ? multiplier(mf, looting, dyeBonusPct, vincent) : multiplier(stat(d) == Stat.MAGIC_FIND ? mf : 0, 0, dyeBonusPct, vincent);
     }
 
     public static double multiplier(double mf, int looting, double dyeBonusPct) {
@@ -246,7 +255,7 @@ public final class DyeCalc {
             expectedDrops += n * p;
         }
         double killsPerDye = expectedDrops > 0 ? kills / expectedDrops
-                : sources.isEmpty() ? 0 : sources.get(0).oneIn() / mult; // pas encore de kills : chance brute
+                : sources.isEmpty() ? 0 : sources.get(0).oneIn() / (mult * bloom(sources.get(0))); // pas encore de kills : chance brute
         double expected = perHour > 0 ? 1 / perHour : Double.POSITIVE_INFINITY;
         return new Result(lines, perHour, killsPerDye, expected,
                 perHour > 0 ? Math.log(2) / perHour : Double.POSITIVE_INFINITY,

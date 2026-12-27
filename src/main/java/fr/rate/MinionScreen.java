@@ -25,6 +25,11 @@ public class MinionScreen extends BaseScreen {
     }
 
     @Override
+    protected String category() {
+        return fr.rate.core.Rivals.MINIONS;
+    }
+
+    @Override
     protected String heading() {
         return "§7· Minions";
     }

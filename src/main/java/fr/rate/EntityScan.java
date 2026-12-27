@@ -189,13 +189,23 @@ final class EntityScan {
         return out;
     }
 
-    /** Toutes les lignes du Tab, sans couleurs. */
+    /** Le Tab est trié par équipe, puis par nom de profil. */
+    private static String tabKey(Object pi) {
+        Object team = call(call(pi, "getTeam"), "getName"), profile = call(pi, "getProfile"), name = call(profile, "name");
+        return (team == null ? "" : team) + "\u0000" + (name == null ? call(profile, "getName") : name);
+    }
+
+    /** Toutes les lignes du Tab, sans couleurs, de haut en bas. */
     static java.util.List<String> tabLines(Minecraft mc) {
         java.util.List<String> out = new java.util.ArrayList<>();
         try {
             Object conn = mc.getConnection();
             if (conn == null || !(conn.getClass().getMethod("getListedOnlinePlayers").invoke(conn) instanceof java.util.Collection<?> list)) return out;
-            for (Object pi : list) if (call(call(pi, "getTabListDisplayName"), "getString") instanceof String s) out.add(fr.rate.core.Tracker.clean(s).trim());
+            java.util.List<Object> sorted = new java.util.ArrayList<>(list); // dans l'ordre de l'écran, pas celui d'arrivée
+            java.util.Map<Object, String> keys = new java.util.IdentityHashMap<>();
+            for (Object pi : sorted) keys.put(pi, tabKey(pi));
+            sorted.sort(java.util.Comparator.comparing(keys::get));
+            for (Object pi : sorted) if (call(call(pi, "getTabListDisplayName"), "getString") instanceof String s) out.add(fr.rate.core.Tracker.clean(s).trim());
         } catch (Throwable ignored) {
             // Tab illisible
         }

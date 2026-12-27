@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Waypoints {
     private Waypoints() {}
 
-    enum Kind { SPOT, FOUND, PARTY }
+    enum Kind { SPOT, FOUND, PARTY, BLOCK, LABEL }
 
     static final class Point {
         final Kind kind;
@@ -47,6 +47,11 @@ public final class Waypoints {
     }
 
     static final List<Point> POINTS = new CopyOnWriteArrayList<>();
+    /** Lieux des commissions : juste un nom et une distance. */
+    static final List<Point> LABELS = new CopyOnWriteArrayList<>();
+
+    /** Repères du combat en cours (slayer), refaits plusieurs fois par seconde. */
+    static final List<Point> LIVE = new CopyOnWriteArrayList<>();
 
     static Point near(Kind kind, double x, double y, double z, double range) {
         Point best = null;
@@ -59,13 +64,15 @@ public final class Waypoints {
 
     static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (POINTS.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        if (POINTS.isEmpty() && LABELS.isEmpty() && LIVE.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
         long now = System.currentTimeMillis();
         POINTS.removeIf(p -> p.until > 0 && now > p.until);
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         View view = view(mc, w, h);
         // les plus loin d'abord : le plus proche est par-dessus
         List<Point> order = new ArrayList<>(POINTS);
+        order.addAll(LABELS);
+        order.addAll(LIVE);
         order.sort(java.util.Comparator.comparingDouble(p -> -p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ())));
         for (Point p : order) if (p.kind != Kind.FOUND || RateMod.config.corpseFound) draw(g, mc.font, view, w, h, p, p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
     }
@@ -80,8 +87,20 @@ public final class Waypoints {
     private static final int[][] EDGES = {{0, 1}, {1, 3}, {3, 2}, {2, 0}, {4, 5}, {5, 7}, {7, 6}, {6, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
 
     static void draw(GuiGraphicsExtractor g, Font font, View view, int w, int h, Point p, double distance) {
+        if (p.kind == Kind.LABEL) {
+            double[] c = {p.x + 0.5, p.y + 1, p.z + 0.5};
+            if (view.depth(c) <= Project.NEAR) return;
+            double[] at = view.at(c);
+            if (at[0] < 0 || at[0] > w || at[1] < 0 || at[1] > h) return;
+            String name = p.label, far = "§f" + Math.round(distance) + "m";
+            int nw = font.width(name), fw = font.width(far), x = (int) at[0], y = (int) at[1], half = Math.max(nw, fw) / 2 + 3;
+            g.fill(x - half, y - 11, x + half, y + 10, 0x70000000);
+            g.text(font, name, x - nw / 2, y - 9, 0xFF000000 | p.color & 0xFFFFFF, true);
+            g.text(font, far, x - fw / 2, y + 1, 0xFFFFFFFF, true);
+            return;
+        }
         double grow = Math.max(1, Math.min(3, distance / 25)); // de loin, la boîte grossit pour rester visible
-        double half = 0.6 * grow, top = 2.1 * grow, cx = p.x + 0.5, cz = p.z + 0.5;
+        double half = 0.6 * grow, top = (p.kind == Kind.BLOCK ? 1.1 : 2.1) * grow, cx = p.x + 0.5, cz = p.z + 0.5;
         double floor = p.kind == Kind.SPOT ? p.y - 1 : p.y; // la liste publique donne le bloc au-dessus du sol
         double[][] corner = new double[8][];
         boolean front = true;

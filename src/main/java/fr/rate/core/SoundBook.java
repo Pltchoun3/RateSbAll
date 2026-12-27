@@ -35,10 +35,13 @@ public final class SoundBook {
     public record Recent(String id, String where, long time, boolean changed) {}
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final int MAX_WHERE = 12;
+    private static final int MAX_WHERE = 60;
 
     private final Path file;
     private Map<String, Seen> seen = new TreeMap<>();
+    /** Lieu (voir {@link SoundPlace}) → « source TAB son » → nombre de fois. */
+    private Map<String, Map<String, Long>> zones = new TreeMap<>();
+    private static final int MAX_PER_ZONE = 2500;
     private final ArrayDeque<Recent> recent = new ArrayDeque<>();
     private boolean dirty;
 
@@ -46,8 +49,73 @@ public final class SoundBook {
         this.file = file;
     }
 
+    private Path zoneFile() {
+        String n = file.getFileName().toString();
+        return file.resolveSibling(n.contains("seen") ? n.replace("seen", "zones") : "zones_" + n);
+    }
+
     public synchronized void load() {
-        if (file == null || !Files.exists(file)) return;
+        if (file == null) return;
+        loadSeen();
+        try {
+            if (Files.exists(zoneFile())) {
+                Map<String, Map<String, Long>> z = GSON.fromJson(Files.readString(zoneFile(), StandardCharsets.UTF_8), new TypeToken<TreeMap<String, LinkedHashMap<String, Long>>>() {}.getType());
+                if (z != null) zones = new TreeMap<>(z);
+                return;
+            }
+        } catch (Exception e) {
+            System.err.println("[Rate] sounds_zones.json illisible : " + e);
+        }
+        // première fois : on range ce qui avait déjà été entendu
+        for (Map.Entry<String, Seen> e : seen.entrySet()) {
+            if (e.getValue().where == null) continue;
+            for (Map.Entry<String, Long> w : e.getValue().where.entrySet()) {
+                String place = SoundPlace.old(w.getKey());
+                if (place != null) inZone(place, null, e.getKey(), w.getValue());
+            }
+        }
+    }
+
+    private void inZone(String place, String source, String id, long n) {
+        Map<String, Long> z = zones.computeIfAbsent(place, k -> new LinkedHashMap<>());
+        String k = (source == null ? SoundPlace.FAMILY + SoundNames.family(id) : source) + "\t" + id;
+        if (z.containsKey(k) || z.size() < MAX_PER_ZONE) z.merge(k, n, Long::sum);
+        dirty = true;
+    }
+
+    /** Note un son dans le lieu où tu es. @param source qui l'a fait, ou null */
+    public synchronized void recordZone(String place, String source, String id) {
+        inZone(place, source, id, 1);
+    }
+
+    /** Lieux de cette activité, du plus au moins bruyant. */
+    public synchronized List<String> places(String activity) {
+        List<String> out = new ArrayList<>();
+        for (String p : zones.keySet()) if (SoundPlace.activity(p).equals(activity)) out.add(p);
+        out.sort((a, b) -> Long.compare(total(b), total(a)));
+        return out;
+    }
+
+    private long total(String place) {
+        long n = 0;
+        for (long v : zones.get(place).values()) n += v;
+        return n;
+    }
+
+    /** Sons d'un lieu : source → son → nombre de fois, les plus fréquents d'abord. */
+    public synchronized Map<String, Map<String, Long>> inPlace(String place) {
+        Map<String, Map<String, Long>> out = new LinkedHashMap<>();
+        List<Map.Entry<String, Long>> all = new ArrayList<>(zones.getOrDefault(place, Map.of()).entrySet());
+        all.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        for (Map.Entry<String, Long> e : all) {
+            int t = e.getKey().indexOf('\t');
+            out.computeIfAbsent(e.getKey().substring(0, t), k -> new LinkedHashMap<>()).put(e.getKey().substring(t + 1), e.getValue());
+        }
+        return out;
+    }
+
+    private void loadSeen() {
+        if (!Files.exists(file)) return;
         try {
             Map<String, Seen> m = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), new TypeToken<TreeMap<String, Seen>>() {}.getType());
             if (m != null) seen = new TreeMap<>(m);
@@ -61,6 +129,7 @@ public final class SoundBook {
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, GSON.toJson(seen), StandardCharsets.UTF_8);
+            Files.writeString(zoneFile(), GSON.toJson(zones), StandardCharsets.UTF_8);
             dirty = false;
         } catch (Exception e) {
             System.err.println("[Rate] Impossible d'enregistrer sounds_seen.json : " + e);
@@ -151,6 +220,7 @@ public final class SoundBook {
 
     public synchronized void clear() {
         seen.clear();
+        zones.clear();
         recent.clear();
         dirty = true;
     }

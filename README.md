@@ -89,4 +89,4 @@ Day-old Bazaar prices: [SkyCofl](https://sky.coflnet.com).
 
 Rate's code was written mostly with generative AI (Claude by Anthropic). The ideas, design choices and in-game testing are by the author.
 
-Possible corpse spots come from the public data of [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni-REPO).
+Possible corpse spots come from the public data of [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni-REPO). Commission places come from [Skyblocker](https://github.com/SkyblockerMod/Skyblocker).

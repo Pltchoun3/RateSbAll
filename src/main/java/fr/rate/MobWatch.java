@@ -1,6 +1,7 @@
 package fr.rate;
 
 import fr.rate.core.CatchMessages;
+import fr.rate.core.Lang;
 import fr.rate.core.LootShare;
 import fr.rate.core.Party;
 import fr.rate.core.RateConfig;
@@ -45,7 +46,8 @@ public final class MobWatch {
     /** Couleur du contour de cette entité (mixin de rendu), 0 = aucun. */
     public static int outline(Entity e) {
         java.util.Map<Integer, Integer> o = outlines;
-        return o.isEmpty() || e == null ? 0 : o.getOrDefault(e.getId(), 0);
+        int share = o.isEmpty() || e == null ? 0 : o.getOrDefault(e.getId(), 0);
+        return share != 0 ? share : SlayerHud.outline(e);
     }
 
     /** Texte à ajouter à l'étiquette de ce mob (mixin de rendu), ou null. */
@@ -92,6 +94,8 @@ public final class MobWatch {
         counters = java.util.Map.of();
         COUNT.keep(Set.of());
         FIGHTS.clear();
+        NAMES.clear();
+        FishHud.set(List.of());
         REELS.clear();
         hookOwners.clear();
         HOOK_MOVED.clear();
@@ -119,8 +123,8 @@ public final class MobWatch {
         if (mc.player != null && mc.gui.screen() == null && mc.options.keyUse.isDown() && !holdsRod(mc)) use = true;
         if ((++ticks & 1) != 0) return;
         RateConfig cfg = RateMod.config;
-        boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg), count = !"OFF".equals(cfg.shareCount);
-        if (mc.level == null || mc.player == null || !outline && !hide && !count) {
+        boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg), count = !"OFF".equals(cfg.shareCount), fish = FishHud.watching(cfg);
+        if (mc.level == null || mc.player == null || !outline && !hide && !count && !fish) {
             if (!outlines.isEmpty() || !hidden.isEmpty() || !counters.isEmpty()) reset();
             return;
         }
@@ -146,6 +150,7 @@ public final class MobWatch {
             if (e instanceof ArmorStand) {
                 if (e.hasCustomName()) stands.add(e);
             } else if (e instanceof Player && e != mc.player && e.getUUID().version() == 4) {
+                NAMES.put(e.getUUID(), read(e, "getName", true) instanceof net.minecraft.network.chat.Component c ? c.getString() : "?");
                 players.add(e); // vrais joueurs (les PNJ et mobs « joueurs » ont un autre type d'identifiant)
             }
         }
@@ -179,7 +184,9 @@ public final class MobWatch {
             LootShare.Tag tag = LootShare.tag(name);
             if (tag != null) {
                 tags.put(stand, tag);
-                bodies.put(stand, body(stand, tag.name(), byId, all));
+                Entity found = body(stand, tag.name(), byId, all);
+                bodies.put(stand, found);
+                if (found != null) Sounds.learn(tag.name(), found);
             } else if (LootShare.splash(name) > 0) numbers.add(stand);
         }
         // d'abord tes coups, ensuite les PV : la perte de PV peut arriver dans le même instant
@@ -211,6 +218,7 @@ public final class MobWatch {
         lastHooked = caughtBody;
         LootShare.Aura aura = aura(mc, now);
         boolean count = !"OFF".equals(cfg.shareCount);
+        List<FishHud.Bar> bars = new ArrayList<>();
         java.util.Map<Integer, String> texts = new java.util.HashMap<>();
         java.util.Map<Integer, Integer> seen = count ? watchHits(tags.keySet(), players, now) : java.util.Map.of();
         for (Entity stand : tags.keySet()) {
@@ -218,7 +226,7 @@ public final class MobWatch {
             boolean alone = true;
             for (Entity p : players) if (dist2(p, stand) < 35 * 35) alone = false;
             LootShare.Mob m = SHARE.see(stand.getId(), tag, stand.getX(), stand.getY(), stand.getZ(), alone, now);
-            if (count) others(stand, m, players, seen.getOrDefault(stand.getId(), 0), now);
+            if (count || FishHud.watching(cfg)) others(stand, m, players, seen.getOrDefault(stand.getId(), 0), now);
             Entity body = bodies.get(stand);
             Entity at = body == null ? stand : body;
             SHARE.aura(stand.getId(), aura != null && dist2(at, mc.player) <= aura.range() * aura.range(), aura, now);
@@ -227,6 +235,11 @@ public final class MobWatch {
                 hid.add(stand.getId());
                 for (Entity p : parts) hid.add(p.getId());
                 continue;
+            }
+            if (FishHud.shows(m.rarity, cfg.fishHp) && m.hp > 0 && dist2(at, mc.player) < 50 * 50) {
+                Fight fight = FIGHTS.get(m.id);
+                bars.add(new FishHud.Bar(m.name, m.rarity, m.hp, m.max, m.own ? Lang.t("toi") : fight == null ? null : fight.fisher,
+                        m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ())));
             }
             if (count && LootShare.atLeast(m.rarity, cfg.shareCount)) {
                 String text = counter(mc, stand, m, players);
@@ -240,6 +253,8 @@ public final class MobWatch {
         for (Entity n : numbers) SHARE.onSplash(n.getId(), LootShare.splash(n.getCustomName().getString()), n.getX(), n.getY(), n.getZ(), now);
         for (String l : SHARE.report(now)) DropLog.write(l);
         SHARE.clean(now);
+        bars.sort(java.util.Comparator.comparingInt((FishHud.Bar b) -> -LootShare.rank(b.rarity())).thenComparingDouble(b -> b.hp() / Math.max(1, b.max())));
+        FishHud.set(bars);
         outlines = out;
         hidden = hid;
         counters = texts;
@@ -261,12 +276,17 @@ public final class MobWatch {
         double hp, x, z, mine;
         long seen;
         Object owner;
+        /** Nom de celui qui l'a pêché, ou null. */
+        String fisher;
+        boolean told;
         String note, name;
         /** Début du passage dans l'aura d'un joueur en Blaze armor. */
         final java.util.Map<Object, Long> aura = new java.util.HashMap<>();
     }
 
     private static final java.util.Map<Integer, Fight> FIGHTS = new java.util.HashMap<>();
+    /** Joueurs vus : identifiant → pseudo. */
+    private static final java.util.Map<Object, String> NAMES = new java.util.HashMap<>();
     private static final List<Reel> REELS = new ArrayList<>();
     private static final java.util.Map<Integer, Object> hookOwners = new java.util.HashMap<>();
     /** Dernier lancer ou retour de ligne de chaque joueur : ce geste-là n'est pas un coup. */
@@ -285,7 +305,11 @@ public final class MobWatch {
             f.name = m.name;
             f.mine = m.mine;
             if (m.name.equals("Water Hydra")) for (Fight o : FIGHTS.values()) { // divisée en deux : même pêcheur
-                if (o.owner != null && o.name.equals(m.name) && now - o.seen < 2500 && Math.hypot(o.x - m.x, o.z - m.z) < 5) f.owner = o.owner;
+                if (o.owner != null && o.name.equals(m.name) && now - o.seen < 2500 && Math.hypot(o.x - m.x, o.z - m.z) < 5) {
+                    f.owner = o.owner;
+                    f.fisher = o.fisher;
+                    f.told = true; // déjà annoncée quand elle est sortie de l'eau
+                }
             }
             FIGHTS.put(m.id, f);
         }
@@ -296,7 +320,16 @@ public final class MobWatch {
                 if (Math.abs(r.at() - m.first) > 600 || d >= best) continue;
                 best = d;
                 f.owner = r.owner();
+                f.fisher = NAMES.get(r.owner());
             }
+        }
+        if (f.fisher == null && !m.own && !m.hatched && now - m.first < 4000) f.fisher = FishHud.caller(m.name, m.first);
+        if (!f.told && m.own) {
+            f.told = true;
+            FishHud.mine(m.name, m.rarity, now);
+        } else if (!f.told && f.owner != null && now - m.first > 250) { // le temps de voir si c'est la tienne
+            f.told = true;
+            FishHud.near(m.name, m.rarity, f.fisher, now);
         }
         if (f.owner != null) COUNT.hit(m.id, f.owner, "pêché");
         double lost = f.hp - m.hp;
@@ -547,7 +580,7 @@ public final class MobWatch {
     }
 
     /** Le modèle du mob sous ce nom ; sinon l'entité vivante la plus proche en dessous. */
-    private static Entity body(Entity stand, String name, java.util.Map<Integer, Entity> byId, List<Entity> all) {
+    static Entity body(Entity stand, String name, java.util.Map<Integer, Entity> byId, List<Entity> all) {
         Entity e = byId.get(stand.getId() - SHIFT.getOrDefault(name, 1));
         if (e != null && model(e) && dist2(e, stand) < 100) return e;
         Entity best = null;
@@ -579,7 +612,7 @@ public final class MobWatch {
         return out;
     }
 
-    private static double dist2(Entity a, Entity b) {
+    static double dist2(Entity a, Entity b) {
         double dx = a.getX() - b.getX(), dy = a.getY() - b.getY(), dz = a.getZ() - b.getZ();
         return dx * dx + dy * dy + dz * dz;
     }

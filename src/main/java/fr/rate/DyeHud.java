@@ -42,12 +42,36 @@ public final class DyeHud {
         draw(g, rows, cfg.hudPart("dyes").x, cfg.hudPart("dyes").y, false);
     }
 
+    /** Dyes à montrer : celles de ce que tu fais, sinon ta liste. */
+    static List<DyeCalc.Dye> current() {
+        RateConfig cfg = RateMod.config;
+        if (!cfg.dyeHudAuto) return DyeTracking.hudDyes(cfg);
+        RateConfig.Activity a = null;
+        boolean spooky = false;
+        for (fr.rate.core.Session s : RateHud.shown()) {
+            a = cfg.activity(s.activity);
+            for (String k : s.counters.keySet()) if (k.startsWith("mid:")) spooky = true;
+        }
+        long now = System.currentTimeMillis();
+        List<String> names = fr.rate.core.DyeAuto.names(a, spooky, fr.rate.core.SoundPlace.activity(Sounds.where()), ScoreboardReader.area, Sounds.island(), fr.rate.core.DyeChat.floor(now));
+        if (names.isEmpty()) return DyeTracking.hudDyes(cfg);
+        List<DyeCalc.Dye> out = new ArrayList<>();
+        for (String n : names) {
+            DyeCalc.Dye d = DyeCalc.byName(n);
+            if (d == null) continue;
+            out.add(d);
+            String tier = d.exclusiveSources() ? RateMod.tracker.tier(d.activity()) : null; // slayer : le tier que tu fais
+            if (tier != null) for (int i = 0; i < d.sources().size(); i++) if (d.sources().get(i).counterKey().equals("tier:" + tier)) cfg.dyeTier.put(d.name(), i);
+        }
+        return out;
+    }
+
     /** Lignes calculées avec tes kills, ta MF (réglée ou moyenne de tes drops) et le boost de Vincent. */
     static List<DyeTracking.Row> rows() {
         RateConfig cfg = RateMod.config;
         int year = Mayors.currentYear(System.currentTimeMillis());
         List<DyeTracking.Row> rows = new ArrayList<>();
-        for (DyeCalc.Dye d : DyeTracking.hudDyes(cfg)) {
+        for (DyeCalc.Dye d : current()) {
             double mf = cfg.dyeMf;
             if (mf < 0) {
                 double avg = DyeCalc.averageMf(RateMod.history.of(d.activity()));

@@ -39,6 +39,11 @@ public class GroupMenuScreen extends BaseScreen {
     }
 
     @Override
+    protected String category() {
+        return group;
+    }
+
+    @Override
     protected String heading() {
         return "§7· " + ("fishing".equals(group) ? "Fishing" : "mining".equals(group) ? "Mining" : "Slayer");
     }
@@ -85,7 +90,8 @@ public class GroupMenuScreen extends BaseScreen {
         ui.button(bx + 114, ay, 50, 16, "Dyes", false, () -> minecraft.gui.setScreen(new DyeScreen(this)));
         ui.button(bx + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
         ui.button(bx + 336, ay, 48, 16, Lang.t("Sons"), false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
-        if (mining) ui.button(bx + 388, ay, 70, 16, "Waypoints", false, () -> minecraft.gui.setScreen(new WaypointScreen(this)));
+        if (mining) ui.button(bx + 388, ay, 120, 16, Lang.t("HUD, alertes et aides"), true, () -> minecraft.gui.setScreen(new MineScreen(this)));
+        if (!mining && !fishing) ui.button(bx + 388, ay, 130, 16, Lang.t("Aide pendant le boss"), true, () -> minecraft.gui.setScreen(new SlayerHelpScreen(this)));
         if (fishing) ui.button(bx + 388, ay, 84, 16, "Mobs & loots", false, () -> minecraft.gui.setScreen(new MobLootScreen(this, firstWithData(acts))));
         if (fishing) ui.button(bx + 476, ay, 100, 16, Lang.t("Mobs et lootshare"), false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
         ui.button(bx + 242, ay, 90, 16, Lang.t("Prix des objets"), false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));

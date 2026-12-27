@@ -34,6 +34,8 @@ final class BestiaryReader {
         boolean logbook = fr.rate.core.Visitors.isLogbook(title);
         int newVisits = 0;
         Map<String, Long> read = new HashMap<>();
+        Map<String, Integer> boosts = new java.util.LinkedHashMap<>();
+        int boostYear = 0;
         for (Slot slot : screen.getMenu().slots) {
             ItemStack stack = slot.getItem();
             if (stack.isEmpty()) continue;
@@ -44,10 +46,16 @@ final class BestiaryReader {
             Map.Entry<String, Long> e = DyeTracking.parseBestiaryItem(stack.getHoverName().getString(), lines);
             if (e != null) read.put(e.getKey(), e.getValue());
             String name = stack.getHoverName().getString();
+            int[] boost = fr.rate.core.Vincent.item(lines); // menu de Vincent : dyes boostées de l'année
+            if (boost != null) {
+                boosts.put(fr.rate.core.Tracker.clean(name), boost[0]);
+                boostYear = boost[1];
+            }
             if (!logbook && !name.equals(title)) continue; // menu d'un visiteur : son objet porte le même nom que le menu
             fr.rate.core.Visitors.Visit v = fr.rate.core.Visitors.parse(name, lines);
             if (v != null && fr.rate.core.Visitors.record(v, RateMod.config)) newVisits++;
         }
+        if (boosts.size() == 3 && fr.rate.core.Vincent.fromGame(RateMod.config, boosts, boostYear)) RateMod.saveConfig();
         if (newVisits > 0) {
             RateMod.saveConfig();
             if (logbook && mc.player != null) {

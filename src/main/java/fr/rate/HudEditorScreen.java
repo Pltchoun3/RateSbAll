@@ -86,7 +86,7 @@ public class HudEditorScreen extends Screen {
         public float scale() { return cfg().hudPart("dyes").scale; }
         public void setScale(float s) { cfg().hudPart("dyes").scale = s; }
         public int w() { return DyeHud.width(); }
-        public int h() { return DyeHud.height(Math.max(1, DyeTracking.hudDyes(cfg()).size())); }
+        public int h() { return DyeHud.height(Math.max(1, DyeHud.current().size())); }
         public void draw(GuiGraphicsExtractor g) {
             List<DyeTracking.Row> rows = DyeHud.rows();
             if (!rows.isEmpty()) DyeHud.draw(g, rows, x(), y(), true);
@@ -113,6 +113,51 @@ public class HudEditorScreen extends Screen {
                     live ? MinionScan.totalFuel : 24_000_000, true, x(), y(), true);
         }
         public String name() { return "Minions"; }
+    };
+
+    /** Commissions, pity, froid… */
+    private final Box mineBox = new Box() {
+        private final List<MineHud.Line> lines = MineHud.lines(true);
+        private RateConfig.HudPart part() { return cfg().hudPart("mine"); }
+        public int x() { return part().x; }
+        public int y() { return part().y; }
+        public void move(int x, int y) { part().x = x; part().y = y; }
+        public float scale() { return part().scale; }
+        public void setScale(float s) { part().scale = s; }
+        public int w() { return Math.round(MineHud.width(font, lines) * scale()); }
+        public int h() { return Math.round(MineHud.height(lines) * scale()); }
+        public void draw(GuiGraphicsExtractor g) { MineHud.draw(g, font, lines, x(), y(), scale()); }
+        public String name() { return Lang.t("Infos minage"); }
+    };
+
+    /** Barres de vie des sea creatures. */
+    private final Box hpBox = new Box() {
+        private RateConfig.HudPart part() { return cfg().hudPart("fishhp"); }
+        public int x() { return FishHud.x(part()); }
+        public int y() { return part().y; }
+        public void move(int x, int y) { part().x = Math.max(0, x); part().y = y; }
+        public float scale() { return part().scale; }
+        public void setScale(float s) { part().scale = s; }
+        public int w() { return Math.round(FishHud.width() * scale()); }
+        public int h() { return Math.round(FishHud.height(FishHud.sample()) * scale()); }
+        public void draw(GuiGraphicsExtractor g) { FishHud.draw(g, font, FishHud.sample(), x(), y(), scale()); }
+        public String name() { return Lang.t("Barres de vie"); }
+    };
+
+    /** Aide pendant un boss de slayer. */
+    private final Box slayBox = new Box() {
+        private final List<MineHud.Line> lines = SlayerHud.lines(true);
+        private final String title = SlayerHud.title(true);
+        private RateConfig.HudPart part() { return cfg().hudPart("slayerhelp"); }
+        public int x() { return SlayerHud.x(part(), MineHud.width(font, lines, title)); }
+        public int y() { return part().y; }
+        public void move(int x, int y) { part().x = Math.max(0, x); part().y = y; }
+        public float scale() { return part().scale; }
+        public void setScale(float s) { part().scale = s; }
+        public int w() { return Math.round(MineHud.width(font, lines, title) * scale()); }
+        public int h() { return Math.round(MineHud.height(lines) * scale()); }
+        public void draw(GuiGraphicsExtractor g) { MineHud.draw(g, font, lines, x(), y(), scale(), "slayerhelp", title); }
+        public String name() { return Lang.t("Aide slayer"); }
     };
 
     /** Animation des drops rares et roulette : la place est gardée en part de l'écran (centre de l'objet). */
@@ -196,11 +241,14 @@ public class HudEditorScreen extends Screen {
         selected = switch (mode) {
             case "dyes" -> dyes;
             case "minions" -> minionBox;
+            case "mineinfo" -> mineBox;
+            case "fishhp" -> hpBox;
+            case "slayerhelp" -> slayBox;
             case "anim" -> showDyeAnim ? dyeAnimBox : animBox;
             case "bar" -> optionsBox;
             default -> rates;
         };
-        if (rates()) RateHud.previewActivity = recent(inGroup(mode));
+        if (rates() || mode.equals("mineinfo") || mode.equals("fishhp") || mode.equals("slayerhelp")) RateHud.previewActivity = recent(inGroup(group()));
         else if (mode.equals("bar") || mode.equals("all")) RateHud.previewActivity = RateHud.active() ? null : recent(cfg().activities);
     }
 
@@ -211,7 +259,7 @@ public class HudEditorScreen extends Screen {
     /** Nom du lieu dont on règle les places, ou null si elles valent partout. */
     private String zoneName() {
         String z = cfg().hudZone;
-        if (z == null || !rates() && !mode.equals("all") && !mode.equals("dyes")) return null;
+        if (z == null || !rates() && !mode.equals("all") && !mode.equals("dyes") && !mode.equals("mineinfo") && !mode.equals("fishhp") && !mode.equals("slayerhelp")) return null;
         RateConfig.Activity a = cfg().activity(z);
         return a == null ? "Slayers" : a.name;
     }
@@ -223,7 +271,12 @@ public class HudEditorScreen extends Screen {
 
     /** HUD dont le fond se règle ici, ou null. */
     private String look() {
-        return rates() || mode.equals("dyes") || mode.equals("minions") ? mode : null;
+        return rates() || mode.equals("dyes") || mode.equals("minions") || mode.equals("mineinfo") || mode.equals("slayerhelp") ? mode : null;
+    }
+
+    /** Lieux entre lesquels on peut choisir ici. */
+    private String group() {
+        return mode.equals("mineinfo") ? "mining" : mode.equals("fishhp") ? "fishing" : mode.equals("slayerhelp") ? "slayer" : mode;
     }
 
     private RateConfig cfg() {
@@ -240,6 +293,9 @@ public class HudEditorScreen extends Screen {
         if (all || rates()) for (PartBox p : List.of(general, mobs, loot)) if (p.visible()) out.add(p);
         if (mode.equals("dyes") || all && cfg().dyeHudEnabled) out.add(dyes);
         if (mode.equals("minions") || all && cfg().minionHudEnabled) out.add(minionBox);
+        if (mode.equals("mineinfo") || all && cfg().mineHudEnabled) out.add(mineBox);
+        if (mode.equals("fishhp") || all && !"OFF".equals(cfg().fishHp)) out.add(hpBox);
+        if (mode.equals("slayerhelp") || all && cfg().slayerHelp && SlayerHud.on("hud")) out.add(slayBox);
         if (mode.equals("bar") || all && cfg().hudEnabled) out.add(optionsBox); // au-dessus : petite, elle doit rester facile à attraper
         return out;
     }
@@ -274,6 +330,21 @@ public class HudEditorScreen extends Screen {
             cfg().hudPart("dyes").y = d.dyeHudY;
             cfg().hudPart("dyes").scale = d.dyeHudScale;
             cfg().dyeHudEnabled = d.dyeHudEnabled;
+        }
+        if (all || mode.equals("fishhp")) {
+            cfg().hudPart("fishhp").x = -1;
+            cfg().hudPart("fishhp").y = 24;
+            cfg().hudPart("fishhp").scale = 1;
+        }
+        if (all || mode.equals("slayerhelp")) {
+            cfg().hudPart("slayerhelp").x = -1;
+            cfg().hudPart("slayerhelp").y = 40;
+            cfg().hudPart("slayerhelp").scale = 1;
+        }
+        if (all || mode.equals("mineinfo")) {
+            cfg().hudPart("mine").x = 4;
+            cfg().hudPart("mine").y = 150;
+            cfg().hudPart("mine").scale = 1;
         }
         if (all || mode.equals("minions")) {
             cfg().minionHudX = d.minionHudX;
@@ -339,6 +410,14 @@ public class HudEditorScreen extends Screen {
             ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), cfg().dyeHudEnabled, () -> cfg().dyeHudEnabled = !cfg().dyeHudEnabled);
         } else if (mode.equals("minions")) {
             ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), cfg().minionHudEnabled, () -> cfg().minionHudEnabled = !cfg().minionHudEnabled);
+        } else if (mode.equals("mineinfo")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), cfg().mineHudEnabled, () -> cfg().mineHudEnabled = !cfg().mineHudEnabled);
+        } else if (mode.equals("slayerhelp")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), SlayerHud.on("hud"), () -> {
+                if (!cfg().slayerOff.remove("hud")) cfg().slayerOff.add("hud");
+            });
+        } else if (mode.equals("fishhp")) {
+            ui.toggle(tx + 8, r1, 130, Lang.t("Afficher ce HUD"), !"OFF".equals(cfg().fishHp), () -> cfg().fishHp = "OFF".equals(cfg().fishHp) ? "LEGENDARY" : "OFF");
         } else if (mode.equals("anim")) {
             ui.toggle(tx + 8, r1, 130, Lang.t("Drops rares"), cfg().rareAnimation, () -> cfg().rareAnimation = !cfg().rareAnimation);
             ui.toggle(tx + 150, r1, 90, "Dyes", cfg().dyeAnimation, () -> cfg().dyeAnimation = !cfg().dyeAnimation);
@@ -356,13 +435,9 @@ public class HudEditorScreen extends Screen {
                 cfg().hudStyle = styles[i];
                 refresh();
             });
-            if (rates() && inGroup(mode).size() > 1 && !mode.equals("slayer") && tw > 450) {
-                boolean done = System.currentTimeMillis() < copiedUntil;
-                ui.button(tx + 236, r2, 130, 16, done ? Lang.t("Copié partout") : Lang.t("Copier aux autres lieux"), done, () -> {
-                    cfg().copyHudToGroup(mode);
-                    copiedUntil = System.currentTimeMillis() + 2000;
-                });
-            }
+            if (rates() && inGroup(mode).size() > 1 && !mode.equals("slayer") && tw > 450) copyButton(tx + 236, r2);
+        } else if (mode.equals("mineinfo") || mode.equals("fishhp")) {
+            copyButton(tx + 236, r2);
         } else if (mode.equals("anim")) {
             ui.segmented(tx + 8, r2, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
                 showDyeAnim = i == 1;
@@ -398,6 +473,8 @@ public class HudEditorScreen extends Screen {
             ui.button(tx + tw - 8 - 126, r3, 126, 16, Lang.t("Lignes masquées (") + n + ")", lines.open, () -> lines.open = !lines.open);
         }
 
+        if (mode.equals("mineinfo") || mode.equals("fishhp")) activityPicker(g, tx + 236, r3, tx + tw - 8);
+
         // ---- ligne 4 : aide, et sortie
         ui.button(tx + tw - 116, r4, 50, 16, Lang.t("Réinit."), false, () -> { reset(); refresh(); });
         ui.button(tx + tw - 58, r4, 50, 16, Lang.t("Terminé"), true, this::onClose);
@@ -430,6 +507,15 @@ public class HudEditorScreen extends Screen {
     }
 
     private long copiedUntil;
+
+    private void copyButton(int x, int y) {
+        boolean done = System.currentTimeMillis() < copiedUntil;
+        ui.button(x, y, 130, 16, done ? Lang.t("Copié partout") : Lang.t("Copier aux autres lieux"), done, () -> {
+            cfg().copyHudToGroup(group());
+            copiedUntil = System.currentTimeMillis() + 2000;
+        });
+    }
+
     private boolean barTop;
 
     /** En bas de l'écran, ou en haut si elle cacherait le HUD choisi (pas pendant qu'on le déplace). */
@@ -486,7 +572,7 @@ public class HudEditorScreen extends Screen {
 
     /** « < Hub > » : lieu de pêche ou slayer montré dans l'aperçu. */
     private void activityPicker(GuiGraphicsExtractor g, int x, int y, int right) {
-        List<RateConfig.Activity> list = inGroup(mode);
+        List<RateConfig.Activity> list = inGroup(group());
         RateConfig.Activity a = cfg().activity(RateHud.previewActivity);
         if (list.size() < 2 || a == null || right - x < 60) return;
         int idx = list.indexOf(a), n = list.size(), w = Math.min(right - x, 120);

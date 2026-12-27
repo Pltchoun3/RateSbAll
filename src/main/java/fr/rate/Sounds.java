@@ -3,6 +3,7 @@ package fr.rate;
 import fr.rate.core.Alerts;
 import fr.rate.core.RateConfig;
 import fr.rate.core.SoundBook;
+import fr.rate.core.SoundPlace;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 
@@ -59,13 +60,21 @@ public final class Sounds {
             if (id == null) return sound;
             boolean capture = cfg().soundCapture;
             boolean scoped = !cfg().mutedSources.isEmpty() || !cfg().sourceRules.isEmpty();
-            // chercher la source (scan des entités) seulement si utile : enregistrement actif ou règles par source
-            String where = capture || scoped ? where() : "";
-            String source = (capture || scoped) && where.startsWith("Fishing") ? sourceNear(sound) : null;
-            RateConfig.SoundRule r = cfg().ruleFor(id, source);
+            String place = capture || scoped ? where() : "";
+            boolean fishing = place.startsWith(SoundPlace.FISHING);
+            String family = fr.rate.core.SoundNames.family(id);
+            // chercher la source (scan des entités) seulement si utile : jamais pour un bloc hors de la pêche
+            String source = (capture || scoped) && (fishing || !family.equals(fr.rate.core.SoundNames.BLOCK)) ? sourceNear(sound, fishing, fr.rate.core.MobSounds.typeOf(id)) : null;
+            // clic, pièces, enclume… pendant qu'un menu est ouvert ; les mobs autour gardent leur lieu
+            boolean menuSound = menu && (source == null || source.equals(YOU)) && (family.equals(fr.rate.core.SoundNames.OTHER) || family.equals(fr.rate.core.SoundNames.BLOCK));
+            String shown = menuSound ? SoundPlace.MENUS : place;
+            RateConfig.SoundRule r = cfg().ruleFor(id, source, fishing, shown);
             boolean locked = isTickable(sound); // sons qui suivent une entité (musique, élytres…) : on ne les touche pas
             boolean change = r != null && !r.isDefault() && !locked;
-            if (capture) book.record(id, category(sound), where, source, System.currentTimeMillis(), change);
+            if (capture) {
+                book.record(id, category(sound), shown, fishing ? source : null, System.currentTimeMillis(), change);
+                book.recordZone(shown, source, id);
+            }
             if (!change) return sound;
             switch (r.mode) {
                 case "MUTE" -> {
@@ -89,24 +98,71 @@ public final class Sounds {
         }
     }
 
-    /** Où on est : activité en cours (ex. "Fishing · Hub"), sinon zone du scoreboard. */
-    static String where() {
-        String act = RateMod.tracker == null ? null : RateMod.tracker.recentActivity(System.currentTimeMillis(), 90_000L);
-        if (act != null) {
-            RateConfig.Activity a = cfg().activity(act);
-            if (a != null) {
-                String grp = "slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : fr.rate.core.Mining.is(a) ? "Mining · " : "";
-                return grp + a.name;
-            }
+    /** Dernière chose faite et quand : la plus récente donne l'activité. */
+    private static String did = null;
+    private static long didAt;
+    private static final long REMEMBER_MS = 90_000;
+    private static volatile String current = SoundPlace.OTHER;
+    private static volatile boolean menu;
+    private static String lastIsland;
+    private static long islandAt;
+
+    /** Tu viens de pêcher, miner, récolter, couper du bois… */
+    static void did(String activity) {
+        did = activity;
+        didAt = System.currentTimeMillis();
+    }
+
+    /** Deux fois par seconde : où tu es et ce que tu fais. */
+    static void tick(Minecraft mc) {
+        long now = System.currentTimeMillis();
+        menu = RateHud.inChest(mc);
+        if (mc.player == null) return;
+        String here = RateMod.tracker.area.get();
+        if (here != null && !here.equals(lastIsland)) { // autre île : ce que tu faisais avant ne compte plus
+            lastIsland = here;
+            islandAt = now;
+            did = null;
         }
-        String area = ScoreboardReader.area;
-        return area != null && !area.isEmpty() ? "⏣ " + area : "Ailleurs";
+        String act = RateMod.tracker.recentActivity(now, Math.min(15_000L, now - islandAt));
+        RateConfig.Activity a = act == null ? null : cfg().activity(act);
+        if (CastDetector.currentHook() != null) did(SoundPlace.FISHING);
+        else if (a != null && a.id.equals("diana")) did(SoundPlace.DIANA);
+        else if (a != null && "slayer".equals(a.group)) did(SoundPlace.SLAYER);
+        String zone = SoundPlace.zone(ScoreboardReader.area), island = here, usual = SoundPlace.usual(zone, island);
+        if (SoundPlace.DUNGEONS.equals(usual)) {
+            current = SoundPlace.key(usual, zone);
+            return;
+        }
+        String doing = did != null && now - didAt < REMEMBER_MS ? did : usual;
+        // frapper un mob au Garden (un pest) ou dans une mine reste du farming ou du minage
+        if (SoundPlace.COMBAT.equals(doing) && usual != null) doing = usual;
+        if (doing == null) doing = SoundPlace.OTHER;
+        // la pêche et les slayers gardent le nom de leur tracker : « Fishing · Hub », « Slayer · Sven »
+        String last = RateMod.tracker.recentActivity(now, REMEMBER_MS);
+        RateConfig.Activity t = last == null ? null : cfg().activity(last);
+        if (t != null && (doing.equals(SoundPlace.FISHING) && "fishing".equals(t.group) || doing.equals(SoundPlace.SLAYER) && "slayer".equals(t.group))) zone = t.name;
+        else if (zone.isEmpty() && island != null) zone = island;
+        current = SoundPlace.key(doing, zone);
+    }
+
+    /** Île lue dans le Tab, ou null. */
+    static String island() {
+        return lastIsland;
+    }
+
+    /** Clé du lieu : « Farming · The Garden ». */
+    static String where() {
+        return current;
     }
 
     private static List<String> creatureNames;
 
     /** Source des sons du bouchon de ta canne. */
     public static final String ROD = "Ta canne";
+    public static final String OTHERS = "Autres joueurs";
+    /** Nom d'un mob au-dessus de sa tête : « [Lv15] Goblin 500/500❤ ». */
+    private static final java.util.regex.Pattern MOB_TAG = java.util.regex.Pattern.compile("\\[Lv\\d+] (?:[^\\w\\s]+ )?(.+?) [\\d.,]+[kMB]?(?:/[\\d.,]+[kMB]?)?❤");
     /** Source des sons faits par toi (pas, dégâts…). */
     public static final String YOU = "Toi";
 
@@ -114,7 +170,7 @@ public final class Sounds {
      * Qui a fait ce son : l'entité la plus proche de la position du son. Ton bouchon → {@link #ROD}, toi → {@link #YOU},
      * une sea creature → son nom, lu au-dessus du mob (« [Lv25] Sea Guardian 1,800❤ »). Null si on ne sait pas.
      */
-    private static String sourceNear(SoundInstance sound) {
+    private static String sourceNear(SoundInstance sound, boolean fishing, String voice) {
         try {
             Object rel = getter(sound, "isRelative").invoke(sound);
             if (rel instanceof Boolean b && b) return null;
@@ -131,6 +187,8 @@ public final class Sounds {
             List<Object> all = EntityScan.entities(Minecraft.getInstance());
             Object best = null;
             double bestD = 2.5 * 2.5;
+            Object same = null; // un mob qui a cette voix passe avant un autre plus proche
+            double sameD = 4 * 4;
             for (Object e : all) {
                 if (EntityScan.isArmorStand(e) || EntityScan.item(e) != null) continue;
                 double[] p = EntityScan.pos(e);
@@ -140,8 +198,13 @@ public final class Sounds {
                     bestD = d;
                     best = e;
                 }
+                if (voice != null && d < sameD && voice.equals(fr.rate.core.MobSounds.voice(type(e)))) {
+                    sameD = d;
+                    same = e;
+                }
             }
-            if (best == null) return null;
+            if (same != null) best = same;
+            if (best == null) return tagged(all, sp, fishing);
             String cls = best.getClass().getSimpleName();
             if (cls.contains("FishingHook") || cls.contains("Bobber")) return ROD;
             if (best == Minecraft.getInstance().player) return YOU;
@@ -156,11 +219,81 @@ public final class Sounds {
                 String n = EntityScan.name(e);
                 if (n != null) candidates.add(n);
             }
-            for (String n : candidates) for (String c : creatureNames) if (n.contains(c)) return c;
+            for (String n : candidates) for (String c : creatureNames) if (n.contains(c)) {
+                learn(c, best);
+                return c;
+            }
+            if (fishing) return tagged(all, sp, true);
+            for (String n : candidates) {
+                java.util.regex.Matcher m = MOB_TAG.matcher(n);
+                if (m.find()) {
+                    learn(m.group(1), best);
+                    return m.group(1);
+                }
+            }
+            if (cls.contains("Player")) return OTHERS;
         } catch (Throwable ignored) {
             // pas de position : son d'interface
         }
         return null;
+    }
+
+    /** Mob fait d'armor stands, ou trop gros pour que le son parte de lui : le nom affiché le plus proche du son. */
+    private static String tagged(List<Object> all, double[] at, boolean fishing) {
+        String best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Object e : all) {
+            if (!EntityScan.isArmorStand(e)) continue;
+            double[] p = EntityScan.pos(e);
+            if (p == null || Math.abs(p[0] - at[0]) > 3 || Math.abs(p[2] - at[2]) > 3 || p[1] < at[1] - 1 || p[1] > at[1] + 6) continue;
+            String n = EntityScan.name(e);
+            if (n == null) continue;
+            String who = null;
+            for (String c : creatureNames) if (who == null && n.contains(c)) who = c;
+            if (who == null && !fishing) {
+                java.util.regex.Matcher m = MOB_TAG.matcher(n);
+                if (m.find()) who = m.group(1);
+            }
+            double d = Math.hypot(p[0] - at[0], p[2] - at[2]);
+            if (who != null && d < bestD) {
+                bestD = d;
+                best = who;
+            }
+        }
+        return best;
+    }
+
+    /** « zombie », « iron_golem »… */
+    static String type(Object entity) {
+        try {
+            Object t = getter(entity, "getType").invoke(entity);
+            String d = String.valueOf(getter(t, "getDescriptionId").invoke(t));
+            return d.substring(d.lastIndexOf('.') + 1);
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    /** Retient quel mob du jeu se cache derrière ce nom. */
+    static void learn(String mob, Object body) {
+        String t = type(body);
+        if (!t.isEmpty()) fr.rate.core.MobSounds.learn(cfg(), mob, t);
+    }
+
+    private static List<String> registry;
+
+    /** Tous les sons du jeu, ou vide si on ne peut pas les lire. */
+    static List<String> registry() {
+        if (registry != null) return registry;
+        List<String> out = new ArrayList<>();
+        try {
+            Object reg = Class.forName("net.minecraft.core.registries.BuiltInRegistries").getField("SOUND_EVENT").get(null);
+            for (Object id : (java.util.Set<?>) Class.forName("net.minecraft.core.Registry").getMethod("keySet").invoke(reg)) out.add(id.toString());
+            java.util.Collections.sort(out);
+        } catch (Throwable t) {
+            // liste courte : cri, blessé, mort, pas
+        }
+        return registry = out;
     }
 
     // ------------------------------------------------------------------ alertes

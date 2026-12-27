@@ -26,6 +26,11 @@ public final class DyeChat {
     private static String animal, pairs, floor, kuudra;
     private static long pairsAt, floorAt;
 
+    /** Étage du donjon en cours (« M7 »), ou null. */
+    public static String floor(long now) {
+        return now - floorAt < 60_000 ? floor : null;
+    }
+
     /** Titre du menu ouvert : palier des Superpairs, étage chez Croesus. */
     public static void onTitle(String title, long now) {
         String t = Tracker.clean(title);

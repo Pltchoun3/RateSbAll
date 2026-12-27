@@ -30,17 +30,20 @@ public class HudPickScreen extends BaseScreen {
         Card[] cards = {
                 new Card("diana", "Diana", "burrows, mobs, loot", "Griffin Feather", 0xFFB78CFF, c.hudEnabled),
                 new Card("slayer", "Slayers", "boss, tiers, loot", "Wolf Tooth", 0xFFFF6B6B, c.hudEnabled),
+                new Card("slayerhelp", Lang.t("Aide slayer"), Lang.t("vie, laser, dague, temps"), "Null Sphere", 0xFFFF5555, c.slayerHelp && SlayerHud.on("hud")),
                 new Card("fishing", Lang.t("Pêche"), "sea creatures, loot", "Fishing Rod", 0xFF5CD7FF, c.hudEnabled),
+                new Card("fishhp", Lang.t("Barres de vie"), Lang.t("grosses sea creatures"), "Hydra Heart", 0xFFFF5555, !"OFF".equals(c.fishHp)),
                 new Card("mining", Lang.t("Minage"), "corpses, loot", "Mithril", 0xFF7FD8A0, c.hudEnabled),
+                new Card("mineinfo", Lang.t("Infos minage"), "commissions, pity, cold", "Titanium", 0xFF45BDE0, c.mineHudEnabled),
                 new Card("dyes", "Dyes", Lang.t("chance de chaque dye"), "BRUSH", 0xFFE25822, c.dyeHudEnabled),
                 new Card("minions", "Minions", Lang.t("minions autour de toi"), "Inferno Minion XI", 0xFFFFAA00, c.minionHudEnabled),
                 new Card("anim", "Animations", Lang.t("drops rares et dyes"), "FIREWORK_ROCKET", 0xFFFF7BFF, c.rareAnimation || c.dyeAnimation),
                 new Card("bar", Lang.t("Barre d'options"), Lang.t("dans ton inventaire"), "COMPASS", 0xFF9FD3C7, null),
                 new Card("all", Lang.t("Tout voir"), Lang.t("tous les HUD ensemble"), "PAINTING", 0xFF8B94A8, null)};
-        int gap = 8, cw = (w - gap * 4) / 5, top = y + 24, ch = Math.min(96, (h - 24 - gap - 14) / 2);
+        int cols = cards.length > 10 ? 6 : 5, gap = 8, cw = (w - gap * (cols - 1)) / cols, top = y + 24, ch = Math.min(96, (h - 24 - gap - 14) / 2);
         for (int i = 0; i < cards.length; i++) {
             Card k = cards[i];
-            int cx = x + i % 5 * (cw + gap), cy = top + i / 5 * (ch + gap);
+            int cx = x + i % cols * (cw + gap), cy = top + i / cols * (ch + gap);
             boolean over = mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + ch;
             Ui.round(g, cx, cy, cw, ch, over ? Ui.CARD_HOVER : Ui.CARD);
             Ui.outline(g, cx, cy, cw, ch, over ? k.color() : Ui.BORDER);

@@ -36,6 +36,11 @@ public class DyeScreen extends BaseScreen {
     }
 
     @Override
+    protected String category() {
+        return fr.rate.core.Rivals.DYES;
+    }
+
+    @Override
     protected String heading() {
         return Lang.t("§7· calculateur de dyes");
     }
@@ -47,6 +52,11 @@ public class DyeScreen extends BaseScreen {
     private DyeCalc.Dye dye() {
         if (dyeIndex >= DYES.size()) dyeIndex = 0;
         return DYES.get(dyeIndex);
+    }
+
+    private static int indexOf(String name) {
+        for (int i = 0; i < DYES.size(); i++) if (DYES.get(i).name().equals(name)) return i;
+        return 0;
     }
 
     private int margin() {
@@ -137,16 +147,34 @@ public class DyeScreen extends BaseScreen {
 
         // ---- liste des dyes
         Ui.card(g, x, y, LIST_W, h);
-        int ly = y + 4, visible = Math.max(1, (h - 6) / 24);
-        scroll = Math.max(0, Math.min(scroll, DYES.size() - visible));
-        if (DYES.size() > visible) {
-            int track = h - 8, thumb = Math.max(12, track * visible / DYES.size());
-            Ui.round(g, x + LIST_W - 3, y + 4 + (track - thumb) * scroll / (DYES.size() - visible), 2, thumb, Ui.BORDER_HOVER);
+        ui.toggle(x + 6, y + 4, LIST_W - 12, Lang.t("HUD automatique"), cfg().dyeHudAuto, () -> cfg().dyeHudAuto = !cfg().dyeHudAuto);
+        int top = y + 23, bottom = y + h - 3, ly = top;
+        g.fill(x + 6, top - 2, x + LIST_W - 6, top - 1, Ui.BORDER);
+        List<Object> rows = new ArrayList<>(); // titre d'un groupe, ou une dye
+        for (String group : fr.rate.core.DyeAuto.GROUPS) {
+            rows.add(group);
+            rows.addAll(fr.rate.core.DyeAuto.in(group));
         }
-        for (int i = scroll; i < DYES.size() && i < scroll + visible; i++) {
-            final int idx = i;
-            DyeCalc.Dye d = DYES.get(i);
-            boolean sel = i == dyeIndex;
+        int total = 0;
+        for (Object o : rows) total += o instanceof String ? 13 : 24;
+        int most = 0, rest = total; // dernier départ qui remplit encore la liste
+        while (most < rows.size() && rest > bottom - top) rest -= rows.get(most++) instanceof String ? 13 : 24;
+        scroll = Math.max(0, Math.min(scroll, most));
+        if (most > 0) {
+            int track = bottom - top, thumb = Math.max(12, track * track / total);
+            Ui.round(g, x + LIST_W - 3, top + (track - thumb) * scroll / most, 2, thumb, Ui.BORDER_HOVER);
+        }
+        for (int i = scroll; i < rows.size(); i++) {
+            if (rows.get(i) instanceof String group) {
+                if (ly + 13 > bottom) break;
+                g.text(font, "§l" + Lang.t(group), x + 6, ly + 3, Ui.ACCENT, false);
+                ly += 13;
+                continue;
+            }
+            if (ly + 24 > bottom + 2) break;
+            DyeCalc.Dye d = (DyeCalc.Dye) rows.get(i);
+            final int idx = indexOf(d.name());
+            boolean sel = idx == dyeIndex;
             boolean over = ui.hover(x + 2, ly, LIST_W - 4, 22);
             if (sel) {
                 Ui.round(g, x + 3, ly, LIST_W - 6, 22, Ui.ACCENT_BG);
@@ -185,16 +213,26 @@ public class DyeScreen extends BaseScreen {
         ui.icon(ox + 48, y + 2, "+", () -> cfg().dyeOwned.merge(d.name(), 1L, Long::sum));
 
         int r1 = y + 21;
-        g.text(font, "MF", rx + 8, r1 + 4, Ui.MUTED, false);
-        Ui.field(g, rx + 34, r1, 50, 16, mfBox.isFocused());
-        if (cfg().dyeMf < 0) g.text(font, "§8auto " + Math.round(autoMf()), rx + 40, r1 + 4, Ui.FAINT, false);
-
-        g.text(font, "Looting", rx + 96, r1 + 4, Ui.MUTED, false);
+        DyeCalc.Stat stat = DyeCalc.stat(d);
+        mfBox.visible = stat == DyeCalc.Stat.MAGIC_FIND;
         int lx = rx + 96 + font.width("Looting") + 6;
-        ui.icon(lx, r1, "−", () -> cfg().dyeLooting = Math.max(0, cfg().dyeLooting - 1));
-        String lv = String.valueOf(cfg().dyeLooting);
-        g.text(font, lv, lx + 24 - font.width(lv) / 2, r1 + 4, Ui.TEXT, false);
-        ui.icon(lx + 32, r1, "+", () -> cfg().dyeLooting = Math.min(7, cfg().dyeLooting + 1));
+        if (stat == DyeCalc.Stat.MAGIC_FIND) {
+            g.text(font, "MF", rx + 8, r1 + 4, Ui.MUTED, false);
+            Ui.field(g, rx + 34, r1, 50, 16, mfBox.isFocused());
+            if (cfg().dyeMf < 0) g.text(font, "§8auto " + Math.round(autoMf()), rx + 40, r1 + 4, Ui.FAINT, false);
+            if (d.mobs()) {
+                g.text(font, "Looting", rx + 96, r1 + 4, Ui.MUTED, false);
+                ui.icon(lx, r1, "−", () -> cfg().dyeLooting = Math.max(0, cfg().dyeLooting - 1));
+                String lv = String.valueOf(cfg().dyeLooting);
+                g.text(font, lv, lx + 24 - font.width(lv) / 2, r1 + 4, Ui.TEXT, false);
+                ui.icon(lx + 32, r1, "+", () -> cfg().dyeLooting = Math.min(7, cfg().dyeLooting + 1));
+            }
+        } else if (stat == DyeCalc.Stat.OVERBLOOM) {
+            String bloom = cfg().overbloom > 0 ? "§e+" + Stats.fmt(cfg().overbloom) + Lang.t(" §8lu dans le chat") : Lang.t("§8lu au prochain RARE CROP");
+            g.text(font, "Overbloom " + bloom, rx + 8, r1 + 4, Ui.MUTED, false);
+        } else {
+            g.text(font, Lang.t("Ni MF ni Overbloom sur cette dye"), rx + 8, r1 + 4, Ui.FAINT, false);
+        }
 
         int vx = lx + 58;
         g.text(font, "Vincent", vx, r1 + 4, Ui.MUTED, false);
@@ -228,7 +266,11 @@ public class DyeScreen extends BaseScreen {
         ui.toggle(rx + 8 + colW, r3, colW - 6, "Bucket +1%", cfg().dyeBucket, () -> cfg().dyeBucket = !cfg().dyeBucket);
         ui.toggle(rx + 8 + colW * 2, r3, colW - 6, "Miracle +1%", cfg().dyeMiracle, () -> cfg().dyeMiracle = !cfg().dyeMiracle);
         ui.toggle(rx + 8 + colW * 3, r3, colW - 6, "Palette +1%", cfg().dyePalette, () -> cfg().dyePalette = !cfg().dyePalette);
-        if (cfg().vincentYear != year) {
+        if (cfg().vincentYear == year && !"MANUAL".equals(cfg().vincentSource) && !cfg().vincentSource.isEmpty()) {
+            StringBuilder sb = new StringBuilder("Vincent : ");
+            cfg().vincentBoosts.forEach((n, v) -> sb.append(sb.length() > 10 ? "§8, " : "").append("§f").append(n.replace(" Dye", "")).append(" §a×").append(v));
+            g.text(font, Ui.ellipsis(font, sb.toString(), rw - 16), rx + 8, r3 + 18, Ui.MUTED, false);
+        } else if (cfg().vincentYear != year) {
             g.text(font, Lang.t("§cNouvelle année SkyBlock (") + year + Lang.t(") : vérifie les dyes boostés chez Vincent."), rx + 8, r3 + 18, Ui.BAD, false);
         }
 
@@ -246,7 +288,7 @@ public class DyeScreen extends BaseScreen {
         // ---- résultat
         int ry = y + sh + 6, rh = 62;
         Ui.card(g, rx, ry, rw, rh);
-        g.text(font, String.format(Locale.ROOT, Lang.t("Multiplicateur ×%.2f"), mult * rngMult), rx + 8, ry + 6, Ui.FAINT, false);
+        g.text(font, String.format(Locale.ROOT, Lang.t("Multiplicateur ×%.2f"), mult * rngMult * (stat == DyeCalc.Stat.OVERBLOOM ? 1 + Math.max(0, cfg().overbloom) / 100 : 1)), rx + 8, ry + 6, Ui.FAINT, false);
         String multText = "";
         long req = fr.rate.core.RngMeter.required(d.name());
         if (req > 0) {
@@ -319,6 +361,7 @@ public class DyeScreen extends BaseScreen {
     }
 
     private void setVincent(DyeCalc.Dye d, int year, int v) {
+        cfg().vincentSource = "MANUAL";
         if (cfg().vincentYear != year) { // nouvelle année : on repart de zéro
             cfg().vincentYear = year;
             cfg().vincentBoosts.clear();

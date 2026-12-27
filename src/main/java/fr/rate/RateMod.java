@@ -153,6 +153,9 @@ public class RateMod implements ClientModInitializer {
                 MobWatch.onChat(text, System.currentTimeMillis());
                 friends.onChat(text, System.currentTimeMillis());
                 ShaftWatch.onChat(text, System.currentTimeMillis());
+                MineHud.onChat(text, System.currentTimeMillis());
+                SlayerHud.onChat(text, System.currentTimeMillis());
+                FishHud.onChat(text, System.currentTimeMillis());
                 InventoryWatch.PICKUPS.onChat(text, System.currentTimeMillis());
                 String result = tracker.onMessage(text, System.currentTimeMillis());
                 String dye = fr.rate.core.DyeChat.onMessage(text, config, System.currentTimeMillis());
@@ -181,6 +184,11 @@ public class RateMod implements ClientModInitializer {
             Afk.tick(client);
             CastDetector.tick(client);
             MobWatch.tick(client);
+            SlayerHud.tick(client);
+            if (pendingSave) {
+                pendingSave = false;
+                saveConfig();
+            }
             if (tickCounter % 10 == 5) ShaftWatch.tick(client);
             MinionWatch.tick(client);
             if (tickCounter % 4 == 0) fr.rate.core.Stats.FRESH.update(tracker.openSessions(), System.currentTimeMillis());
@@ -192,6 +200,9 @@ public class RateMod implements ClientModInitializer {
             }
             if (client.gui.screen() == null && client.options.keyAttack.isDown() && client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                     && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) digging++;
+            if (client.gui.screen() == null && client.options.keyAttack.isDown() && client.hitResult != null
+                    && client.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.ENTITY) Sounds.did(fr.rate.core.SoundPlace.COMBAT);
+            if (tickCounter % 10 == 3) Sounds.tick(client);
             if (++tickCounter % 20 == 0) { // une fois par seconde
                 long now = System.currentTimeMillis();
                 tracker.tick(now);
@@ -204,6 +215,8 @@ public class RateMod implements ClientModInitializer {
                 if (tickCounter % 60 == 0) friends.lobby(EntityScan.tabPlayers(client), now); // lecture seule, aucune commande
                 ScoreboardReader.scan(client);
                 mining(now, tracker.area.get());
+                MineHud.tick(client);
+                SlayerHud.board();
                 CastDetector.updateBaitLine(client);
                 Rpf.tick(client, now);
                 MinionScan.scan(client, now);
@@ -214,12 +227,14 @@ public class RateMod implements ClientModInitializer {
                 prices.refreshIfNeeded(now);
                 if (tickCounter % 1200 == 0) Sounds.book.saveIfDirty(); // une fois par minute
                 mayors.refreshIfNeeded(now);
+                fr.rate.core.Vincent.refresh(config, now, () -> Minecraft.getInstance().execute(RateMod::saveConfig));
             }
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             tracker.closeAll();
             MobWatch.reset();
+            SlayerHud.reset();
             ShaftWatch.reset();
             Rpf.close();
             friends.unknown();
@@ -236,6 +251,14 @@ public class RateMod implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"), RateHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "dyes"), DyeHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "mine_info"), MineHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "fish_hp"), FishHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "slayer_help"), SlayerHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "titles"), Titles::extract);
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), Waypoints::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
@@ -268,6 +291,7 @@ public class RateMod implements ClientModInitializer {
     /** Une fois par seconde : lieu de minage, poudres du scoreboard, étage du donjon. */
     private static void mining(long now, String island) {
         tracker.setMiningPlace(fr.rate.core.Mining.place(ScoreboardReader.area, island), now);
+        if (digging >= 10 && fr.rate.core.Mining.place(ScoreboardReader.area, island) != null) Sounds.did(fr.rate.core.SoundPlace.MINING);
         if (digging >= 10) tracker.onDigging(now); // au moins la moitié de la seconde à casser des blocs
         digging = 0;
         for (String l : ScoreboardReader.lastLines) {
@@ -484,6 +508,9 @@ public class RateMod implements ClientModInitializer {
                 })));
         CommandHelp.relax(java.util.List.of(fr, rate));
     }
+
+    /** Enregistrer au prochain tick (demandé depuis le chat). */
+    static volatile boolean pendingSave;
 
     public static void saveConfig() {
         try {
@@ -717,6 +744,9 @@ public class RateMod implements ClientModInitializer {
 
     /** Un bloc que tu viens de casser toi-même. */
     private static void onBreak(net.minecraft.core.BlockPos pos, Object state) {
+        String block = String.valueOf(state);
+        if (fr.rate.core.Crops.mature(block)) Sounds.did(fr.rate.core.SoundPlace.FARMING);
+        else if (block.contains("_log") || block.contains("_wood") || block.contains("_stem")) Sounds.did(fr.rate.core.SoundPlace.FORAGING);
         if (!fr.rate.core.Crops.here(tracker.area.get()) || pos.equals(lastCrop) || !fr.rate.core.Crops.mature(String.valueOf(state))) return;
         lastCrop = pos.immutable();
         config.dyeCounts.merge(fr.rate.core.Crops.KEY, 1L, Long::sum);
