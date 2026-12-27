@@ -28,6 +28,9 @@ public final class MobWatch {
     /** Entité → couleur de son contour. */
     private static volatile java.util.Map<Integer, Integer> outlines = java.util.Map.of();
     private static volatile Set<Integer> hidden = Set.of();
+    /** Étiquette → compteur de joueurs à écrire au bout. */
+    private static volatile java.util.Map<Integer, String> counters = java.util.Map.of();
+    private static final fr.rate.core.ShareCount COUNT = new fr.rate.core.ShareCount();
     private static int ticks;
     private static boolean broken;
 
@@ -43,6 +46,12 @@ public final class MobWatch {
     public static int outline(Entity e) {
         java.util.Map<Integer, Integer> o = outlines;
         return o.isEmpty() || e == null ? 0 : o.getOrDefault(e.getId(), 0);
+    }
+
+    /** Texte à ajouter à l'étiquette de ce mob (mixin de rendu), ou null. */
+    public static String counter(Entity e) {
+        java.util.Map<Integer, String> c = counters;
+        return c.isEmpty() || e == null ? null : c.get(e.getId());
     }
 
     static boolean hiding(RateConfig cfg) {
@@ -80,6 +89,14 @@ public final class MobWatch {
         CHECKED.clear();
         outlines = java.util.Map.of();
         hidden = Set.of();
+        counters = java.util.Map.of();
+        COUNT.keep(Set.of());
+        FIGHTS.clear();
+        REELS.clear();
+        hookOwners.clear();
+        HOOK_MOVED.clear();
+        ARMED.clear();
+        AURAS.clear();
     }
 
     static void tick(Minecraft mc) {
@@ -102,9 +119,9 @@ public final class MobWatch {
         if (mc.player != null && mc.gui.screen() == null && mc.options.keyUse.isDown() && !holdsRod(mc)) use = true;
         if ((++ticks & 1) != 0) return;
         RateConfig cfg = RateMod.config;
-        boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg);
-        if (mc.level == null || mc.player == null || !outline && !hide) {
-            if (!outlines.isEmpty() || !hidden.isEmpty()) reset();
+        boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg), count = !"OFF".equals(cfg.shareCount);
+        if (mc.level == null || mc.player == null || !outline && !hide && !count) {
+            if (!outlines.isEmpty() || !hidden.isEmpty() || !counters.isEmpty()) reset();
             return;
         }
         try {
@@ -122,7 +139,10 @@ public final class MobWatch {
         for (Object o : EntityScan.entities(mc)) {
             if (!(o instanceof Entity e)) continue;
             all.add(e);
-            if (e.getClass().getSimpleName().equals("FishingHook") && e != CastDetector.currentHook() && read(e, "getPlayerOwner", true) != mc.player) hooks.put(e.getId(), new double[]{e.getX(), e.getZ()});
+            if (e.getClass().getSimpleName().equals("FishingHook") && e != CastDetector.currentHook() && read(e, "getPlayerOwner", true) != mc.player) {
+                if (read(e, "getPlayerOwner", true) instanceof Player fisher) hookOwners.put(e.getId(), fisher.getUUID());
+                hooks.put(e.getId(), new double[]{e.getX(), e.getZ()});
+            }
             if (e instanceof ArmorStand) {
                 if (e.hasCustomName()) stands.add(e);
             } else if (e instanceof Player && e != mc.player && e.getUUID().version() == 4) {
@@ -130,8 +150,16 @@ public final class MobWatch {
             }
         }
         otherHooks.forEach((id, h) -> {
-            if (!hooks.containsKey(id)) SHARE.reeled(h[0], h[1], now);
+            if (hooks.containsKey(id)) return;
+            SHARE.reeled(h[0], h[1], now);
+            Object owner = hookOwners.remove(id);
+            if (owner != null) {
+                REELS.add(new Reel(owner, h[0], h[1], now));
+                HOOK_MOVED.put(owner, now);
+            }
         });
+        for (Integer id : hooks.keySet()) if (!otherHooks.containsKey(id) && hookOwners.get(id) != null) HOOK_MOVED.put(hookOwners.get(id), now);
+        REELS.removeIf(r -> now - r.at() > 3000);
         otherHooks = hooks;
         Vec3 look = mc.player.getLookAngle();
         boolean ability = use, bow = shot, far = shot || ability, shoot = far || swung;
@@ -182,11 +210,15 @@ public final class MobWatch {
         if (caughtBody != null && caughtBody != lastHooked) SHARE.strike(caughtBody.getX(), caughtBody.getY(), caughtBody.getZ(), now);
         lastHooked = caughtBody;
         LootShare.Aura aura = aura(mc, now);
+        boolean count = !"OFF".equals(cfg.shareCount);
+        java.util.Map<Integer, String> texts = new java.util.HashMap<>();
+        java.util.Map<Integer, Integer> seen = count ? watchHits(tags.keySet(), players, now) : java.util.Map.of();
         for (Entity stand : tags.keySet()) {
             LootShare.Tag tag = tags.get(stand);
             boolean alone = true;
             for (Entity p : players) if (dist2(p, stand) < 35 * 35) alone = false;
             LootShare.Mob m = SHARE.see(stand.getId(), tag, stand.getX(), stand.getY(), stand.getZ(), alone, now);
+            if (count) others(stand, m, players, seen.getOrDefault(stand.getId(), 0), now);
             Entity body = bodies.get(stand);
             Entity at = body == null ? stand : body;
             SHARE.aura(stand.getId(), aura != null && dist2(at, mc.player) <= aura.range() * aura.range(), aura, now);
@@ -195,6 +227,10 @@ public final class MobWatch {
                 hid.add(stand.getId());
                 for (Entity p : parts) hid.add(p.getId());
                 continue;
+            }
+            if (count && LootShare.atLeast(m.rarity, cfg.shareCount)) {
+                String text = counter(mc, stand, m, players);
+                if (text != null) texts.put(stand.getId(), text);
             }
             if (outline && body != null && LootShare.atLeast(m.rarity, cfg.shareOutline) && Sight.sees(mc, body)) {
                 int color = m.ok(mc.player.getX(), mc.player.getY(), mc.player.getZ()) ? GREEN : RED;
@@ -206,6 +242,167 @@ public final class MobWatch {
         SHARE.clean(now);
         outlines = out;
         hidden = hid;
+        counters = texts;
+        Set<Integer> alive = new HashSet<>();
+        for (Entity stand : tags.keySet()) alive.add(stand.getId());
+        COUNT.keep(alive);
+        FIGHTS.entrySet().removeIf(f -> {
+            if (alive.contains(f.getKey()) || now - f.getValue().seen < 600) return false;
+            if (f.getValue().note != null) DropLog.write(f.getValue().note);
+            return true;
+        });
+    }
+
+    /** Ligne remontée par un autre joueur : ce qui naît là est à lui. */
+    private record Reel(Object owner, double x, double z, long at) {}
+
+    /** Combat suivi pour le compteur. */
+    private static final class Fight {
+        double hp, x, z, mine;
+        long seen;
+        Object owner;
+        String note, name;
+        /** Début du passage dans l'aura d'un joueur en Blaze armor. */
+        final java.util.Map<Object, Long> aura = new java.util.HashMap<>();
+    }
+
+    private static final java.util.Map<Integer, Fight> FIGHTS = new java.util.HashMap<>();
+    private static final List<Reel> REELS = new ArrayList<>();
+    private static final java.util.Map<Integer, Object> hookOwners = new java.util.HashMap<>();
+    /** Dernier lancer ou retour de ligne de chaque joueur : ce geste-là n'est pas un coup. */
+    private static final java.util.Map<Object, Long> HOOK_MOVED = new java.util.HashMap<>();
+    /** Dernière fois que chaque joueur tenait une arme (on repasse vite à la canne). */
+    private static final java.util.Map<Object, Long> ARMED = new java.util.HashMap<>();
+    private static final java.util.Map<Object, LootShare.Aura> AURAS = new java.util.HashMap<>();
+    private static long aurasAt;
+
+    /** Ce que les gestes ne montrent pas : qui a pêché le mob, les capacités sans animation, l'aura de la Blaze armor. */
+    private static void others(Entity stand, LootShare.Mob m, List<Entity> players, int visible, long now) {
+        Fight f = FIGHTS.get(m.id);
+        if (f == null) {
+            f = new Fight();
+            f.hp = m.hp;
+            f.name = m.name;
+            f.mine = m.mine;
+            if (m.name.equals("Water Hydra")) for (Fight o : FIGHTS.values()) { // divisée en deux : même pêcheur
+                if (o.owner != null && o.name.equals(m.name) && now - o.seen < 2500 && Math.hypot(o.x - m.x, o.z - m.z) < 5) f.owner = o.owner;
+            }
+            FIGHTS.put(m.id, f);
+        }
+        if (f.owner == null && !m.own && !m.hatched && now - m.first < 1500) {
+            double best = 3;
+            for (Reel r : REELS) {
+                double d = Math.hypot(r.x() - m.x, r.z() - m.z);
+                if (Math.abs(r.at() - m.first) > 600 || d >= best) continue;
+                best = d;
+                f.owner = r.owner();
+            }
+        }
+        if (f.owner != null) COUNT.hit(m.id, f.owner, "pêché");
+        double lost = f.hp - m.hp;
+        if (lost > 0) {
+            // mob « à coups » : un PV = un coup, donc un joueur ; sinon on n'en cherche qu'un par perte
+            int hits = (m.max < 1000 ? (int) Math.round(lost) : 1) - visible - (m.mine > f.mine ? 1 : 0);
+            if (hits > 0) {
+                List<fr.rate.core.ShareCount.Suspect> list = new ArrayList<>();
+                for (Entity p : players) {
+                    if (now - ARMED.getOrDefault(p.getUUID(), 0L) > 1500) continue;
+                    double[] a = aim(p, stand);
+                    if (a[0] <= 15 || a[0] <= 40 && a[1] > 0.85) list.add(new fr.rate.core.ShareCount.Suspect(p.getUUID(), a[0] * (1.5 - a[1])));
+                }
+                COUNT.blame(m.id, list, hits);
+            }
+        }
+        if (m.max >= 1000) for (Entity p : players) {
+            LootShare.Aura a = AURAS.get(p.getUUID());
+            if (a == null || dist2(p, stand) > (a.range() + 1) * (a.range() + 1)) {
+                f.aura.remove(p.getUUID());
+                continue;
+            }
+            double sec = (now - f.aura.computeIfAbsent(p.getUUID(), k -> now)) / 1000.0;
+            if (sec >= 1 && Math.floor(sec) * a.perSecond(m.max) >= m.need()) COUNT.hit(m.id, p.getUUID(), "aura");
+        }
+        f.hp = m.hp;
+        f.mine = m.mine;
+        f.x = m.x;
+        f.z = m.z;
+        f.seen = now;
+    }
+
+    /** {distance, alignement du regard (1 = plein centre)} ; l'étiquette est au-dessus du mob, on prend le meilleur des deux. */
+    private static double[] aim(Entity p, Entity stand) {
+        Vec3 l = p.getLookAngle();
+        double x = stand.getX() - p.getX(), z = stand.getZ() - p.getZ(), dist = 1e9, best = -1;
+        for (double down : new double[]{0, 1.5, 3}) {
+            double y = stand.getY() - down - p.getY() - 1.6, d = Math.sqrt(x * x + y * y + z * z);
+            dist = Math.min(dist, d);
+            best = Math.max(best, (x * l.x + y * l.y + z * l.z) / Math.max(0.1, d));
+        }
+        return new double[]{dist, best};
+    }
+
+    /** Joueurs en train de frapper ou de tirer : on retient les mobs qu'ils touchent sans doute. @return nombre de coups vus par mob */
+    private static java.util.Map<Integer, Integer> watchHits(Set<Entity> stands, List<Entity> players, long now) {
+        java.util.Map<Integer, Integer> out = new java.util.HashMap<>();
+        if (now - aurasAt > 2000) {
+            aurasAt = now;
+            AURAS.clear();
+            for (Entity p : players) {
+                LootShare.Aura a = auraOf(p);
+                if (a != null) AURAS.put(p.getUUID(), a);
+            }
+            ARMED.values().removeIf(t -> now - t > 60_000);
+            HOOK_MOVED.values().removeIf(t -> now - t > 60_000);
+            hookOwners.keySet().retainAll(otherHooks.keySet());
+        }
+        for (Entity p : players) {
+            boolean swing = Boolean.TRUE.equals(read(p, "swinging", false)), use = Boolean.TRUE.equals(read(p, "isUsingItem", true));
+            var held = ((Player) p).getMainHandItem();
+            boolean some = held != null && !held.isEmpty(), rod = some && held.getHoverName().getString().contains("Rod"), weapon = some && !rod && weapon(held);
+            if (weapon) ARMED.put(p.getUUID(), now);
+            if (!swing && !use || !rod && !weapon) continue;
+            // canne en main : seulement un vrai coup de près, pas le geste du lancer
+            if (rod && (use || now - HOOK_MOVED.getOrDefault(p.getUUID(), 0L) < 700)) continue;
+            for (Entity stand : stands) {
+                double[] a = aim(p, stand);
+                if (rod ? a[0] <= 6 && a[1] > 0.9 : fr.rate.core.ShareCount.hits(a[0], a[1])) {
+                    COUNT.hit(stand.getId(), p.getUUID(), rod ? "canne" : "coup");
+                    out.merge(stand.getId(), 1, Integer::sum);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Un objet qui fait des dégâts, d'après sa description. Sans description lisible, on lui laisse le bénéfice du doute. */
+    private static boolean weapon(net.minecraft.world.item.ItemStack st) {
+        net.minecraft.world.item.component.ItemLore l = st.get(net.minecraft.core.component.DataComponents.LORE);
+        if (l == null || l.lines().isEmpty()) return !st.getHoverName().getString().contains("SkyBlock Menu");
+        for (net.minecraft.network.chat.Component c : l.lines()) {
+            String s = c.getString();
+            if (s.contains("Damage:") || s.contains("Ability:")) return true;
+        }
+        return false;
+    }
+
+    private static String counter(Minecraft mc, Entity stand, LootShare.Mob m, List<Entity> players) {
+        double range = LootShare.RANGE * LootShare.RANGE;
+        Set<Object> near = new HashSet<>();
+        for (Entity p : players) if (dist2(p, stand) <= range) near.add(p.getUUID());
+        boolean me = dist2(mc.player, stand) <= range;
+        Fight f = FIGHTS.get(m.id);
+        if (f != null && near.size() > 0) { // journal : qui a été compté, et qui ne l'a pas été
+            StringBuilder yes = new StringBuilder(), no = new StringBuilder();
+            for (Entity p : players) {
+                if (!near.contains(p.getUUID())) continue;
+                String how = COUNT.how(m.id, p.getUUID()), who = read(p, "getName", true) instanceof net.minecraft.network.chat.Component c ? c.getString() : "?";
+                var held = ((Player) p).getMainHandItem();
+                if (how != null) yes.append(' ').append(who).append(" (").append(how).append(')');
+                else no.append(' ').append(who).append(" (").append(held == null || held.isEmpty() ? "rien" : held.getHoverName().getString()).append(", ").append(Math.round(Math.sqrt(dist2(p, stand)))).append(" m)");
+            }
+            f.note = "COMPTEUR  " + m.name + "  " + (COUNT.count(m.id, near) + (me && m.qualified() ? 1 : 0)) + "/" + (near.size() + (me ? 1 : 0)) + "  comptés :" + yes + "  pas vus :" + no;
+        }
+        return fr.rate.core.ShareCount.label(COUNT.count(m.id, near) + (me && m.qualified() ? 1 : 0), near.size() + (me ? 1 : 0));
     }
 
     /** Capacité (clic droit) ou tir à l'arc depuis le dernier passage. */
@@ -264,17 +461,21 @@ public final class MobWatch {
     private static LootShare.Aura aura(Minecraft mc, long now) {
         if (now - auraReadAt < 1000) return aura;
         auraReadAt = now;
+        return aura = auraOf(mc.player);
+    }
+
+    private static LootShare.Aura auraOf(Entity player) {
         List<String> names = new ArrayList<>();
         StringBuilder lore = new StringBuilder();
         for (String slot : new String[]{"HEAD", "CHEST", "LEGS", "FEET"}) {
-            net.minecraft.world.item.ItemStack st = EntityScan.armor(mc.player, slot);
-            if (st == null) return aura = null;
+            net.minecraft.world.item.ItemStack st = EntityScan.armor(player, slot);
+            if (st == null) return null;
             names.add(st.getHoverName().getString());
             if (lore.length() > 0) continue;
             net.minecraft.world.item.component.ItemLore l = st.get(net.minecraft.core.component.DataComponents.LORE);
             if (l != null) for (net.minecraft.network.chat.Component c : l.lines()) lore.append(c.getString()).append(' ');
         }
-        return aura = LootShare.Aura.of(names, lore.toString());
+        return LootShare.Aura.of(names, lore.toString());
     }
 
     /** Mob accroché à ton bouchon (et non un mob qui nage simplement à côté). */

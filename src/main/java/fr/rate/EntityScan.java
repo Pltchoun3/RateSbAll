@@ -189,6 +189,19 @@ final class EntityScan {
         return out;
     }
 
+    /** Toutes les lignes du Tab, sans couleurs. */
+    static java.util.List<String> tabLines(Minecraft mc) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            Object conn = mc.getConnection();
+            if (conn == null || !(conn.getClass().getMethod("getListedOnlinePlayers").invoke(conn) instanceof java.util.Collection<?> list)) return out;
+            for (Object pi : list) if (call(call(pi, "getTabListDisplayName"), "getString") instanceof String s) out.add(fr.rate.core.Tracker.clean(s).trim());
+        } catch (Throwable ignored) {
+            // Tab illisible
+        }
+        return out;
+    }
+
     /** Île où tu es, lue dans le Tab (« Area: Hub »), ou null. */
     static String tabArea(Minecraft mc) {
         try {

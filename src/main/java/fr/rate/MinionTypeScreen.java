@@ -159,7 +159,7 @@ public class MinionTypeScreen extends BaseScreen {
         g.fill(x + 8, sy - 3, x + w - 8, sy - 2, Ui.BORDER);
         row(g, x, sy, w, Lang.t("Valeur · carburant / jour"), "§f" + Stats.fmt(res.valuePerDay()) + " §c−" + Stats.fmt(res.fuelPerDay()));
         row(g, x, sy + 10, w, Lang.t("§fNet par minion et par jour"), "≈ " + Ui.money(res.netPerDay()));
-        row(g, x, sy + 20, w, "§8bonus +" + Math.round(res.celsiusPct() + res.otherPct()) + " % · eyedrops " + (RateMod.config.minionEyedrops ? "oui" : "non"), "");
+        row(g, x, sy + 20, w, "§8bonus +" + Math.round(res.celsiusPct() + res.otherPct()) + " % · eyedrops " + (f != null && InfernoModel.usesEyedrops(f.key(), RateMod.config.minionEyedrops) ? "−" + Stats.fmt(RateMod.priceOf(InfernoModel.EYEDROPS)) + Lang.t("/j") : Lang.t("non")), "");
     }
 
     /** Minions de ce type sur l'île : tier, dernière visite, dernier relevé. */

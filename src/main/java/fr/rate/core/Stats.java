@@ -78,11 +78,14 @@ public final class Stats {
     }
 
     /** "mob:Minos Inquisitor" -> "Minos Inquisitor", "burrows" -> "Burrows". */
-    private static final Map<String, String> LABELS = Map.of("spawned", "Sea creatures", "casts", "Lancers",
-            "doubleHooks", "Double hooks", "catches", "Captures", "lootShare", "Loot share", "cocooned", "Cocooned");
+    private static final Map<String, String> LABELS = Map.ofEntries(Map.entry("spawned", "Sea creatures"), Map.entry("casts", "Lancers"),
+            Map.entry("doubleHooks", "Double hooks"), Map.entry("catches", "Captures"), Map.entry("lootShare", "Loot share"), Map.entry("cocooned", "Cocooned"),
+            Map.entry("mined", "Minerais"), Map.entry("shafts", "Mineshafts"), Map.entry("chests", "Coffres"), Map.entry("nucleus", "Nucleus"));
 
     public static String pretty(String key) {
         if (LABELS.containsKey(key)) return Lang.t(LABELS.get(key));
+        if (key.startsWith("shaft:")) return Shafts.type(key.substring(6)).name();
+        if (key.startsWith("corpse:")) return key.charAt(7) + key.substring(8).toLowerCase(Locale.ROOT);
         if (key.startsWith("tier:")) return "Tier " + key.substring(5);
         int i = key.indexOf(':');
         String s = i >= 0 ? key.substring(i + 1) : key;
@@ -204,12 +207,19 @@ public final class Stats {
         // quelques vrais noms de l'activité, pour pouvoir masquer des lignes avant même d'avoir joué
         FishingData.Location loc = FishingData.get().location(a.id);
         if (loc != null) for (int i = 0; i < Math.min(5, loc.creatures.size()); i++) s.counters.put("mob:" + loc.creatures.get(i).name, 30L - 5 * i);
+        if (Mining.GLACITE.equals(a.id)) {
+            s.counters.putAll(Map.of("mined", 184_000L, "commissions", 6L, "mineshafts", 4L, "powder:Glacite", 61_000L));
+        }
+        if (Mining.CORPSE.equals(a.id)) {
+            s.counters.putAll(Map.of("corpses", 14L, "corpse:LAPIS", 9L, "corpse:UMBER", 3L, "corpse:TUNGSTEN", 2L, "shafts", 4L,
+                    "used:Umber Key", 3L, "used:Tungsten Key", 1L, "keysSaved", 1L));
+        }
         int n = 0;
         for (String item : a.knownLoot) if (!a.treasureLoot.contains(item) && n++ < 8) s.drops.put(item, 9L - n);
         n = 0;
         for (String item : a.treasureLoot) if (n++ < 3) s.drops.put(item, 4L - n);
         if (s.drops.isEmpty()) s.drops.put("Exemple de drop", 1L);
-        s.coins = 1_800_000;
+        if (!Mining.is(a)) s.coins = 1_800_000;
         return s;
     }
 
@@ -265,8 +275,8 @@ public final class Stats {
     }
 
     private static final Map<String, String> ROW_NAMES = rowNames("g:castsPerCatch", "Lancers/SC", "g:doubleHook", "Double hook (%)", "g:lootShare", "Loot share",
-            "g:cocooned", "Cocooned", "g:baits", "Appâts utilisés", "g:profit", "Profit", "g:coins", "Pièces", "g:costs", "Coûts",
-            "g:unpriced", "Objets sans prix", "section:treasure", "Toute la partie Trésors", "g:whaleBox", "Craft Whale Box");
+            "g:cocooned", "Cocooned", "g:baits", "Appâts utilisés", "g:profit", "Profit", "g:coins", "Pièces", "g:costs", "Coûts", "g:shurikens", "Shurikens",
+            "g:unpriced", "Objets sans prix", "g:keys", "Clés", "g:keysSaved", "Clés gardées", "g:corpseProfit", "Profit par corpse", "section:treasure", "Toute la partie Trésors", "g:whaleBox", "Craft Whale Box");
 
     private static Map<String, String> rowNames(String... kv) {
         Map<String, String> m = new java.util.HashMap<>();
@@ -304,7 +314,7 @@ public final class Stats {
         if (cfg == null || key == null || cfg.hudPlaces == null || cfg.hudPlaces.isEmpty()) return null;
         RateConfig.HudPlace p = cfg.hudPlaces.get(hideKey(a, key));
         if (p == null || p.part == null || !RateConfig.HUD_PARTS.contains(p.part)) return null;
-        RateConfig.HudPart part = cfg.hudParts.get(p.part);
+        RateConfig.HudPart part = cfg.hudPart(p.part);
         return part != null && !part.enabled ? null : p;
     }
 
@@ -435,6 +445,7 @@ public final class Stats {
         return switch (g) {
             case "fishing" -> Lang.t("Pêche");
             case "slayer" -> "Slayers";
+            case "mining" -> Lang.t("Minage");
             case "diana" -> "Diana";
             default -> g;
         };
@@ -494,23 +505,32 @@ public final class Stats {
         RateConfig hc = prices.config();
         Rows general = new Rows(hc, a);
         for (String k : a.hudKeys) {
-            general.add("g:" + k, "§e" + pretty(k) + ":" + COL + "§f" + s.get(k) + COL + "§7(" + fmt(perHour(s, k)) + "/h)");
+            general.add("g:" + k, "§e" + pretty(k) + ":" + COL + "§f" + (s.get(k) >= 100_000 ? fmt(s.get(k)) : String.valueOf(s.get(k))) + COL + "§7(" + fmt(perHour(s, k)) + "/h)");
         }
         if ("fishing".equals(a.group)) fishingRows(s).forEach(general::add);
+        boolean mining = Mining.is(a);
+        if (mining) {
+            for (Map.Entry<String, Long> e : Mining.powder(s).entrySet()) {
+                general.add("g:powder" + e.getKey(), "§2" + e.getKey() + " Powder:" + COL + "§f" + fmt(e.getValue()) + COL + "§7(" + fmt(e.getValue() / s.hours()) + "/h)");
+            }
+        }
         if (showProfit) {
             Costs.Breakdown cost = Costs.of(s, prices.config(), prices);
             double profit = s.coins + prices.value(drops) + BaitCraft.bonus(drops, prices) - cost.total();
             int unpriced = prices.unpricedCount(drops);
             general.add("g:profit", "§aProfit:" + COL + "§f" + fmt(profit) + COL + "§7(" + fmt(profit / s.hours()) + "/h)");
             if (s.coins > 0) general.add("g:coins", Lang.t("§6Pièces:") + COL + "§f" + fmt(s.coins));
-            if (cost.total() > 0) general.add("g:costs", Lang.t("§cCoûts:") + COL + "§f-" + fmt(cost.total()) + COL + ("fishing".equals(a.group) ? Lang.t("§8(appâts)") : Lang.t("§8(quêtes…)")));
+            if (cost.total() > 0) general.add("g:costs", Lang.t("§cCoûts:") + COL + "§f-" + fmt(cost.total()) + COL + (Mining.CORPSE.equals(a.id) ? Lang.t("§8(clés)") : mining ? "§8(scraps)" : "fishing".equals(a.group) && cost.shurikens() == 0 ? Lang.t("§8(appâts)") : Lang.t("§8(tout)")));
+            if (cost.shurikens() > 0) general.add("g:shurikens", "§bShurikens:" + COL + "§f" + cost.shurikens() + COL + "§7(-" + fmt(cost.shurikenCost()) + ")");
             if (unpriced > 0) general.add("g:unpriced", "§8" + unpriced + Lang.t(" objet(s) sans prix"));
             if (!prices.loaded()) general.add(null, Lang.t("§8prix en chargement…"));
         }
         cols.add(general.column("§6§l" + a.name + (scopeLabel.isEmpty() ? "" : " §8" + scopeLabel) + RIGHT + "§l" + duration(s.activeMs), "general"));
 
         // ---- Détail par type (clés "mob:..." pour Diana, "boss:..." pour les slayers)
-        if (showMobs) {
+        if (showMobs && mining) {
+            if (Mining.CORPSE.equals(a.id)) cols.add(corpses(hc, a, s, prices));
+        } else if (showMobs) {
             java.util.Set<String> rare = new java.util.HashSet<>();
             for (RateConfig.Ratio r : a.ratios) rare.add(r.num);
             List<Map.Entry<String, Long>> sub = new ArrayList<>();
@@ -523,6 +543,7 @@ public final class Stats {
             long base = s.get(a.rateBase);
             for (Map.Entry<String, Long> e : sub) {
                 String color = mobColor(e.getKey(), rare.contains(e.getKey()) ? "§d" : "§f");
+                color += bold(a, e.getKey());
                 lines.add(e.getKey(), listStyle ? "§7- §f" + e.getValue() + "x " + color + pretty(e.getKey()) + COL + "§8" + pct(e.getValue(), base)
                         : color + pretty(e.getKey()) + ":" + COL + "§f" + e.getValue() + COL + "§7(" + pct(e.getValue(), base) + ")");
             }
@@ -563,10 +584,36 @@ public final class Stats {
                 lines.add("section:treasure", Lang.t("§6§lTrésors"));
                 lootLines(lines, a, s, prices, treasure, maxItems, sort, treasureOffset);
             }
-            cols.add(lines.column(Lang.t("§b§lLoot des mobs"), "loot"));
+            cols.add(lines.column(Lang.t(mining ? Lang.t("§b§lButin") : Lang.t("§b§lLoot des mobs")), "loot"));
         }
         arrange(cols, hc, a);
         return cols;
+    }
+
+    private static final Map<String, String> CORPSE_COLOR = Map.of("LAPIS", "§9", "UMBER", "§6", "TUNGSTEN", "§7", "VANGUARD", "§f");
+
+    /** Colonne des corpses : nombre par type, clés dépensées, valeur du loot et profit par corpse. */
+    private static Column corpses(RateConfig hc, RateConfig.Activity a, Session s, Prices prices) {
+        Rows r = new Rows(hc, a);
+        long all = s.get("corpses");
+        for (String c : Mining.CORPSES) {
+            long n = s.get("corpse:" + c);
+            if (n == 0 && all > 0) continue;
+            r.add("corpse:" + c, CORPSE_COLOR.get(c) + bold(a, "corpse:" + c) + pretty("corpse:" + c) + ":" + COL + "§f" + n + COL + "§7(" + pct(n, all) + ")");
+        }
+        double[] keys = Mining.keys(s, prices);
+        double loot = prices.value(s.drops);
+        r.add("g:keys", Lang.t("§cClés:") + COL + "§f" + (long) keys[0] + COL + "§7(-" + fmt(keys[1]) + ")");
+        if (s.get("keysSaved") > 0) r.add("g:keysSaved", Lang.t("§aClés gardées:") + COL + "§f" + s.get("keysSaved"));
+        if (all > 0) r.add("g:corpseProfit", Lang.t("§aPar corpse:") + COL + "§f" + fmt((loot - keys[1]) / all));
+        List<Map.Entry<String, Long>> shafts = new ArrayList<>();
+        for (Map.Entry<String, Long> e : s.counters.entrySet()) if (e.getKey().startsWith("shaft:")) shafts.add(e);
+        shafts.sort((x, y) -> Long.compare(y.getValue(), x.getValue()));
+        for (int k = 0; k < Math.min(4, shafts.size()); k++) {
+            Shafts.Type t = Shafts.type(shafts.get(k).getKey().substring(6));
+            r.add(shafts.get(k).getKey(), t.color() + t.name() + ":" + COL + "§f" + shafts.get(k).getValue());
+        }
+        return r.column("§e§lTypes", "mobs");
     }
 
     /**
@@ -609,8 +656,15 @@ public final class Stats {
         if (from > 0) lines.add(null, "§8▲ " + from + Lang.t(" de plus"));
         int n = 0;
         for (Map.Entry<String, Long> d : list.subList(from, list.size())) {
-            if (n++ >= max) {
-                lines.add(null, "§8▼ " + (list.size() - from - max) + Lang.t(" de plus"));
+            if (n++ >= max) { // hors de la liste, mais tout juste reçu : affiché quand même quelques secondes
+                int extra = 0;
+                for (Map.Entry<String, Long> o : list.subList(from + max, list.size())) {
+                    if (extra >= 3 || bold(a, "loot:" + o.getKey()).isEmpty()) continue;
+                    lines.add("loot:" + o.getKey(), lootLine(a, s, prices, o.getKey(), o.getValue()));
+                    extra++;
+                }
+                int more = list.size() - from - max - extra;
+                if (more > 0) lines.add(null, "§8▼ " + more + Lang.t(" de plus"));
                 break;
             }
             lines.add("loot:" + d.getKey(), lootLine(a, s, prices, d.getKey(), d.getValue()));
@@ -618,12 +672,22 @@ public final class Stats {
         if (list.isEmpty()) lines.add(null, "§7—");
     }
 
+    /** Drops et mobs tout récents, mis en gras. */
+    public static final Fresh FRESH = new Fresh();
+
+    private static String bold(RateConfig.Activity a, String key) {
+        return FRESH.is(a.id, key, System.currentTimeMillis()) ? "§l" : "";
+    }
+
     private static String lootLine(RateConfig.Activity a, Session s, Prices prices, String item, long c) {
         String shown = item.length() > 20 ? item.substring(0, 19) + "…" : item;
-        String color = prices.rarityCode(item);
+        String color = prices.rarityCode(item) + bold(a, "loot:" + item);
         Prices.Quote q = prices.quote(item);
         if (listStyle) { // « - 82x Glistening Scale  12M »
             return "§7- §f" + c + "x " + color + shown + (q.known() ? COL + "§6" + fmt(q.price() * c) : "");
+        }
+        if (Mining.is(a)) { // un % n'a pas de sens ici : le rythme par heure
+            return color + shown + COL + "§fx" + (c >= 100_000 ? fmt(c) : String.valueOf(c)) + COL + "§7" + fmt(s.drops.getOrDefault(item, c) / s.hours()) + "/h" + (q.known() ? COL + "§a" + fmt(q.price() * c) : "");
         }
         return color + shown + COL + "§fx" + c + COL + "§7" + pct(s.drops.getOrDefault(item, c), s.get(a.sourceOf(item))) + (q.known() ? COL + "§a" + fmt(q.price() * c) : "");
     }

@@ -52,7 +52,7 @@ public class HardResetScreen extends BaseScreen {
     }
 
     static String groupName(String group) {
-        return "fishing".equals(group) ? Lang.t("toute la pêche") : Lang.t("tous les slayers");
+        return "fishing".equals(group) ? Lang.t("toute la pêche") : "mining".equals(group) ? Lang.t("tout le minage") : Lang.t("tous les slayers");
     }
 
     static String dayLabel(LocalDate d) {
@@ -61,7 +61,7 @@ public class HardResetScreen extends BaseScreen {
 
     /** Toute une section : Slayer (6 boss) ou Pêche (12 lieux). */
     static HardResetScreen group(Screen parent, String group) {
-        String name = "fishing".equals(group) ? Lang.t("Pêche") : "Slayer";
+        String name = "fishing".equals(group) ? Lang.t("Pêche") : "mining".equals(group) ? Lang.t("Minage") : "Slayer";
         return new HardResetScreen(parent, List.of(new Choice(name,
                 new Reset.Scope(name + " (" + groupName(group) + ")", ids(HubScreen.group(group)), null, 0))));
     }
@@ -108,7 +108,7 @@ public class HardResetScreen extends BaseScreen {
         if (state == 0) {
             p = Reset.preview(sc, RateMod.history, RateMod.tracker, RateMod.config, java.time.ZoneId.systemDefault());
             if (sc.full()) {
-                lines.add(Lang.t("§fSera effacé : §7toutes les sessions (Diana, slayers, pêche),"));
+                lines.add(Lang.t("§fSera effacé : §7toutes les sessions (Diana, slayers, pêche, minage),"));
                 lines.add(Lang.t("§7les sessions en cours, le loot, les graphiques, le calendrier"));
                 lines.add(Lang.t("§7et le suivi des dyes (kills depuis le dernier drop, dyes obtenus)."));
                 lines.add("");

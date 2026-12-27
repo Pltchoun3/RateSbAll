@@ -265,6 +265,8 @@ final class MinionMenuHud {
             double fuelDay = calc != null ? calc.fuelPerDay() : measured.fuelPerDay();
             if (!fuelUnknown && fuelDay > 0) {
                 out.add(sub(Stats.fmt(net + fuelDay) + Lang.t(" d'objets − ") + Stats.fmt(fuelDay) + Lang.t(" de carburant"), null));
+                double eye = f != null && InfernoModel.usesEyedrops(f.key(), RateMod.config.minionEyedrops) ? RateMod.priceOf(InfernoModel.EYEDROPS) : 0;
+                if (eye > 0) out.add(sub(Lang.t("dont Capsaicin Eyedrops"), "−" + Stats.fmt(eye)));
                 out.add(of(Kind.GAP));
             }
         } else {

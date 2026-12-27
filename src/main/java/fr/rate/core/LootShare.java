@@ -455,7 +455,7 @@ public final class LootShare {
             return m.find() ? Double.parseDouble(m.group(1).replace(",", "")) : or;
         }
 
-        double perSecond(double maxHp) {
+        public double perSecond(double maxHp) {
             return Math.min(max, base + pct * maxHp);
         }
     }

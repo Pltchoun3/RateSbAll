@@ -27,7 +27,9 @@ public class DyeScreen extends BaseScreen {
     private static final int LIST_W = 132;
     private static int dyeIndex = 0;
 
-    private EditBox mfBox;
+    private static int scroll, sourceIndex;
+
+    private EditBox mfBox, countBox;
 
     public DyeScreen(Screen parent) {
         super("Rate — dyes", parent);
@@ -75,6 +77,49 @@ public class DyeScreen extends BaseScreen {
             }
         });
         addRenderableWidget(mfBox);
+        countBox = new EditBox(font, rightX() + 40, topY() + 47, 60, 10, Component.literal("count"));
+        countBox.setBordered(false);
+        countBox.setMaxLength(12);
+        countBox.setResponder(text -> {
+            if (dye().count() != DyeCalc.Count.MANUAL || !countBox.isFocused()) return;
+            String key = dye().sources().get(Math.min(sourceIndex, dye().sources().size() - 1)).counterKey(), t = text.replaceAll("[^0-9]", "");
+            if (t.isEmpty()) cfg().dyeCounts.remove(key);
+            else cfg().dyeCounts.put(key, Long.parseLong(t));
+        });
+        addRenderableWidget(countBox);
+        pick(dyeIndex);
+    }
+
+    private void pick(int i) {
+        dyeIndex = i;
+        source(0);
+    }
+
+    /** Source dont on entre le nombre à la main. */
+    private void source(int i) {
+        sourceIndex = i;
+        long n = cfg().dyeCounts.getOrDefault(dye().sources().get(Math.min(i, dye().sources().size() - 1)).counterKey(), 0L);
+        countBox.setFocused(false);
+        countBox.setValue(n > 0 ? String.valueOf(n) : "");
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX < rightX() - 8) {
+            scroll = Math.max(0, scroll + (scrollY > 0 ? -2 : 2));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** D'où vient le nombre d'essais, en une ligne. */
+    private static String how(DyeCalc.Dye d) {
+        return switch (d.count()) {
+            case TRACKER -> Lang.t("Compté par tes trackers");
+            case BESTIARY -> Lang.t("Ouvre la page du Bestiary pour lire tes kills");
+            case CHAT -> d.name().equals("Brass Dye") ? Lang.t("Visites lues dans le menu des visiteurs et le Logbook") : Lang.t("Compté dans le chat, à partir de cette version");
+            case MANUAL -> "";
+        };
     }
 
     private List<Session> sessions(String activity) {
@@ -92,8 +137,13 @@ public class DyeScreen extends BaseScreen {
 
         // ---- liste des dyes
         Ui.card(g, x, y, LIST_W, h);
-        int ly = y + 4;
-        for (int i = 0; i < DYES.size(); i++) {
+        int ly = y + 4, visible = Math.max(1, (h - 6) / 24);
+        scroll = Math.max(0, Math.min(scroll, DYES.size() - visible));
+        if (DYES.size() > visible) {
+            int track = h - 8, thumb = Math.max(12, track * visible / DYES.size());
+            Ui.round(g, x + LIST_W - 3, y + 4 + (track - thumb) * scroll / (DYES.size() - visible), 2, thumb, Ui.BORDER_HOVER);
+        }
+        for (int i = scroll; i < DYES.size() && i < scroll + visible; i++) {
             final int idx = i;
             DyeCalc.Dye d = DYES.get(i);
             boolean sel = i == dyeIndex;
@@ -107,12 +157,12 @@ public class DyeScreen extends BaseScreen {
             ItemIcons.draw(g, d.name(), d.color(), x + 7, ly + 3);
             g.text(font, Ui.ellipsis(font, d.name().replace(" Dye", ""), LIST_W - 56), x + 27, ly + 3, sel ? Ui.ACCENT : Ui.TEXT, false);
             RateConfig.Activity da = cfg().activity(d.activity());
-            String sub = da != null ? da.name : "fishing".equals(d.activity()) ? "Fishing" : d.activity();
+            String sub = da != null ? da.name : "fishing".equals(d.activity()) ? "Fishing" : "mining".equals(d.activity()) ? "Mining" : d.unitText();
             g.text(font, sub, x + 27, ly + 12, Ui.FAINT, false);
             int vb = cfg().vincentBoost(d.name(), year);
             if (vb > 1) Ui.right(g, font, "§a×" + vb, x + LIST_W - 7, ly + 3, Ui.GOOD);
             if (cfg().dyeHudList.contains(d.name())) Ui.right(g, font, "§8HUD", x + LIST_W - 7, ly + 12, Ui.FAINT);
-            ui.area(x + 2, ly, LIST_W - 4, 22, () -> dyeIndex = idx);
+            ui.area(x + 2, ly, LIST_W - 4, 22, () -> pick(idx));
             ly += 24;
         }
 
@@ -123,7 +173,16 @@ public class DyeScreen extends BaseScreen {
         int sh = 96;
         Ui.card(g, rx, y, rw, sh);
         g.text(font, d.name(), rx + 8, y + 6, 0xFF000000 | readable(d.color()), false);
-        g.text(font, Lang.t("Taux de base : wiki Hypixel SkyBlock"), rx + 8 + font.width(d.name()) + 8, y + 6, Ui.FAINT, false);
+        g.text(font, Ui.ellipsis(font, Lang.t("Taux de base : wiki Hypixel SkyBlock"), rw - 140 - font.width(d.name())), rx + 8 + font.width(d.name()) + 8, y + 6, Ui.FAINT, false);
+
+        String own = "×" + cfg().dyeOwned.getOrDefault(d.name(), 0L);
+        int ox = rx + rw - 72;
+        Ui.right(g, font, Lang.t("Obtenue"), ox - 5, y + 6, Ui.MUTED);
+        ui.icon(ox, y + 2, "−", () -> {
+            if (cfg().dyeOwned.getOrDefault(d.name(), 0L) > 0) cfg().dyeOwned.merge(d.name(), -1L, Long::sum);
+        });
+        g.text(font, own, ox + 32 - font.width(own) / 2, y + 6, Ui.TEXT, false);
+        ui.icon(ox + 48, y + 2, "+", () -> cfg().dyeOwned.merge(d.name(), 1L, Long::sum));
 
         int r1 = y + 21;
         g.text(font, "MF", rx + 8, r1 + 4, Ui.MUTED, false);
@@ -143,13 +202,21 @@ public class DyeScreen extends BaseScreen {
         ui.segmented(vx + font.width("Vincent") + 6, r1, 84, new String[]{"×1", "×2", "×3"}, curV - 1, i -> setVincent(d, year, i + 1));
 
         int r2 = r1 + 22;
+        boolean manual = d.count() == DyeCalc.Count.MANUAL;
         if (d.exclusiveSources()) {
             g.text(font, "Tier", rx + 8, r2 + 4, Ui.MUTED, false);
             String[] tiers = d.sources().stream().map(s -> s.label().replace("Tier ", "")).toArray(String[]::new);
             ui.segmented(rx + 34, r2, 22 * tiers.length, tiers, cfg().dyeTierIndex(d.name(), tiers.length),
                     i -> cfg().dyeTier.put(d.name(), i));
         } else {
-            g.text(font, Lang.t("Tous les mobs Diana, selon ta répartition de kills"), rx + 8, r2 + 4, Ui.FAINT, false);
+            g.text(font, manual ? "" : how(d), rx + 8, r2 + 4, Ui.FAINT, false);
+        }
+        countBox.visible = manual;
+        if (manual) { // rien dans le jeu ne le donne : le joueur entre son nombre
+            Ui.field(g, rx + 34, r2, 72, 16, countBox.isFocused());
+            g.text(font, "×", rx + 8, r2 + 4, Ui.MUTED, false);
+            String src = d.sources().get(Math.min(sourceIndex, d.sources().size() - 1)).label();
+            g.text(font, Ui.ellipsis(font, src + " §8" + (d.name().equals("Wild Strawberry Dye") ? Lang.t("compté tout seul, modifiable") : Lang.t("à entrer toi-même")), rw - 118 - 120), rx + 112, r2 + 4, Ui.FAINT, false);
         }
         boolean inHud = cfg().dyeHudList.contains(d.name());
         ui.toggle(rx + rw - 118, r2, 110, Lang.t("Dans le HUD"), inHud, () -> {
@@ -167,14 +234,14 @@ public class DyeScreen extends BaseScreen {
 
         // ---- calcul
         double mf = cfg().dyeMf >= 0 ? cfg().dyeMf : autoMf();
-        double mult = DyeCalc.multiplier(mf, cfg().dyeLooting, cfg().dyeBonusPct(), curV);
+        double mult = DyeCalc.multiplier(d, mf, cfg().dyeLooting, cfg().dyeBonusPct(), curV);
         List<DyeCalc.Source> sources = DyeTracking.sources(d, cfg());
         Session totals = Stats.total(sessions(d.activity()), d.activity());
         fr.rate.core.RngMeter.State meter = cfg().rngMeters.get(d.activity());
         double rngMult = fr.rate.core.RngMeter.multiplier(meter, d.name());
-        DyeCalc.Result r = DyeCalc.compute(sources, totals, mult * rngMult);
-        RateConfig.Activity act = cfg().activity(d.activity());
-        String unit = act != null ? act.rateBase : "fishing".equals(d.activity()) ? "SC" : "kills";
+        DyeCalc.Result r = DyeCalc.compute(sources, totals, RateMod.killsFor(d.activity()), mult * rngMult);
+        String unit = d.unitText();
+        boolean tracked = d.count() == DyeCalc.Count.TRACKER;
 
         // ---- résultat
         int ry = y + sh + 6, rh = 62;
@@ -223,21 +290,25 @@ public class DyeScreen extends BaseScreen {
         g.text(font, "Source", c1, dy + 6, Ui.FAINT, false);
         g.text(font, "Base", c2, dy + 6, Ui.FAINT, false);
         g.text(font, Lang.t("Avec bonus"), c3, dy + 6, Ui.FAINT, false);
-        g.text(font, "Kills", c4, dy + 6, Ui.FAINT, false);
-        Ui.right(g, font, "Kills/h", c5, dy + 6, Ui.FAINT);
+        g.text(font, unit, c4, dy + 6, Ui.FAINT, false);
+        Ui.right(g, font, tracked ? "/h" : "", c5, dy + 6, Ui.FAINT);
         g.fill(rx + 6, dy + 16, rx + rw - 6, dy + 17, Ui.BORDER);
-        int ty = dy + 20;
+        int ty = dy + 20, li = 0;
         for (DyeCalc.Line l : r.lines()) {
             if (ty > dy + dh - 10) break;
-            g.text(font, l.source().label(), c1, ty, Ui.TEXT, false);
+            final int si = li++;
+            if (manual) ui.area(rx + 4, ty - 1, rw - 8, 10, () -> source(si));
+            g.text(font, l.source().label(), c1, ty, manual && si == sourceIndex ? Ui.ACCENT : Ui.TEXT, false);
             g.text(font, "1/" + Stats.fmt(l.source().oneIn()), c2, ty, Ui.FAINT, false);
             g.text(font, "1/" + Stats.fmt(1 / l.chance()), c3, ty, Ui.PINK, false);
             g.text(font, String.valueOf(l.kills()), c4, ty, Ui.TEXT, false);
-            Ui.right(g, font, Stats.fmt(l.killsPerHour()), c5, ty, Ui.MUTED);
+            if (tracked) Ui.right(g, font, Stats.fmt(l.killsPerHour()), c5, ty, Ui.MUTED);
             ty += 10;
         }
-        if (r.dyesPerHour() <= 0) {
-            g.text(font, Lang.t("Pas encore de kills enregistrés : joue une session ou importe tes logs."), c1, ty + 2, Ui.FAINT, false);
+        if (manual && ty < dy + dh - 12) {
+            g.text(font, Lang.t("Clique sur une ligne pour entrer son nombre."), c1, ty + 2, Ui.FAINT, false);
+        } else if (tracked && r.dyesPerHour() <= 0 && ty < dy + dh - 12) {
+            g.text(font, Lang.t("Rien de compté pour l'instant : joue une session ou importe tes logs."), c1, ty + 2, Ui.FAINT, false);
         }
     }
 

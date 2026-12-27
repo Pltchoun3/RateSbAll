@@ -1,0 +1,183 @@
+package fr.rate;
+
+import fr.rate.core.Project;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Repères dessinés par-dessus le jeu : une boîte de couleur autour de l'endroit, et la distance. Un repère marque un endroit
+ * (liste publique, position envoyée par la party, corpse que tu as vu), jamais une entité cachée derrière un mur.
+ */
+public final class Waypoints {
+    private Waypoints() {}
+
+    enum Kind { SPOT, FOUND, PARTY }
+
+    static final class Point {
+        final Kind kind;
+        final double x, y, z;
+        String label;
+        int color;
+        /** Type de corpse, ou null. */
+        String corpse;
+        /** Fin d'affichage, 0 = jusqu'au changement de monde. */
+        long until;
+
+        Point(Kind kind, double x, double y, double z, String label, int color, String corpse, long until) {
+            this.kind = kind;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.label = label;
+            this.color = color;
+            this.corpse = corpse;
+            this.until = until;
+        }
+
+        double distance(double ox, double oy, double oz) {
+            return Math.sqrt((x - ox) * (x - ox) + (y - oy) * (y - oy) + (z - oz) * (z - oz));
+        }
+    }
+
+    static final List<Point> POINTS = new CopyOnWriteArrayList<>();
+
+    static Point near(Kind kind, double x, double y, double z, double range) {
+        Point best = null;
+        for (Point p : POINTS) {
+            if (kind != null && p.kind != kind || p.distance(x, y, z) > range) continue;
+            if (best == null || p.distance(x, y, z) < best.distance(x, y, z)) best = p;
+        }
+        return best;
+    }
+
+    static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (POINTS.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        long now = System.currentTimeMillis();
+        POINTS.removeIf(p -> p.until > 0 && now > p.until);
+        int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
+        View view = view(mc, w, h);
+        // les plus loin d'abord : le plus proche est par-dessus
+        List<Point> order = new ArrayList<>(POINTS);
+        order.sort(java.util.Comparator.comparingDouble(p -> -p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ())));
+        for (Point p : order) if (p.kind != Kind.FOUND || RateMod.config.corpseFound) draw(g, mc.font, view, w, h, p, p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+    }
+
+    /** Ce que voit la caméra : profondeur d'un point (négative = derrière), et sa place à l'écran. */
+    interface View {
+        double depth(double[] p);
+
+        double[] at(double[] p);
+    }
+
+    private static final int[][] EDGES = {{0, 1}, {1, 3}, {3, 2}, {2, 0}, {4, 5}, {5, 7}, {7, 6}, {6, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+
+    static void draw(GuiGraphicsExtractor g, Font font, View view, int w, int h, Point p, double distance) {
+        double grow = Math.max(1, Math.min(3, distance / 25)); // de loin, la boîte grossit pour rester visible
+        double half = 0.6 * grow, top = 2.1 * grow, cx = p.x + 0.5, cz = p.z + 0.5;
+        double floor = p.kind == Kind.SPOT ? p.y - 1 : p.y; // la liste publique donne le bloc au-dessus du sol
+        double[][] corner = new double[8][];
+        boolean front = true;
+        for (int i = 0; i < 8; i++) {
+            corner[i] = new double[]{cx + ((i & 1) == 0 ? -half : half), floor + (i < 4 ? 0 : top), cz + ((i & 2) == 0 ? -half : half)};
+            front &= view.depth(corner[i]) > Project.NEAR;
+        }
+        int rgb = p.color & 0xFFFFFF;
+        double minX = Double.MAX_VALUE, maxX = -minX, maxY = -minX;
+        if (front) {
+            double[][] flat = new double[8][];
+            double minY = Double.MAX_VALUE;
+            for (int i = 0; i < 8; i++) {
+                flat[i] = view.at(corner[i]);
+                minX = Math.min(minX, flat[i][0]);
+                maxX = Math.max(maxX, flat[i][0]);
+                minY = Math.min(minY, flat[i][1]);
+                maxY = Math.max(maxY, flat[i][1]);
+            }
+            if (maxX < 0 || minX > w || maxY < 0 || minY > h) return;
+            for (int y = (int) Math.max(0, Math.floor(minY)); y < Math.min(h, Math.ceil(maxY)); y++) {
+                double[] row = Project.row(flat, y + 0.5);
+                if (row != null) g.fill((int) Math.round(Math.max(0, row[0])), y, (int) Math.round(Math.min(w, row[1])), y + 1, 0x50000000 | rgb);
+            }
+        }
+        for (int pass = 0; pass < 2; pass++) for (int[] e : EDGES) {
+            double[][] seg = Project.front(corner[e[0]], corner[e[1]], view.depth(corner[e[0]]), view.depth(corner[e[1]]));
+            if (seg == null) continue;
+            double[] line = Project.clip(view.at(seg[0]), view.at(seg[1]), w, h);
+            if (line != null) line(g, line, pass == 0 ? 2 : 1, pass == 0 ? 0xA0000000 : 0xFF000000 | rgb);
+        }
+        if (!front) return; // tu es dedans : pas de texte
+        String text = (p.kind == Kind.SPOT ? "" : p.label + " ") + "§f" + Math.round(distance) + "m";
+        int tw = font.width(text), tx = (int) Math.round((minX + maxX) / 2) - tw / 2, ty = (int) Math.round(maxY) + 4;
+        if (ty > h - 10) return;
+        g.fill(tx - 2, ty - 1, tx + tw + 2, ty + 9, 0x70000000);
+        g.text(font, text, tx, ty, 0xFF000000 | rgb, true);
+    }
+
+    /** Un trait entre deux points de l'écran. @param half demi-épaisseur, en demi-pixels de l'interface */
+    private static void line(GuiGraphicsExtractor g, double[] l, int half, int argb) {
+        double dx = l[2] - l[0], dy = l[3] - l[1];
+        g.pose().pushMatrix();
+        g.pose().translate((float) l[0], (float) l[1]);
+        g.pose().rotate((float) Math.atan2(dy, dx));
+        g.pose().scale(0.5f, 0.5f);
+        g.fill(-half, -half, (int) Math.round(Math.hypot(dx, dy) * 2) + half, half, argb);
+        g.pose().popMatrix();
+    }
+
+    private static Method vanilla;
+    private static boolean searched;
+
+    /** La caméra de cette image. */
+    private static View view(Minecraft mc, int w, int h) {
+        Object cam = Sight.cameraObject(mc);
+        Vec3 pos = Sight.position(cam), eye = pos == null ? mc.player.getEyePosition() : pos;
+        double yaw = angle(cam, "yRot", angle(mc.player, "getYRot", 0)), pitch = angle(cam, "xRot", angle(mc.player, "getXRot", 0));
+        double fov = MobWatch.read(MobWatch.read(mc.options, "fov", true), "get", true) instanceof Number n ? n.doubleValue() : 70;
+        // Minecraft a son propre calcul (barre de localisation) : il suit le sprint et le zoom
+        Object renderer = MobWatch.read(mc, "gameRenderer", false);
+        if (!searched && renderer != null) {
+            searched = true;
+            for (Object o : new Object[]{renderer, cam}) {
+                if (o != null) for (Method m : o.getClass().getMethods()) {
+                    if (m.getName().equals("projectPointToScreen") && m.getParameterCount() == 1 && m.getParameterTypes()[0] == Vec3.class && m.getReturnType() == Vec3.class) vanilla = m;
+                }
+            }
+        }
+        Object on = vanilla == null ? null : vanilla.getDeclaringClass().isInstance(renderer) ? renderer : cam;
+        return view(eye.x, eye.y, eye.z, yaw, pitch, fov, w, h, on);
+    }
+
+    /** @param on objet qui porte le calcul de Minecraft, ou null pour le nôtre */
+    static View view(double ex, double ey, double ez, double yaw, double pitch, double fov, int w, int h, Object on) {
+        return new View() {
+            public double depth(double[] p) {
+                return Project.depth(p[0] - ex, p[1] - ey, p[2] - ez, yaw, pitch);
+            }
+
+            public double[] at(double[] p) {
+                double[] o = null;
+                if (on != null && vanilla != null) {
+                    try {
+                        if (vanilla.invoke(on, new Vec3(p[0], p[1], p[2])) instanceof Vec3 v && Double.isFinite(v.x) && Double.isFinite(v.y)) o = new double[]{v.x, v.y};
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        vanilla = null;
+                    }
+                }
+                if (o == null) o = Project.point(p[0] - ex, p[1] - ey, p[2] - ez, yaw, pitch, fov, (double) w / Math.max(1, h));
+                return o == null ? new double[]{-1e6, -1e6} : new double[]{(o[0] + 1) / 2 * w, (1 - o[1]) / 2 * h};
+            }
+        };
+    }
+
+    private static double angle(Object cam, String name, double or) {
+        return cam != null && MobWatch.read(cam, name, true) instanceof Number n ? n.doubleValue() : or;
+    }
+}

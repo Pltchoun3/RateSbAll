@@ -3971,5 +3971,842 @@
 "model": "minecraft:player_head",
 "texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTIzMjE2NiwKICAicHJvZmlsZUlkIiA6ICI4YmM3MjdlYThjZjA0YWUzYTI4MDVhY2YzNjRjMmQyNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJub3RpbnZlbnRpdmUiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMWJmYzg1OTYwZjRmZGI1N2JiZmEwMGM1YmE3NmMyMWJhYjFiOWY0ZmI3NDQ2NzNlNWI1ZTM4YjRmM2ExYThhOCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
 "signature": "ObbdnTJQRen5ePDm+lvLP4R2UVOq8DI0QAs9X/yUvkVQJpvnnhjLQpMEUhYKlbJjLXAzshOqI7neZ+gBpws5KrkL9QYo0ZNQwnIbNZ4kl7BX3mlIqDj+1kEdxHibSYVsOZYwbG8pufGeHJh7lVFTKyXT0fTDFnbN6IwUuQQ2Z2XBCYJ0I/vUpt4v3a/x47czKUPgywX+ewsXAPfwwmiqpbg8Zieokj4h5cTUfSzY6854s/NBbUlg1yepPB5C1IEaGS1FRfWOn7wv4l99sq3gNZm/YQtbFFuinwF9BwxRhXikKuxa5XSUjba4MTXE27CWBvuAKNftK0AC530dZUVGpvip+HNW1ohmqOVoRtyDHCOoNk4o9BwVBBybfaDULIJj6WJtmPkL8Pgqongx0fwd4c4XH4SrO/eT+O0KL14rs3GY0m31DnLx9Ir7NJszYL61zF8j+z3wX9K0/s+5PGmIeR4XryVKxA0W99+lZmljAWThd9i39ymROJvZlzOdoRmlNkbOJySDuRdku62uZM9ipTReHdd1Ca4SIp6fV9MkyxEAQdr425ewiXPRjmQ9D8U39B58eANtV1AfG6XvI2bkyBoWnzMz9dvbnzzQCFuhfyi6qsUQnk7askbgmK2CYOCgJQ8b5xEXhGtEme5a3l3lN6b54PkFEQ8AwqBMOOcoBVU="
+},
+"Archfiend Dye": {
+"id": "DYE_ARCHFIEND",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MDkwMjQzNSwKICAicHJvZmlsZUlkIiA6ICJhZTg3MzEyNjBmMzY0ZWE2YjU3YTRkYjI5Mjk1YTA1OCIsCiAgInByb2ZpbGVOYW1lIiA6ICJGdW50aW1lX0ZveHlfMTkiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMThkOWFlNmZiODAzNzdiMjJlMTI1OTJlOTVjZjkxNGI4OGY0OTEzMDYwMzVjNGZiY2ZhMjg2ZmI5ZDM2ZTIxZSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Bejeweled Handle": {
+"id": "BEJEWELED_HANDLE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/bejeweled_handle",
+"glint": true
+},
+"Biofuel": {
+"id": "BIOFUEL",
+"item": "minecraft:dye",
+"damage": 2,
+"model": "hypixel_skyblock:item/uncategorized/biofuel",
+"glint": true
+},
+"Blue Goblin Egg": {
+"id": "GOBLIN_EGG_BLUE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/mining_3/goblins/eggs/blue_goblin_egg"
+},
+"Brass Dye": {
+"id": "DYE_COPPER",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTAyNjg1NCwKICAicHJvZmlsZUlkIiA6ICJlZmI1ZWQ2YjVjOTU0ODBlYWFmMjAyZDIxOWVmNjBjNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNaWtlSHdhazAwMSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9jYmFiOWI5NTk4YzQ0YjU1ZGIyOWQxOWEyMjgzMmVhNWQ3ZTAxYWU5MjJiYjNjNjVlYjhkNTIxMDgzNGI4NDY5IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Celadon Dye": {
+"id": "DYE_CELADON",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MDk4MjkzMSwKICAicHJvZmlsZUlkIiA6ICI2ZDcwZjM0OGFjODA0MWM5YjY4ZDA4MWUwMTUyNzVjNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJ0ZXN0YWx0MSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9kYjQ5MGYzNmZiYmU0MDYzZjQ2MTI2YjdlNGYzYWM5ZWI3OTNmYWNiOGY2OTMwMzFmNTMwMmE4NGJmZDE1ODExIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Cobblestone": {
+"id": "COBBLESTONE",
+"item": "minecraft:cobblestone",
+"damage": 0,
+"model": "minecraft:cobblestone"
+},
+"Concentrated Stone": {
+"id": "CONCENTRATED_STONE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/concentrated_stone"
+},
+"Copper Ingot": {
+"id": "COPPER_INGOT",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "minecraft:copper_ingot"
+},
+"Cyclamen Dye": {
+"id": "DYE_CYCLAMEN",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTAzOTIxMSwKICAicHJvZmlsZUlkIiA6ICI1OGZmZWI5NTMxNGQ0ODcwYTQwYjVjYjQyZDRlYTU5OCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTa2luREJuZXQiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTY3OWY5MzUzMWZmYjNkNjAyMzIwNzc2M2YyZDczODlkMTBkZTNkMWMyMWRkNzZiMGMxMmI0ZmVjNjU2ZTI1NSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Dark Purple Dye": {
+"id": "DYE_DARK_PURPLE",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTA1MjE0NSwKICAicHJvZmlsZUlkIiA6ICJiNzAwZDM2YjRkYmE0NDQzOTUzNjc4NDVlNWViZTA5MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJleGVjdXRvcnkiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTYxODJhZGVlNTI3NjM3MmMyMjU4MjU2ZDUwZTY5YjdkODU3YzY3NWY1NDc2NWFjZjczYWY2MTY5MGE2MmM3ZSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Diamond": {
+"id": "DIAMOND",
+"item": "minecraft:diamond",
+"damage": 0,
+"model": "minecraft:diamond"
+},
+"Dung Dye": {
+"id": "DYE_DUNG",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTA2ODA5OCwKICAicHJvZmlsZUlkIiA6ICJkNWRmZDkzNjA4MTg0YTdlYTgyOTNlMzFlZDY4MmI5OSIsCiAgInByb2ZpbGVOYW1lIiA6ICJzY2htZWtlbGRvcmYiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYjM2MWU4NjQ4NjQ5MzZlNjgzYjRmZTBhNGQ0MTMxZTNmN2FlMjJmZTkwMDg0NzQ3MTczZTMwNzFlZjBkZGM4MiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Dwarven O's Block Bran": {
+"id": "DWARVEN_OS_BLOCK_BRAN",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTcxNjQ5MTE0NDQzMSwKICAicHJvZmlsZUlkIiA6ICJhMmI1ZjhlM2MxZDI0ZmUzYTlkMzNiZTFhNzEzYTUwYiIsCiAgInByb2ZpbGVOYW1lIiA6ICJOYXBpb0dvZCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS80ZjZiZGRiYTFlM2QwMTRmYzc1ZTcwZTI3MjIzY2EzMGNiZmE0Mjk5MGQ0NDhkOWE5NDBlNTAwYTY0MzViZWMiCiAgICB9CiAgfQp9"
+},
+"Emerald": {
+"id": "EMERALD",
+"item": "minecraft:emerald",
+"damage": 0,
+"model": "minecraft:emerald"
+},
+"Emerald Dye": {
+"id": "DYE_EMERALD",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTA4MzI3MCwKICAicHJvZmlsZUlkIiA6ICIyMDZlMWZkYjI5Yzk0NGYxOTQ5OTg4NzAwNTQxMGQ2NyIsCiAgInByb2ZpbGVOYW1lIiA6ICJoNHlsMzMiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOTdhN2UyM2VjZDg3NGQ4MTU2ZGQ5OWExYWVlOTc3ZDY5MWEyYWM2MmNkZTA5ZmM2NzUyOTVjMTc1OTgxNjgwIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Enchanted Coal Block": {
+"id": "ENCHANTED_COAL_BLOCK",
+"item": "minecraft:coal_block",
+"damage": 0,
+"model": "minecraft:coal_block",
+"glint": true
+},
+"Enchanted Cobblestone": {
+"id": "ENCHANTED_COBBLESTONE",
+"item": "minecraft:cobblestone",
+"damage": 0,
+"model": "minecraft:cobblestone",
+"glint": true
+},
+"Enchanted Copper Block": {
+"id": "ENCHANTED_COPPER_BLOCK",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "minecraft:copper_block",
+"glint": true
+},
+"Enchanted Copper Ingot": {
+"id": "ENCHANTED_COPPER_INGOT",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "minecraft:copper_ingot",
+"glint": true
+},
+"Enchanted Diamond Block": {
+"id": "ENCHANTED_DIAMOND_BLOCK",
+"item": "minecraft:diamond_block",
+"damage": 0,
+"model": "minecraft:diamond_block",
+"glint": true
+},
+"Enchanted Emerald": {
+"id": "ENCHANTED_EMERALD",
+"item": "minecraft:emerald",
+"damage": 0,
+"model": "minecraft:emerald",
+"glint": true
+},
+"Enchanted Emerald Block": {
+"id": "ENCHANTED_EMERALD_BLOCK",
+"item": "minecraft:emerald_block",
+"damage": 0,
+"model": "minecraft:emerald_block",
+"glint": true
+},
+"Enchanted End Stone": {
+"id": "ENCHANTED_ENDSTONE",
+"item": "minecraft:end_stone",
+"damage": 0,
+"model": "minecraft:end_stone",
+"glint": true
+},
+"Enchanted Flint": {
+"id": "ENCHANTED_FLINT",
+"item": "minecraft:flint",
+"damage": 0,
+"model": "minecraft:flint",
+"glint": true
+},
+"Enchanted Glacite": {
+"id": "ENCHANTED_GLACITE",
+"item": "minecraft:packed_ice",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/glacite/glacite",
+"glint": true
+},
+"Enchanted Hard Stone": {
+"id": "ENCHANTED_HARD_STONE",
+"item": "minecraft:stone",
+"damage": 0,
+"model": "minecraft:stone",
+"glint": true
+},
+"Enchanted Iron Block": {
+"id": "ENCHANTED_IRON_BLOCK",
+"item": "minecraft:iron_block",
+"damage": 0,
+"model": "minecraft:iron_block",
+"glint": true
+},
+"Enchanted Lapis Lazuli": {
+"id": "ENCHANTED_LAPIS_LAZULI",
+"item": "minecraft:dye",
+"damage": 4,
+"model": "minecraft:lapis_lazuli",
+"glint": true
+},
+"Enchanted Lapis Lazuli Block": {
+"id": "ENCHANTED_LAPIS_LAZULI_BLOCK",
+"item": "minecraft:lapis_block",
+"damage": 0,
+"model": "minecraft:lapis_block",
+"glint": true
+},
+"Enchanted Netherrack": {
+"id": "ENCHANTED_NETHERRACK",
+"item": "minecraft:netherrack",
+"damage": 0,
+"model": "minecraft:netherrack",
+"glint": true
+},
+"Enchanted Obsidian": {
+"id": "ENCHANTED_OBSIDIAN",
+"item": "minecraft:obsidian",
+"damage": 0,
+"model": "minecraft:obsidian",
+"glint": true
+},
+"Enchanted Quartz Block": {
+"id": "ENCHANTED_QUARTZ_BLOCK",
+"item": "minecraft:quartz_block",
+"damage": 0,
+"model": "minecraft:quartz_block",
+"glint": true
+},
+"Enchanted Redstone Block": {
+"id": "ENCHANTED_REDSTONE_BLOCK",
+"item": "minecraft:redstone_block",
+"damage": 0,
+"model": "minecraft:redstone_block",
+"glint": true
+},
+"Enchanted Redstone Dust": {
+"id": "ENCHANTED_REDSTONE",
+"item": "minecraft:redstone",
+"damage": 0,
+"model": "minecraft:redstone",
+"glint": true
+},
+"Enchanted Sand": {
+"id": "ENCHANTED_SAND",
+"item": "minecraft:sand",
+"damage": 0,
+"model": "minecraft:sand",
+"glint": true
+},
+"Enchanted Snow Block": {
+"id": "ENCHANTED_SNOW_BLOCK",
+"item": "minecraft:snow",
+"damage": 0,
+"model": "minecraft:snow_block",
+"glint": true
+},
+"Enchanted Titanium": {
+"id": "ENCHANTED_TITANIUM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/titanium",
+"glint": true
+},
+"Enchanted Tungsten": {
+"id": "ENCHANTED_TUNGSTEN",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/tungsten/tungsten",
+"glint": true
+},
+"Enchanted Umber": {
+"id": "ENCHANTED_UMBER",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/umber/umber",
+"glint": true
+},
+"End Stone": {
+"id": "ENDER_STONE",
+"item": "minecraft:end_stone",
+"damage": 0,
+"model": "minecraft:end_stone"
+},
+"Fine Amber Gemstone": {
+"id": "FINE_AMBER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amber/fine_amber_gem"
+},
+"Fine Amethyst Gemstone": {
+"id": "FINE_AMETHYST_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amethyst/fine_amethyst_gem"
+},
+"Fine Aquamarine Gemstone": {
+"id": "FINE_AQUAMARINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/aquamarine/fine_aquamarine_gem"
+},
+"Fine Citrine Gemstone": {
+"id": "FINE_CITRINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/citrine/fine_citrine_gem"
+},
+"Fine Jade Gemstone": {
+"id": "FINE_JADE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jade/fine_jade_gem"
+},
+"Fine Jasper Gemstone": {
+"id": "FINE_JASPER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jasper/fine_jasper_gem"
+},
+"Fine Onyx Gemstone": {
+"id": "FINE_ONYX_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/onyx/fine_onyx_gem"
+},
+"Fine Opal Gemstone": {
+"id": "FINE_OPAL_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/slayer/blaze/gemstones/fine_opal_gem"
+},
+"Fine Peridot Gemstone": {
+"id": "FINE_PERIDOT_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/peridot/fine_peridot_gem"
+},
+"Fine Ruby Gemstone": {
+"id": "FINE_RUBY_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/ruby/fine_ruby_gem"
+},
+"Fine Sapphire Gemstone": {
+"id": "FINE_SAPPHIRE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/sapphire/fine_sapphire_gem"
+},
+"Fine Topaz Gemstone": {
+"id": "FINE_TOPAZ_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/topaz/fine_topaz_gem"
+},
+"Flawed Amber Gemstone": {
+"id": "FLAWED_AMBER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amber/flawed_amber_gem"
+},
+"Flawed Amethyst Gemstone": {
+"id": "FLAWED_AMETHYST_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amethyst/flawed_amethyst_gem"
+},
+"Flawed Aquamarine Gemstone": {
+"id": "FLAWED_AQUAMARINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/aquamarine/flawed_aquamarine_gem"
+},
+"Flawed Citrine Gemstone": {
+"id": "FLAWED_CITRINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/citrine/flawed_citrine_gem"
+},
+"Flawed Jade Gemstone": {
+"id": "FLAWED_JADE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jade/flawed_jade_gem"
+},
+"Flawed Jasper Gemstone": {
+"id": "FLAWED_JASPER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jasper/flawed_jasper_gem"
+},
+"Flawed Onyx Gemstone": {
+"id": "FLAWED_ONYX_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/onyx/flawed_onyx_gem"
+},
+"Flawed Opal Gemstone": {
+"id": "FLAWED_OPAL_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/slayer/blaze/gemstones/flawed_opal_gem"
+},
+"Flawed Peridot Gemstone": {
+"id": "FLAWED_PERIDOT_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/peridot/flawed_peridot_gem"
+},
+"Flawed Ruby Gemstone": {
+"id": "FLAWED_RUBY_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/ruby/flawed_ruby_gem"
+},
+"Flawed Sapphire Gemstone": {
+"id": "FLAWED_SAPPHIRE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/sapphire/flawed_sapphire_gem"
+},
+"Flawed Topaz Gemstone": {
+"id": "FLAWED_TOPAZ_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/topaz/flawed_topaz_gem"
+},
+"Flint": {
+"id": "FLINT",
+"item": "minecraft:flint",
+"damage": 0,
+"model": "minecraft:flint"
+},
+"Fossil Dye": {
+"id": "DYE_FOSSIL",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTEwOTUzNiwKICAicHJvZmlsZUlkIiA6ICJlZDUzZGQ4MTRmOWQ0YTNjYjRlYjY1MWRjYmE3N2U2NiIsCiAgInByb2ZpbGVOYW1lIiA6ICI0MTQxNDE0MWgiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvOWNjNjFkMDZlZWNiOTdiNmJlYzJmYjk5MDExODIyM2I3NTM4OTRjMjJmMDJlMDNkYzMzNWYzM2QwNjQ0YzIxMyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Frostbitten Dye": {
+"id": "DYE_FROSTBITTEN",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTEyNTE2NSwKICAicHJvZmlsZUlkIiA6ICIwNTAzNzZmZjAxY2I0OGVjOTUwM2NhMjhjMWU2MzlkMSIsCiAgInByb2ZpbGVOYW1lIiA6ICJKb25haDU1OTAiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZTIyYjkyZThjOWI5ZGIzNWY1YWMyYWQxMjM1NjU1Y2VhZDQ0NGU1MDc1M2M1NmU5YTcxODRiY2EzYTc0NTcyOSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Frozen Scute": {
+"id": "FROZEN_SCUTE",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc1NzM2MzQ3NzQ1MiwKICAicHJvZmlsZUlkIiA6ICIxN2Q0ODA1ZDRmMTA0YTA5OWRiYzJmNzYzMDNjYmRkZiIsCiAgInByb2ZpbGVOYW1lIiA6ICJnaWZ0bWV0b25uZXMiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvM2ZkMTYzZmIxMjdiYzJmZDAyY2I2ZjYwYzJiYTAzYTVkYzVhYzhjNzY1NWY5MTY2YWZiZmYxMGE1MzIxNzA2NCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Glacite": {
+"id": "GLACITE",
+"item": "minecraft:packed_ice",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/glacite/glacite"
+},
+"Glacite Amalgamation": {
+"id": "GLACITE_AMALGAMATION",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/glacite/glacite_amalgamation"
+},
+"Glacite Jewel": {
+"id": "GLACITE_JEWEL",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/glacite_jewel"
+},
+"Glossy Gemstone": {
+"id": "GLOSSY_GEMSTONE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/community_center/mayor/cole/glossy_gemstone"
+},
+"Goblin Egg": {
+"id": "GOBLIN_EGG",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/mining_3/goblins/eggs/goblin_egg"
+},
+"Gravel": {
+"id": "GRAVEL",
+"item": "minecraft:gravel",
+"damage": 0,
+"model": "minecraft:gravel"
+},
+"Green Goblin Egg": {
+"id": "GOBLIN_EGG_GREEN",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/mining_3/goblins/eggs/green_goblin_egg"
+},
+"Holly Dye": {
+"id": "DYE_HOLLY",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTE0MTkyOCwKICAicHJvZmlsZUlkIiA6ICJjYmYxNGIxMGJhNWU0NzgwYjIyNmFiNmQzOTUxODk4YiIsCiAgInByb2ZpbGVOYW1lIiA6ICJFZ2d5QnV0dG9uMjQxMSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS81Y2YwNTkwYjNlZGRlYWFjYjU0MjYzNmZmYmU0ZDUxYzc1NjNkOWYxZDllMjI1ODA3YWI1NzIzOWQzYjU5ZWU3IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Iron Ingot": {
+"id": "IRON_INGOT",
+"item": "minecraft:iron_ingot",
+"damage": 0,
+"model": "minecraft:iron_ingot"
+},
+"Jade Dye": {
+"id": "DYE_JADE",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTE3NTMyMSwKICAicHJvZmlsZUlkIiA6ICJiYTllNWY4YTc0Yzg0MzQ5YjY3ZTg2MzBlMDRmMTI2ZiIsCiAgInByb2ZpbGVOYW1lIiA6ICJhbW9ndXNwYWRvdyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS84YjIxNWZmNjcxZjExMWU5OGQxN2E0NzNmZGE4ZTVlOWQwNDI1Y2NkNmU3OTQyNjY1NGNjYjU1ZjNmMGNjNjUyIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Lapis Lazuli": {
+"id": "INK_SACK-4",
+"item": "minecraft:dye",
+"damage": 4,
+"model": "minecraft:lapis_lazuli"
+},
+"Livid Dye": {
+"id": "DYE_LIVID",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTE4OTA0OSwKICAicHJvZmlsZUlkIiA6ICIwMzA5NGIxMzM1ZjY0M2RlOGQxM2MzN2MzYTliOTQxYSIsCiAgInByb2ZpbGVOYW1lIiA6ICJDb2FzdGVyRnJlYWtERSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS84OGIwMjE0MTg5YjVhZjhlNzM1YzlkMjJlYmNiZjZlMjk3YTY1MGU4N2VlNTNhOTI3MGZkNzI0YzdiMzI4ZmZhIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Mango Dye": {
+"id": "DYE_MANGO",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTIwMzY1MSwKICAicHJvZmlsZUlkIiA6ICIyYWMwZWQ0MDgwNDY0MThiOTdmZDRkM2MyMWNlMDIyMSIsCiAgInByb2ZpbGVOYW1lIiA6ICJLaWxsZXJXaGFsZUsxMDQ1IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzg1N2FlNmYxOTdhYTIwMDdmMmQ2ODE0MmQ1Njc4Y2E5YWJlZWUyNTJmNDgzNDNkMTUwMmJmODlhMTg5ZTkzYTUiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
+},
+"Mithril Plate": {
+"id": "MITHRIL_PLATE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/mithril_plate"
+},
+"Mocha Dye": {
+"id": "DYE_MOCHA",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTI0NTUzMiwKICAicHJvZmlsZUlkIiA6ICJkYzA5MjA4MTM2ZDg0Y2Y5OWIwMzFmMGI1NzM4OTdmNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJLRUlUSF8wMzAyIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzg4YWNjZWZmZDYxYzk3MmZiMDk4NmIzOGFkMDEyZTNhZTIzOTc0ZTkwM2ZjNmM5ZmFhMDYzMTQwNDk2OGJiNjMiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
+},
+"Nadeshiko Dye": {
+"id": "DYE_NADESHIKO",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTI1OTE3NiwKICAicHJvZmlsZUlkIiA6ICI3YjA5ZDg5NWQyYjc0NTU3YmM0YTkzNWYyNjU0NWNjNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJBaXJwbGFuZUdvQnJyIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzM0ZTVmMTNiZDdmMmI5ZTVkZDhjMDBjMWQyNDU5OTVkMmIzM2JhNGY4NDFlM2MzN2RhNjYzOTk3YWIwMTI1MWYiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
+},
+"Necron Dye": {
+"id": "DYE_NECRON",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTI3ODI0OSwKICAicHJvZmlsZUlkIiA6ICJmZDJlZDMzMzI0Mjk0ZThmOWVlZGNiN2RhMWJiNzlkZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJkcmFtYWdnIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzM3NzBmNmNjYWY4ODYxZGEzYzg4MTI4MjVhZmFlYzVhOTVjNWYzMzZmNzI4YTI2ZjEzNWEyNTk0YjQ4NzU0MDIiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
+},
+"Nyanza Dye": {
+"id": "DYE_NYANZA",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTI5NzM4OSwKICAicHJvZmlsZUlkIiA6ICJmZDFhYjdjNTYwMTM0YzQ1YTA2YWZjZWY1OGViZDVkNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJDbGF1MTA3IiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzE4MmU2MjNiZTk5YjM3NzE4MDNlNzg5NmU5YTU4ZTk1MjIwZTBkNGI2MGZiODhlODEwMzIxNTVlOTZiYmRiZmEiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
+},
+"Obsidian": {
+"id": "OBSIDIAN",
+"item": "minecraft:obsidian",
+"damage": 0,
+"model": "minecraft:obsidian"
+},
+"Oil Barrel": {
+"id": "OIL_BARREL",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/oil_barrel"
+},
+"Pearlescent Dye": {
+"id": "DYE_PEARLESCENT",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTMxMjgyMCwKICAicHJvZmlsZUlkIiA6ICJiZTQxM2Y4M2Y4ZWE0MjE0OGMwMjk0YTJiYzIyN2U2NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJGaWdodGJveTEwMyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS81Mzk2ZWNkM2IwZjlmMmQ2NDM5N2Y5YzBjZWE0ZTMwZTI3OGFlYTc3YmQ4ODcyMzYzMDI4NDM4NzlhYTQ2NDVkIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Pelt Dye": {
+"id": "DYE_PELT",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTMzMDMxMCwKICAicHJvZmlsZUlkIiA6ICJiNjZiYTQ5ZWFiZWM0YmY5OWVhOWY5NDBjMTcxYTkzMyIsCiAgInByb2ZpbGVOYW1lIiA6ICJNYXRlaUxpa2VzTWluaW4iLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNmZmMGExMTcxYWY4NWI0ODYwNTg3MWJiNjZkMWQwNGM5ZjYwNTMxYjYxY2IwYjE4MWY0YzA5NmYwNWRjMmU1NCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Periwinkle Dye": {
+"id": "DYE_PERIWINKLE",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTM0OTM5NiwKICAicHJvZmlsZUlkIiA6ICJiZmMyODE3ZWRhZWM0OWY5YTVmMWVkNTdjODZhMGFjOSIsCiAgInByb2ZpbGVOYW1lIiA6ICJFYm95UmV6YSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9mYzgyOWY1NmY3Y2Y0YjQwMjIxZTZlNWQzOGQ0NTdhYjNjZjUwYzA3M2Q5NDZlMTI4ZjQwMzQ4NDNmYTJmODVlIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Red Goblin Egg": {
+"id": "GOBLIN_EGG_RED",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/mining_3/goblins/eggs/red_goblin_egg"
+},
+"Redstone Dust": {
+"id": "REDSTONE",
+"item": "minecraft:redstone",
+"damage": 0,
+"model": "minecraft:redstone"
+},
+"Refined Mineral": {
+"id": "REFINED_MINERAL",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/community_center/mayor/cole/refined_mineral"
+},
+"Revenant Viscera": {
+"id": "REVENANT_VISCERA",
+"item": "minecraft:cooked_porkchop",
+"damage": 0,
+"model": "hypixel_skyblock:item/slayer/zombie/revenant_viscera",
+"glint": true
+},
+"Rough Amber Gemstone": {
+"id": "ROUGH_AMBER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amber/rough_amber_gem"
+},
+"Rough Amethyst Gemstone": {
+"id": "ROUGH_AMETHYST_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/amethyst/rough_amethyst_gem"
+},
+"Rough Aquamarine Gemstone": {
+"id": "ROUGH_AQUAMARINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/aquamarine/rough_aquamarine_gem"
+},
+"Rough Citrine Gemstone": {
+"id": "ROUGH_CITRINE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/citrine/rough_citrine_gem"
+},
+"Rough Jade Gemstone": {
+"id": "ROUGH_JADE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jade/rough_jade_gem"
+},
+"Rough Jasper Gemstone": {
+"id": "ROUGH_JASPER_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/jasper/rough_jasper_gem"
+},
+"Rough Onyx Gemstone": {
+"id": "ROUGH_ONYX_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/onyx/rough_onyx_gem"
+},
+"Rough Opal Gemstone": {
+"id": "ROUGH_OPAL_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/slayer/blaze/gemstones/rough_opal_gem"
+},
+"Rough Peridot Gemstone": {
+"id": "ROUGH_PERIDOT_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/peridot/rough_peridot_gem"
+},
+"Rough Ruby Gemstone": {
+"id": "ROUGH_RUBY_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/ruby/rough_ruby_gem"
+},
+"Rough Sapphire Gemstone": {
+"id": "ROUGH_SAPPHIRE_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/sapphire/rough_sapphire_gem"
+},
+"Rough Topaz Gemstone": {
+"id": "ROUGH_TOPAZ_GEM",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/collections/gemstone/topaz/rough_topaz_gem"
+},
+"Sand": {
+"id": "SAND",
+"item": "minecraft:sand",
+"damage": 0,
+"model": "minecraft:sand"
+},
+"Secret Dye": {
+"id": "DYE_SECRET",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTQxMTcwNiwKICAicHJvZmlsZUlkIiA6ICI3NmM4Y2ZlYjE1N2U0MGEwYmNlNjQ4NTgwZGEwNmQwNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJTcGlrZWhpZGRlbiIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8yODJmY2FjYjBlNzZiOGQ5NWU4NjQzZGU3YTQxYzk0Y2QzYTkwMzM0YmM1MTk2NTFiZDAzOWFlMWI5MTRlNDFhIiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
+},
+"Shattered Locket": {
+"id": "SHATTERED_PENDANT",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTcwOTI0MjcyMDI4OSwKICAicHJvZmlsZUlkIiA6ICJlZjVjZjkzYWFhMTY0ZTMyODQ4NDYxYjIzNGQ1YWJhNiIsCiAgInByb2ZpbGVOYW1lIiA6ICJfXzciLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvZDE4NWEzZGRhZGUyY2RhZGY0MDRjOTE0NTczMzE3NjRmYWRjOTIwYTIxNDIxOTdmOTk1OTEwNjg2ZThiZDY4OCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Skeleton Key": {
+"id": "SKELETON_KEY",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/uncategorized/skeleton_key"
+},
+"Sorrow": {
+"id": "SORROW",
+"item": "minecraft:ghast_tear",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/sorrow",
+"glint": true
+},
+"Starfall": {
+"id": "STARFALL",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/starfall"
+},
+"Stone": {
+"id": "STONE",
+"item": "minecraft:stone",
+"damage": 0,
+"model": "minecraft:stone"
+},
+"Sunflower Oil": {
+"id": "SUNFLOWER_OIL",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/garden/greenhouse/sunflower/sunflower_oil"
+},
+"Suspicious Scrap": {
+"id": "SUSPICIOUS_SCRAP",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/suspicious_scrap"
+},
+"Tarantula Silk": {
+"id": "TARANTULA_SILK",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/slayer/spider/tarantula_silk",
+"glint": true
+},
+"Tentacle Dye": {
+"id": "TENTACLE_DYE",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTM3OTg3NywKICAicHJvZmlsZUlkIiA6ICIwNDg0N2ZjNWM5YjY0NTQ1YjI1ZWJkYmJiNzdjNjg2NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJuYXFsdWEiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMjk4YmJhODA2ODA5MWJmYjcwZDdmOTc5ODM5MzRiMGRlYTZjZjkxY2M5OWVhOWQxNGFmN2U4MTE4MTVjNGJmNyIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Titanium": {
+"id": "TITANIUM_ORE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/titanium"
+},
+"Treasurite": {
+"id": "TREASURITE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/treasurite"
+},
+"Tungsten": {
+"id": "TUNGSTEN",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/tungsten/tungsten"
+},
+"Tungsten Key": {
+"id": "TUNGSTEN_KEY",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/tungsten/tungsten_key",
+"glint": true
+},
+"Tungsten Plate": {
+"id": "TUNGSTEN_PLATE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/tungsten/tungsten_plate"
+},
+"Umber": {
+"id": "UMBER",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/umber/umber"
+},
+"Umber Key": {
+"id": "UMBER_KEY",
+"item": "minecraft:deadbush",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/umber/umber_key",
+"glint": true
+},
+"Umber Plate": {
+"id": "UMBER_PLATE",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/glacite/umber/umber_plate"
+},
+"Volta": {
+"id": "VOLTA",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/uncategorized/volta"
+},
+"Wild Strawberry Dye": {
+"id": "DYE_WILD_STRAWBERRY",
+"item": "minecraft:skull",
+"damage": 3,
+"model": "minecraft:player_head",
+"texture": "ewogICJ0aW1lc3RhbXAiIDogMTc0MTE2MTM5NDA1NCwKICAicHJvZmlsZUlkIiA6ICI3ZGY4NmY1MWFjZmI0MjQzYTkzNDQ1OTAyZDEzYTc0MSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNclJpcHRpZGUiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYzlkNTBhYjRiN2RkMTUyN2YzNDdlOGMyNTFlOGVmOTNiZjQ3YTY0NjViOTM2ZDQxM2Q5MTVhODU3NzJmYmE5YiIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
+},
+"Yellow Goblin Egg": {
+"id": "GOBLIN_EGG_YELLOW",
+"item": "minecraft:paper",
+"damage": 0,
+"model": "hypixel_skyblock:item/island_relevant/mining_3/goblins/eggs/yellow_goblin_egg"
 }
 }

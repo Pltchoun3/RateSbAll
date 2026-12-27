@@ -10,6 +10,10 @@ public final class Costs {
     private Costs() {}
 
     public static final String SHURIKEN = "Extremely Real Shuriken";
+    /** Compteur des shurikens vraiment lancés pendant la session (voir {@link ShurikenWatch}). */
+    public static final String THROWN = "shurikens";
+    /** Boss faits pendant que les shurikens étaient comptés. */
+    public static final String COUNTED = "shurikenBosses";
     private static final String[] TIERS = {"I", "II", "III", "IV", "V"};
 
     /** Prix des quêtes par tier (pièces), modifiables dans la config. */
@@ -21,13 +25,17 @@ public final class Costs {
                 "riftstalker", new long[]{0, 0, 0, 0, 0}));
     }
 
-    public record Breakdown(long shurikens, double shurikenCost, long quests, double questCost, long baits, double baitCost) {
+    public record Breakdown(long shurikens, double shurikenCost, long quests, double questCost, long baits, double baitCost, long keys, double keyCost) {
+        public Breakdown(long shurikens, double shurikenCost, long quests, double questCost, long baits, double baitCost) {
+            this(shurikens, shurikenCost, quests, questCost, baits, baitCost, 0, 0);
+        }
+
         public Breakdown(long shurikens, double shurikenCost, long quests, double questCost) {
             this(shurikens, shurikenCost, quests, questCost, 0, 0);
         }
 
         public double total() {
-            return shurikenCost + questCost + baitCost;
+            return shurikenCost + questCost + baitCost + keyCost;
         }
     }
 
@@ -37,7 +45,9 @@ public final class Costs {
      * Estimé (anciennes sessions, ou aperçu d'appât absent) : compteurs "bait:<nom>", un par lancer moins la préservation.
      */
     private static Breakdown fishing(Session s, RateConfig cfg, Prices prices) {
-        if (!cfg.fishingCosts.enabled) return new Breakdown(0, 0, 0, 0);
+        long sh = s.get(THROWN);
+        double shCost = sh * shurikenPrice(cfg, prices);
+        if (!cfg.fishingCosts.enabled) return new Breakdown(sh, shCost, 0, 0);
         double keep = 1 - Math.max(0, Math.min(100, cfg.fishingCosts.preservation)) / 100.0;
         long n = 0;
         double cost = 0;
@@ -59,7 +69,7 @@ public final class Costs {
             double p = prices == null ? -1 : prices.price(bait);
             if (p > 0) cost += used * p;
         }
-        return new Breakdown(0, 0, 0, 0, n, cost);
+        return new Breakdown(sh, shCost, 0, 0, n, cost);
     }
 
     /** Appâts vraiment consommés (mesurés sur le stock du sac). */
@@ -88,9 +98,16 @@ public final class Costs {
     public static Breakdown of(Session s, RateConfig cfg, Prices prices) {
         RateConfig.Activity a = cfg == null ? null : cfg.activity(s.activity);
         if (a != null && "fishing".equals(a.group)) return fishing(s, cfg, prices);
-        if (a == null || !"slayer".equals(a.group)) return new Breakdown(0, 0, 0, 0);
+        if (a == null) return new Breakdown(0, 0, 0, 0);
+        if (Mining.is(a)) { // clés des corpses et scraps des fossiles
+            double[] k = Mining.spent(s, prices, null);
+            return new Breakdown(0, 0, 0, 0, 0, 0, (long) k[0], k[1]);
+        }
+        if (!"slayer".equals(a.group)) return new Breakdown(s.get(THROWN), s.get(THROWN) * shurikenPrice(cfg, prices), 0, 0); // Diana
         long bosses = s.get("bosses");
-        long shurikens = Math.round(bosses * cfg.slayerCosts.shurikensPerBoss);
+        // comptés en jeu, plus une estimation pour les boss des sessions d'avant ce compteur
+        long guessed = Math.max(0, bosses - s.get(COUNTED));
+        long shurikens = s.get(THROWN) + Math.round(guessed * cfg.slayerCosts.shurikensPerBoss);
         double shurikenCost = shurikens * shurikenPrice(cfg, prices);
         double questCost = 0;
         long quests = 0;

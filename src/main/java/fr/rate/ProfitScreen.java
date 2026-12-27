@@ -80,7 +80,8 @@ public class ProfitScreen extends BaseScreen {
         ui.icon(x + lw - 70, ry, "−", () -> cfg().slayerCosts.shurikensPerBoss = Math.max(0, cfg().slayerCosts.shurikensPerBoss - 1));
         g.text(font, spb, x + lw - 44 - font.width(spb) / 2, ry + 4, Ui.TEXT, false);
         ui.icon(x + lw - 26, ry, "+", () -> cfg().slayerCosts.shurikensPerBoss += 1);
-        ry += 22;
+        g.text(font, Lang.t("§8anciennes sessions ; maintenant ils sont comptés"), x + 8, ry + 17, Ui.FAINT, false);
+        ry += 30;
 
         g.text(font, Lang.t("Prix d'un shuriken"), x + 8, ry + 4, Ui.TEXT, false);
         int fx = x + lw - 88;

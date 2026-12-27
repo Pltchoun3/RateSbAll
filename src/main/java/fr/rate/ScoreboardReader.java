@@ -35,7 +35,8 @@ final class ScoreboardReader {
         String found = null;
         List<String> clean = new ArrayList<>();
         for (String line : lines(mc)) {
-            String c = fr.rate.core.Tracker.clean(line);
+            // le pack de ressources d'Hypixel remplace parfois ⏣ par son propre symbole : clean() l'effacerait
+            String c = fr.rate.core.Tracker.clean(line.replace('\uE067', '⏣'));
             clean.add(c);
             int i = c.indexOf('⏣');
             if (i < 0) i = c.indexOf('ф'); // zone du Rift

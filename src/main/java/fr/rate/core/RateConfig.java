@@ -54,6 +54,8 @@ public class RateConfig {
     public int dyeAnimMs = 15_000;
     /** Contour des sea creatures selon le lootshare : OFF, ou la rareté minimale (COMMON = toutes). */
     public String shareOutline = "COMMON";
+    /** Nombre de joueurs qui ont le lootshare, à côté du nom du mob : OFF, ou la rareté minimale. */
+    public String shareCount = "EPIC";
     /** Sea creatures rendues invisibles, et quand : NEVER, PARTY (en party) ou ALWAYS. */
     public java.util.Set<String> hiddenMobs = new java.util.LinkedHashSet<>();
     public String hideMobsWhen = "PARTY";
@@ -101,6 +103,15 @@ public class RateConfig {
         public int x = -1;
         public int y = -1;
         public float scale = 1.0f;
+
+        HudPart copy() {
+            HudPart p = new HudPart();
+            p.enabled = enabled;
+            p.x = x;
+            p.y = y;
+            p.scale = scale;
+            return p;
+        }
     }
 
     public Map<String, HudPart> hudParts = new LinkedHashMap<>();
@@ -120,7 +131,58 @@ public class RateConfig {
     public boolean whaleBoxCraft = true;
     public static final List<String> HUD_PARTS = List.of("general", "mobs", "loot");
 
+    /** Place et taille des HUD de chaque lieu (Hub, Glacite, Corpses…) ; les slayers partagent la même. */
+    public Map<String, Map<String, HudPart>> hudZones = new LinkedHashMap<>();
+    /** Dernier lieu de chaque groupe : un lieu jamais visité reprend sa mise en page. */
+    public Map<String, String> hudLast = new LinkedHashMap<>();
+    /** Lieu dont la mise en page est utilisée en ce moment (null = la mise en page de base). */
+    public String hudZone;
+    /** Parties enregistrées pour chaque lieu : les 3 colonnes et le HUD des dyes. */
+    private static final List<String> ZONE_PARTS = List.of("general", "mobs", "loot", "dyes");
+
+    public static String zoneOf(Activity a) {
+        return "slayer".equals(a.group) ? "slayer" : a.id;
+    }
+
+    /** Passe à la mise en page de ce lieu ; la première fois, elle est copiée du dernier lieu du même genre. */
+    public void useHudZone(Activity a) {
+        String zone = zoneOf(a), group = a.group == null || a.group.isEmpty() ? a.id : a.group;
+        if (zone.equals(hudZone) && hudZones.containsKey(zone)) return;
+        if (!hudZones.containsKey(zone)) hudZones.put(zone, copyParts(hudZones.get(hudLast.get(group))));
+        hudZone = zone;
+        hudLast.put(group, zone);
+    }
+
+    private Map<String, HudPart> copyParts(Map<String, HudPart> from) {
+        Map<String, HudPart> out = new LinkedHashMap<>();
+        for (String k : ZONE_PARTS) {
+            HudPart p = from == null ? null : from.get(k);
+            out.put(k, (p == null ? basePart(k) : p).copy());
+        }
+        return out;
+    }
+
+    /** Donne la mise en page du lieu montré à tous les lieux du même groupe. */
+    public void copyHudToGroup(String group) {
+        Map<String, HudPart> from = hudZones.get(hudZone);
+        if (from == null) return;
+        for (Activity a : activities) if (group.equals(a.group) && !zoneOf(a).equals(hudZone)) hudZones.put(zoneOf(a), copyParts(from));
+    }
+
+    /** Les 3 colonnes du lieu montré, comme au premier lancement. */
+    public void resetHudZone(RateConfig d) {
+        for (String k : HUD_PARTS) {
+            if (hudZones.containsKey(hudZone)) hudZones.get(hudZone).put(k, d.basePart(k));
+            else hudParts.remove(k);
+        }
+    }
+
     public HudPart hudPart(String key) {
+        Map<String, HudPart> zone = hudZone == null ? null : hudZones.get(hudZone);
+        return zone == null ? basePart(key) : zone.computeIfAbsent(key, k -> basePart(k).copy());
+    }
+
+    private HudPart basePart(String key) {
         HudPart p = hudParts.get(key);
         if (p == null) {
             p = new HudPart();
@@ -130,6 +192,11 @@ public class RateConfig {
             if (key.equals("general")) {
                 p.x = hudX;
                 p.y = hudY;
+            }
+            if (key.equals("dyes")) {
+                p.x = dyeHudX;
+                p.y = dyeHudY;
+                p.scale = dyeHudScale;
             }
             hudParts.put(key, p);
         }
@@ -167,6 +234,28 @@ public class RateConfig {
         return Math.max(1, vincentBoosts.getOrDefault(dye, 1));
     }
 
+    /** Essais comptés hors des trackers (dés, visiteurs, arbres…) et nombres entrés à la main, pour les dyes. */
+    public Map<String, Long> dyeCounts = new LinkedHashMap<>();
+
+    // ---- mineshafts : waypoints
+    /** Tous les endroits possibles d'un corpse dans ce type de mineshaft. */
+    public boolean corpseSpots = true;
+    /** Corpses que tu as vus. */
+    public boolean corpseFound = true;
+    /** Positions envoyées par la party (chat). */
+    public boolean partyWaypoints = true;
+    /** Corpses partagés entre joueurs de Rate dans le même mineshaft, par le serveur de Rate. */
+    public boolean corpseSync = true;
+    // ---- party finder (/rpf)
+    /** Adresse du serveur, vide = celle du dépôt GitHub. */
+    public String partyServer = "";
+    public String partyCat = "fishing";
+    public String partyNote = "";
+    public int partyMax = 6;
+    public int partyLevel;
+    public long partyStat;
+    public Map<String, String> partyPlace = new LinkedHashMap<>();
+
     // ---- HUD des dyes (façon dye addon)
     public boolean dyeHudEnabled = true;
     public int dyeHudX = 4;
@@ -179,6 +268,13 @@ public class RateConfig {
     public Map<String, Long> dyeOwned = new LinkedHashMap<>();
     /** Kills au moment du dernier drop de chaque dye : la barre repart de là. */
     public Map<String, Map<String, Long>> dyeBaseline = new LinkedHashMap<>();
+    /** Visiteurs du Garden : nombre de visites écrit par le jeu, et leur rareté. */
+    public Map<String, Long> visitorVisits = new LinkedHashMap<>();
+    public Map<String, String> visitorRarity = new LinkedHashMap<>();
+    /** Dernier Overbloom lu dans le chat : il augmente les dyes des cultures et des pests. */
+    public double overbloom = 0;
+    /** Les dyes déjà obtenues ont été reprises du mod DyeAddons (une seule fois). */
+    public boolean dyeAddonsRead = false;
     // ---- minions
     /** Panneau de calcul dans le menu d'un minion. */
     public boolean minionMenuHud = true;
@@ -477,6 +573,13 @@ public class RateConfig {
         for (Map.Entry<String, String> e : fd.ids.entrySet()) itemIds.putIfAbsent(e.getKey(), e.getValue());
     }
 
+    /** Lieux de minage : toujours ceux de cette version (rien n'y est réglable dans rules.json). */
+    private void addMining() {
+        activities.removeIf(Mining::is);
+        activities.addAll(Mining.activities());
+        for (Map.Entry<String, String> e : Mining.ids().entrySet()) itemIds.putIfAbsent(e.getKey(), e.getValue());
+    }
+
     public static RateConfig load(Path file) throws IOException {
         if (Files.exists(file)) {
             RateConfig c = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), RateConfig.class);
@@ -491,6 +594,7 @@ public class RateConfig {
             }
             c.activities.removeIf(a -> Spooky.ID.equals(a.id) || AllFishing.ID.equals(a.id));
             c.activities.add(spooky());
+            c.addMining();
             c.updateFishingData();
             c.activities.add(allFishing(c.activities));
             c.validate();
@@ -676,6 +780,7 @@ public class RateConfig {
             c.activities.add(a);
         }
         c.activities.add(spooky());
+        c.addMining();
         c.activities.add(allFishing(c.activities));
         for (Map.Entry<String, String> e : fd.ids.entrySet()) c.itemIds.putIfAbsent(e.getKey(), e.getValue());
 

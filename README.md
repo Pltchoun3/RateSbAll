@@ -1,6 +1,6 @@
 # Rate
 
-**A Hypixel SkyBlock tracker for Fabric: drop rates, profit and session history for Diana, slayers, fishing and minions.**
+**A Hypixel SkyBlock tracker for Fabric: drop rates, profit and session history for Diana, slayers, fishing, mining and minions.**
 
 Rate counts your kills, catches and drops while you play, shows them on a movable HUD, and saves every session so you can compare them later.
 
@@ -12,6 +12,8 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 - **Diana:** burrows, mobs, drops and Magic Find
 - **Slayers:** bosses per hour, tiers, quest costs and net profit for each boss
 - **Fishing:** sea creatures, treasures, shards, double hooks, loot share and bait used, by location
+- **Mining:** Dwarven Mines, Glacite and Crystal Hollows kept apart. Ores, gemstones, commissions, powder. Corpses have their own profit, with the cost of their keys and waypoints in every mineshaft type
+- **Party finder:** `/rpf`
 - **Minions:** daily profit, storage and fuel, with a dedicated Inferno Minion calculator
 - **Most profitable minion:** ranks all minions by daily profit for your tier, fuel, upgrades and island bonuses (average drops from Herodirk's Minion Calculator)
 - **Dyes:** drop chance and progress based on your own kills
@@ -28,6 +30,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 
 **Extras**
 - Rare drop animation, with a roulette for slayer drops
+- Lootshare helper: outline (secured or not yet) and how many players have hit the mob
 - Mobs & loots: every sea creature of a fishing place with its drops, your rates, prices, and per-mob visibility, chat message and sounds
 - Sound manager: mute, replace or add sounds, including your own files
 - Hide the "You caught a..." chat message for the sea creatures you choose
@@ -85,3 +88,5 @@ Day-old Bazaar prices: [SkyCofl](https://sky.coflnet.com).
 ## AI disclosure
 
 Rate's code was written mostly with generative AI (Claude by Anthropic). The ideas, design choices and in-game testing are by the author.
+
+Possible corpse spots come from the public data of [SkyHanni](https://github.com/SkyHanniStudios/SkyHanni-REPO).

@@ -14,7 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** /rate : menu principal. Diana, Slayer, Fishing, Minions, puis les outils communs. */
+/** /rate : menu principal. Diana, Slayer, Fishing, Mining, Minions, puis les outils communs. */
 public class HubScreen extends BaseScreen {
     public HubScreen(Screen parent) {
         super("Rate", parent);
@@ -38,6 +38,9 @@ public class HubScreen extends BaseScreen {
             l.draw(g, x + 4, py + 6, 12);
             g.text(font, name, x + 19, py + 8, ui.hover(x, py + 5, w, 14) ? 0xFFFFFFFF : Ui.TEXT, false);
         }
+        int pw = font.width("Party finder") + 12;
+        x -= pw + 3;
+        ui.button(x, py + 5, pw, 14, "Party finder", false, () -> minecraft.gui.setScreen(new PartyFinderScreen(this)));
         String v = Updates.label();
         int vw = font.width(v);
         if (x - vw - 8 < px + 90) return;
@@ -65,8 +68,8 @@ public class HubScreen extends BaseScreen {
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
         int gap = 8;
-        int cw = (w - gap * 3) / 4;
-        // en bas : deux rangées de quatre boutons, alignés sous les grandes cartes
+        int cw = (w - gap * 4) / 5, tw = (w - gap * 3) / 4;
+        // en bas : deux rangées de quatre boutons, sous les grandes cartes
         int toolH = Math.max(18, Math.min(38, (h - 130 - gap * 2) / 2));
         int ch = Math.min(150, h - (toolH + gap) * 2);
         int cy = y + Math.max(0, (h - ch - (toolH + gap) * 2) / 2);
@@ -93,11 +96,9 @@ public class HubScreen extends BaseScreen {
         Session ft = Stats.total(sessionsOf(spots), "fishing");
         int places = 0;
         for (RateConfig.Activity a : spots) if (RateScreen.hasData(a)) places++;
-        double cpc = Stats.castsPerCatch(ft);
         bigCard(g, x + (cw + gap) * 2, cy, cw, ch, "Fishing", "Fishing Rod", 0xFF5CD7FF, new String[]{
-                ft.get("spawned") + " sea creatures · " + places + Lang.t(" lieu") + (places > 1 ? "x" : ""),
-                Stats.duration(ft.activeMs) + " · " + Stats.fmt(Stats.perHour(ft, "spawned")) + " SC/h"
-                        + (cpc > 0 ? String.format(java.util.Locale.ROOT, Lang.t(" · %.1f lancers/SC"), cpc) : ""),
+                ft.get("spawned") + " SC · " + places + Lang.t(" lieu") + (places > 1 ? fr.rate.core.Lang.french ? "x" : "s" : ""),
+                Stats.duration(ft.activeMs) + " · " + Stats.fmt(Stats.perHour(ft, "spawned")) + " SC/h",
                 Ui.money(grossNet(spots)) + Lang.t(" §7de profit net")},
                 true, mouseX, mouseY, () -> minecraft.gui.setScreen(new GroupMenuScreen(this, "fishing")));
 
@@ -113,7 +114,14 @@ public class HubScreen extends BaseScreen {
                 mAny = true;
             }
         }
-        bigCard(g, x + (cw + gap) * 3, cy, cw, ch, "Minions", "Inferno Minion XI", 0xFFFFAA00, new String[]{
+        List<RateConfig.Activity> mines = group("mining");
+        Session dt = Stats.total(sessionsOf(mines), "mining");
+        bigCard(g, x + (cw + gap) * 3, cy, cw, ch, "Mining", "Mithril", 0xFF7FD8A0, new String[]{
+                dt.get("corpses") + " corpses · " + dt.get("commissions") + " commissions",
+                Stats.duration(dt.activeMs) + " · " + Stats.fmt(Stats.perHour(dt, "mined")) + Lang.t(" minerais/h"),
+                Ui.money(grossNet(mines)) + Lang.t(" §7de profit net")},
+                true, mouseX, mouseY, () -> minecraft.gui.setScreen(new GroupMenuScreen(this, "mining")));
+        bigCard(g, x + (cw + gap) * 4, cy, cw, ch, "Minions", "Inferno Minion XI", 0xFFFFAA00, new String[]{
                 onIsland + Lang.t(" sur l'île · ") + mc.size() + " type" + (mc.size() > 1 ? "s" : ""),
                 mAny ? "net " + Ui.money(mNet) + Lang.t(" §7/ jour") : Lang.t("ouvre un minion pour le calculer"),
                 Lang.t("stats gardées par type")},
@@ -141,7 +149,7 @@ public class HubScreen extends BaseScreen {
                 new Tool("§cHard reset", Lang.t("tout effacer"), "TNT", 0xFF5555, () -> minecraft.gui.setScreen(new HardResetScreen(this)))};
         for (int i = 0; i < tools.length; i++) {
             Tool t = tools[i];
-            tool(g, x + (i % 4) * (cw + gap), cy + ch + gap + (i / 4) * (toolH + gap), cw, toolH, t.label(), t.hint(), t.icon(), t.color(), mouseX, mouseY, t.open());
+            tool(g, x + (i % 4) * (tw + gap), cy + ch + gap + (i / 4) * (toolH + gap), tw, toolH, t.label(), t.hint(), t.icon(), t.color(), mouseX, mouseY, t.open());
         }
     }
 
@@ -186,12 +194,17 @@ public class HubScreen extends BaseScreen {
         g.pose().scale(1.5f, 1.5f);
         g.centeredText(font, "§l" + title, 0, 0, enabled ? Ui.TEXT : Ui.FAINT);
         g.pose().popMatrix();
-        int ly = y + 92;
-        for (String l : lines) {
+        List<String> shown = new ArrayList<>();
+        for (String l : lines) { // une ligne trop longue est coupée à ses points
+            if (font.width(l) <= w - 10) shown.add(l);
+            else shown.addAll(List.of(l.split(" · ")));
+        }
+        int step = shown.size() > 3 ? 11 : 12, ly = y + (shown.size() > 3 ? 89 : 92);
+        for (String l : shown) {
             if (l.isEmpty() || ly > y + h - 10) continue;
-            String t = Ui.ellipsis(font, l, w - 12);
+            String t = Ui.ellipsis(font, l, w - 8);
             g.text(font, t, x + (w - font.width(t)) / 2, ly, enabled ? Ui.MUTED : Ui.FAINT, false);
-            ly += 12;
+            ly += step;
         }
         ui.area(x, y, w, h, onClick);
     }

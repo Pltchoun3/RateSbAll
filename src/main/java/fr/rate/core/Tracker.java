@@ -88,6 +88,8 @@ public class Tracker {
     }
 
     /** @return une description de ce qui a été compté (pour /rate debug), ou null si le message est ignoré. */
+    private long loneDyeAt;
+
     public synchronized String onMessage(String raw, long now) {
         String msg = clean(raw);
         if (msg.isEmpty()) return null;
@@ -95,6 +97,8 @@ public class Tracker {
 
         String rng = RngMeter.onMessage(msg, recentSlayer(), cfg, now);
         if (rng != null) return rng;
+        String mine = mining(raw, msg, now);
+        if (mine != null) return mine;
         String fish = fishing(msg, now);
         if (fish != null) return fish;
         Matcher cocoon = COCOON.matcher(msg);
@@ -114,7 +118,15 @@ public class Tracker {
         if (dye.find()) { // le jeu annonce les dyes à tout le monde, sans « RARE DROP! » : on ne compte que les tiennes
             String me = self.get();
             Session s = mostRecentOpen();
-            if (me == null || !me.equalsIgnoreCase(dye.group(1)) || s == null) return null;
+            if (me == null || !me.equalsIgnoreCase(dye.group(1))) return null;
+            DyeCalc.Dye which = DyeCalc.byName(normalizeItem(dye.group(2)));
+            boolean elsewhere = which != null && DyeCalc.OTHER.equals(which.activity());
+            if (s == null || elsewhere && now - s.lastEvent > 60_000) { // Garden, donjon… : obtenue sans session en cours
+                if (which == null || lastNow - loneDyeAt < 3000) return null;
+                loneDyeAt = lastNow;
+                onDrop.accept(new DropEvent(DyeCalc.OTHER, which.name(), 1, -1, "WOW!", null));
+                return "dye " + which.name();
+            }
             RateConfig.Activity da = cfg.activity(s.activity);
             if (da != null) advance(s, da, now);
             recordDrop(s, normalizeItem(dye.group(2)), 1, -1, "WOW!");
@@ -210,7 +222,8 @@ public class Tracker {
     /** Ajoute le temps écoulé depuis le dernier événement (plafonné au délai d'inactivité) au temps actif. */
     private static void advance(Session s, RateConfig.Activity a, long now) {
         if (now <= s.lastEvent) return;
-        s.activeMs += Math.min(now - s.lastEvent, idleMs(a));
+        // corpses : le temps est donné chaque seconde dans le mineshaft ; dans un log importé, une minute au plus par corpse
+        s.activeMs += Math.min(now - s.lastEvent, Mining.CORPSE.equals(a.id) ? 60_000L : idleMs(a));
         s.lastEvent = now;
     }
 
@@ -249,7 +262,10 @@ public class Tracker {
                     String key = (name == null ? k : k.replace("{name}", name))
                             .replace("{tier}", tiers.getOrDefault(s.activity, "?"));
                     s.counters.merge(key, qty, Long::sum);
-                    if (key.equals("bosses")) emit("slayer.boss");
+                    if (key.equals("bosses")) {
+                        s.counters.merge(Costs.COUNTED, 1L, Long::sum); // les shurikens de ce boss sont comptés en vrai
+                        emit("slayer.boss");
+                    }
                     else if (key.equals("fails")) emit("slayer.fail");
                     else if (key.startsWith("mob:") && "diana".equals(s.activity)) emit("diana." + key.substring(4));
                 }
@@ -280,6 +296,238 @@ public class Tracker {
             s.mfSum.merge(item, mf, Long::sum);
             s.mfCount.merge(item, 1L, Long::sum);
         }
+    }
+
+    // ------------------------------------------------------------------ minage
+
+    /** Lieux de minage récents : {heure, activité ou null}, un par changement. */
+    private final java.util.ArrayDeque<Object[]> places = new java.util.ArrayDeque<>();
+    private Mining.Head block;
+    private long blockAt;
+    private String lastKey;
+    private long lastKeyAt, savedAt;
+    private Session lastKeySession;
+
+    /** Lieu de minage où tu es (null = ailleurs), donné chaque seconde par le mod. */
+    public synchronized void setMiningPlace(String activity, long now) {
+        if (places.isEmpty() || !java.util.Objects.equals(places.peekLast()[1], activity)) places.addLast(new Object[]{now, activity});
+        while (places.size() > 1) { // une minute et demie d'historique suffit
+            java.util.Iterator<Object[]> it = places.iterator();
+            it.next();
+            if (now - (Long) it.next()[0] < 90_000) break;
+            places.removeFirst();
+        }
+    }
+
+    /** Lieu de minage à cet instant. */
+    private String placeAt(long t) {
+        String p = null;
+        for (Object[] o : places) if ((Long) o[0] <= t) p = (String) o[1];
+        return p;
+    }
+
+    private Session mine(String place, long now) {
+        RateConfig.Activity a = place == null ? null : cfg.activity(place);
+        return a == null ? null : touch(a, now);
+    }
+
+    /** Session de minage à créditer pour un événement du chat : le lieu où tu es, sinon la dernière encore active (logs importés). */
+    private Session mineNow(long now) {
+        String p = placeAt(now);
+        if (p != null) return mine(p, now);
+        Session best = null;
+        if (places.isEmpty()) {
+            for (Session s : open.values()) {
+                RateConfig.Activity a = cfg.activity(s.activity);
+                if (Mining.is(a) && !Mining.CORPSE.equals(a.id) && now - s.lastEvent <= idleMs(a) && (best == null || s.lastEvent > best.lastEvent)) best = s;
+            }
+        }
+        if (best != null) advance(best, cfg.activity(best.activity), now);
+        return best;
+    }
+
+    private String mining(String raw, String msg, long now) {
+        if (block != null && now - blockAt > 3000) block = null;
+        if (block != null) {
+            if (Mining.line(msg)) {
+                block = null;
+                return null;
+            }
+            // les objets sont en retrait de 4 espaces : un message d'un joueur au milieu du bloc ne l'est pas
+            if (!FORMATTING.matcher(raw).replaceAll("").startsWith("    ") || msg.equals("REWARDS")) return null;
+            Map.Entry<String, Long> it = Mining.item(msg);
+            Session s = it == null ? null : open.get(blockPlace());
+            if (s == null) return null;
+            if (it.getKey().endsWith(" Powder")) {
+                if (now - boardPowderAt > 60_000) s.counters.merge(Mining.POWDER + it.getKey().replace(" Powder", ""), it.getValue(), Long::sum);
+                return s.activity + " · poudre +" + it.getValue();
+            }
+            if (it.getKey().endsWith(" Experience")) return null;
+            recordDrop(s, it.getKey(), it.getValue(), -1, "MINING");
+            return s.activity + " · " + block.kind() + " : " + it.getValue() + "x " + it.getKey();
+        }
+        Mining.Head h = Mining.head(msg);
+        if (h != null) {
+            block = h;
+            blockAt = now;
+            Session s = mine(blockPlace(), now);
+            if (s == null) return null;
+            switch (h.kind()) {
+                case "corpse" -> {
+                    s.counters.merge("corpses", 1L, Long::sum);
+                    s.counters.merge("corpse:" + h.type(), 1L, Long::sum);
+                    String key = Mining.key(h.type());
+                    if (key != null && now - savedAt > 3000) {
+                        s.counters.merge(Mining.USED + key, 1L, Long::sum);
+                        lastKey = key;
+                        lastKeyAt = now;
+                        lastKeySession = s;
+                    }
+                    savedAt = 0;
+                }
+                case "nucleus" -> s.counters.merge("nucleus", 1L, Long::sum);
+                case "chest" -> s.counters.merge("chests", 1L, Long::sum);
+                default -> fossil(s);
+            }
+            return s.activity + " · " + h.kind() + (h.type() == null ? "" : " " + h.type());
+        }
+        if (Mining.KEY_SAVED.matcher(msg).find()) { // avant ou après le bloc du corpse : la clé n'est pas dépensée
+            if (lastKey != null && now - lastKeyAt <= 3000) {
+                lastKeySession.counters.computeIfPresent(Mining.USED + lastKey, (k, v) -> v > 1 ? v - 1 : null);
+                lastKeySession.counters.merge("keysSaved", 1L, Long::sum);
+                lastKey = null;
+            } else {
+                savedAt = now;
+            }
+            return "minage · clé gardée";
+        }
+        if (Mining.COMMISSION.matcher(msg).find()) {
+            Session s = mineNow(now);
+            if (s == null) return null;
+            s.counters.merge("commissions", 1L, Long::sum);
+            return s.activity + " · commission";
+        }
+        if (Mining.MINESHAFT.matcher(msg).find()) {
+            Session s = mine(Mining.GLACITE, now);
+            if (s == null) return null;
+            s.counters.merge("mineshafts", 1L, Long::sum);
+            return s.activity + " · mineshaft";
+        }
+        if (Mining.NO_FOSSIL.matcher(msg).find()) {
+            Session s = mine(Mining.GLACITE, now);
+            if (s == null) return null;
+            fossil(s);
+            return s.activity + " · fossile : rien";
+        }
+        return null;
+    }
+
+    private long shaftAt;
+    private String shaftServer;
+
+    /** Chaque seconde passée dans un mineshaft : le temps de la session des corpses, et le type du mineshaft à l'arrivée. */
+    public synchronized void inShaft(String code, String server, long now) {
+        RateConfig.Activity a = cfg.activity(Mining.CORPSE);
+        if (a == null || code == null) return;
+        Session s = open.get(a.id);
+        if (s != null && now - shaftAt > 5000) s.lastEvent = now; // le temps passé dehors ne compte pas
+        s = touch(a, now);
+        boolean same = server != null ? server.equals(shaftServer) : now - shaftAt <= 5000;
+        shaftAt = now;
+        if (same) return;
+        shaftServer = server == null ? "?" : server;
+        s.counters.merge("shafts", 1L, Long::sum);
+        s.counters.merge("shaft:" + code, 1L, Long::sum);
+    }
+
+    private String blockPlace() {
+        return switch (block.kind()) {
+            case "chest", "nucleus" -> Mining.HOLLOWS;
+            case "corpse" -> Mining.CORPSE;
+            default -> Mining.GLACITE;
+        };
+    }
+
+    /** Une fouille au Fossil Excavator dépense un Suspicious Scrap. */
+    private static void fossil(Session s) {
+        s.counters.merge("excavations", 1L, Long::sum);
+        s.counters.merge(Mining.USED + Mining.SCRAP, 1L, Long::sum);
+    }
+
+    /** Totaux de poudre du scoreboard : la hausse va au lieu où tu mines. */
+    private final Map<String, Long> boardPowder = new java.util.HashMap<>();
+    private long boardPowderAt;
+
+    public synchronized void onPowder(String type, long total, long now) {
+        Long old = boardPowder.put(type, total);
+        boardPowderAt = now;
+        String place = placeAt(now);
+        if (old == null || place == null || total <= old || total - old > 1_000_000) return; // dépensée, ou pas à toi (autre profil)
+        Session s = fishingNow(now) ? open.get(place) : mine(place, now);
+        if (s != null) s.counters.merge(Mining.POWDER + type, total - old, Long::sum);
+    }
+
+    /** Pêche en cours (Crystal Hollows, Dwarven Mines) : les sacks sont alors du loot de pêche. */
+    private boolean fishingNow(long now) {
+        Session f = recentFishing(now);
+        return f != null && now - f.lastEvent <= 60_000L && f.lastEvent >= arrived(now);
+    }
+
+    /** Depuis quand tu es dans une zone de minage (un trou de quelques secondes du scoreboard ne compte pas). */
+    private long arrived(long now) {
+        long since = 0, out = -1;
+        for (Object[] o : places) {
+            long t = (Long) o[0];
+            if (o[1] == null) out = t;
+            else if (out >= 0 && t - out > 5000) since = t;
+            if (o[1] != null) out = -1;
+        }
+        return since;
+    }
+
+    /** Tu casses des blocs dans une zone de minage : la session démarre tout de suite, sans attendre le message des sacks. */
+    public synchronized void onDigging(long now) {
+        String place = placeAt(now);
+        if (place != null && !fishingNow(now)) mine(place, now);
+    }
+
+    private int mineSack(String place, Map<String, Long> items, long now, long at) {
+        RateConfig.Activity a = cfg.activity(place);
+        if (a == null) return 0;
+        Map<String, Long> ok = new LinkedHashMap<>();
+        for (Map.Entry<String, Long> e : items.entrySet()) {
+            String item = Mining.name(e.getKey());
+            if (a.sackLoot.contains(item)) ok.merge(item, e.getValue(), Long::sum);
+            else dropLog.accept("INCONNU  " + place + " " + e.getValue() + " " + item + " : ne se mine pas, pas compté");
+        }
+        if (ok.isEmpty()) return 0;
+        boolean fresh = !open.containsKey(place);
+        Session s = touch(a, now);
+        if (fresh) { // le message arrive à la fin de la période qu'il résume
+            long before = Math.min(60_000L, Math.max(0, 2 * (now - at)));
+            s.start -= before;
+            s.activeMs += before;
+        }
+        int n = 0;
+        for (Map.Entry<String, Long> e : ok.entrySet()) {
+            long got = uncredited(e.getKey(), e.getValue(), now), qty = unpaid(s, e.getKey(), got);
+            if (got > 0 && Mining.raw(e.getKey()) > 0) s.counters.merge("mined", got * Mining.raw(e.getKey()), Long::sum);
+            if (qty <= 0) continue;
+            dropLog.accept("SACK  " + place + " +" + qty + " " + e.getKey());
+            s.drops.merge(e.getKey(), qty, Long::sum);
+            onDrop.accept(new DropEvent(place, e.getKey(), qty, -1, "SACKS", s));
+            n++;
+        }
+        return n;
+    }
+
+    /** Ce qui reste d'un objet arrivé dans un sack, sans la part déjà comptée via le chat. */
+    private long uncredited(String item, long qty, long now) {
+        long[] c = chatCredit.get(item);
+        if (c == null || now - c[1] >= 120_000L || c[0] <= 0) return qty;
+        long used = Math.min(qty, c[0]);
+        c[0] -= used;
+        return qty - used;
     }
 
     // ------------------------------------------------------------------ pêche
@@ -538,6 +786,12 @@ public class Tracker {
         if (pendingCasts > 0) pendingBait.merge(key, (long) n, Long::sum);
     }
 
+    /** Shurikens lancés : à la session la plus récente. */
+    public synchronized void onShuriken(long now, int n) {
+        Session s = mostRecentOpen();
+        if (s != null && n > 0) s.counters.merge(Costs.THROWN, (long) n, Long::sum);
+    }
+
     /** Lancers en attente (avant la première sea creature). */
     public synchronized long pendingCasts() {
         return pendingCasts;
@@ -629,7 +883,10 @@ public class Tracker {
 
     private Session mostRecentOpen() {
         Session best = null;
-        for (Session s : open.values()) if (best == null || s.lastEvent > best.lastEvent) best = s;
+        for (Session s : open.values()) {
+            if (Mining.CORPSE.equals(s.activity)) continue; // seul le contenu d'un corpse va dans cette session
+            if (best == null || s.lastEvent > best.lastEvent) best = s;
+        }
         return best;
     }
 
@@ -643,11 +900,48 @@ public class Tracker {
 
     /** Le sack a transformé ces objets en version Enchanted (comptée à part) : ils ne sont plus là. */
     public synchronized void onSackCompacted(String raw, long qty, long now) {
+        onSackCompacted(raw, qty, now, now);
+    }
+
+    public synchronized void onSackCompacted(String raw, long qty, long now, long at) {
+        String place = placeAt(at);
+        if (place != null && !fishingNow(now)) {
+            Session m = open.get(place);
+            String item = Mining.name(raw);
+            if (m == null || Mining.raw(item) == 0) return;
+            compact(m, item, qty);
+            long mined = m.get("mined") - qty * Mining.raw(item);
+            m.counters.put("mined", Math.max(0, mined));
+            return;
+        }
         Session s = mostRecentOpen();
-        if (s == null || now - s.lastEvent > 60_000L || !s.drops.containsKey(raw)) return;
-        long left = s.drops.get(raw) - qty;
-        if (left > 0) s.drops.put(raw, left);
-        else s.drops.remove(raw);
+        RateConfig.Activity a = s == null ? null : cfg.activity(s.activity);
+        if (a == null || now - s.lastEvent > 60_000L || !s.drops.containsKey(raw) && !a.sackLoot.contains(raw)) return;
+        compact(s, raw, qty);
+    }
+
+    /**
+     * Objets compactés avant cette session, mais dont la version Enchanted a été comptée dedans : les prochains reçus les remplacent,
+     * pour que rien ne soit compté deux fois.
+     */
+    private final Map<Session, Map<String, Long>> owed = new java.util.WeakHashMap<>();
+
+    private void compact(Session s, String item, long qty) {
+        long left = s.drops.getOrDefault(item, 0L) - qty;
+        if (left > 0) s.drops.put(item, left);
+        else s.drops.remove(item);
+        if (left < 0) owed.computeIfAbsent(s, k -> new java.util.HashMap<>()).merge(item, -left, Long::sum);
+        dropLog.accept("COMPACTÉ  " + s.activity + " -" + qty + " " + item + (left < 0 ? " (dont " + -left + " d'avant la session)" : ""));
+    }
+
+    /** Ce qui reste à compter une fois les objets déjà comptés sous leur forme Enchanted retirés. */
+    private long unpaid(Session s, String item, long qty) {
+        Map<String, Long> o = owed.get(s);
+        long due = o == null ? 0 : o.getOrDefault(item, 0L), used = Math.min(due, qty);
+        if (used <= 0) return qty;
+        o.put(item, due - used);
+        dropLog.accept("SACK  " + s.activity + " " + item + " : " + used + " déjà compté(s) dans la version Enchanted");
+        return qty - used;
     }
 
     /**
@@ -655,6 +949,13 @@ public class Tracker {
      *               (ajouté au jeu récemment) est alors forcément un drop
      */
     public synchronized int onSackItems(Map<String, Long> items, long now, boolean noMenu) {
+        return onSackItems(items, now, noMenu, now);
+    }
+
+    /** @param at milieu de la période que résume le message : le lieu de minage est celui de ce moment-là */
+    public synchronized int onSackItems(Map<String, Long> items, long now, boolean noMenu, long at) {
+        String place = placeAt(at);
+        if (place != null && !fishingNow(now)) return mineSack(place, items, now, at);
         Session s = mostRecentOpen();
         if (s == null || now - s.lastEvent > 60_000L) return 0;
         RateConfig.Activity a = cfg.activity(s.activity);
@@ -676,6 +977,7 @@ public class Tracker {
             }
             if (qty != e.getValue()) dropLog.accept("SACK  " + s.activity + " " + e.getKey() + " : " + e.getValue() + " dans le sack, "
                     + (e.getValue() - qty) + " déjà compté(s) via le chat");
+            qty = unpaid(s, e.getKey(), qty);
             if (qty <= 0) continue;
             dropLog.accept("SACK  " + s.activity + " +" + qty + " " + e.getKey());
             s.drops.merge(e.getKey(), qty, Long::sum);

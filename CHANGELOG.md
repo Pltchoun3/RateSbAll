@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.9.0
+
+### Added
+- **Party finder: `/rpf`.** List your party for Diana, fishing, mineshafts, mining, slayers or anything else, with a message, a minimum level and a minimum rate per hour. Players ask to join and you invite them with one click. Rate never sends an invite by itself. The party server is not online yet: until then, `/rpf` says so.
+- **Mineshafts:** Rate recognises every mineshaft type and counts them. Coloured boxes show the possible corpse spots of that type, and disappear once you see there is nothing. A corpse is only marked when you can really see it.
+- **Party waypoints:** positions sent in party chat become waypoints. One click (or `/rate share`) sends yours. Rate players in the same mineshaft share the corpses they find without using the chat.
+- **Mining tracker**, with one tracker per place: Dwarven Mines, Glacite (tunnels and mineshafts) and Crystal Hollows. The place is read from the scoreboard, so the Dwarven Mines and the Glacite never mix. Ores and gemstones from your sacks, commissions, powder, profit per hour, graphs and calendar.
+- **Corpse tracker** with its own sessions and profit, separate from mining: how many of each type, their loot, the cost of the keys, keys saved by Resourceful, and the profit per corpse.
+- Fossils, Crystal Nucleus runs and lockpicked chests are counted too. A Suspicious Scrap used in the excavator is taken off the profit.
+- **Every dye that can drop** is now in the calculator and the HUD (36 dyes). Rate counts them from your trackers, the Bestiary or the chat. For the few it cannot see (potions, secrets, runic mobs...), type your own number.
+- **Lootshare player counter** next to the name of a sea creature: `[3/5 LS]` means 3 players have hit it, out of 5 in range (30 blocks). It counts the player who caught it, visible hits, abilities (from the health the mob loses) and Blaze armor auras. The others are an estimate, since the game does not give their damage. Off, all, epic+ or legendary+ in "Mobs & lootshare".
+- **Shurikens in the costs** of every tracker (fishing, Diana, slayers): Rate counts the ones you really throw and takes them off the profit.
+- **New drops and sea creatures show in bold** for 5 seconds in the HUD, even when the item is below the visible list.
+- **Wild Strawberry Dye** counts the mature crops you break, and Vincent's visits. You can type the number you already had.
+- **Brass Dye** reads the visits the game already counts: open the Visitor's Logbook once for all your past visits. Accepted or refused, a visit counts.
+- **Overbloom** is read from the chat and used for the Wild Strawberry and Dung dyes.
+- You can set how many of each dye you own in the dye screen. Dyes noted in DyeAddons are picked up once.
+
+### Changed
+- **HUD positions are saved per place:** Hub, Crimson, Glacite, corpses, Diana... each keeps its own layout (columns, sizes, dye HUD). A new place starts with the layout of the last similar one. "Copy to other places" in `/rate edit` uses one layout everywhere.
+- **The HUD follows what you are doing:** only the current activity is shown. Mining starts its session as soon as you break blocks, without waiting for the sacks message.
+- **Dyes show the right unit**: treasures, corpses, commissions, dice... instead of "kills" everywhere. Magic Find and Looting no longer count for dyes that do not come from a mob.
+- **Inferno Minions:** Capsaicin Eyedrops are now taken off the profit, one per day for each minion on Hypergolic fuel. You can type your own price with the fuel prices.
+- Slayers: "Shurikens per boss" is only used for bosses done before this version.
+
+### Fixed
+- A dye dropped with no session running (Garden, dungeons...) was not counted.
+- When a sack turned 160 Enchanted Raw Cod into Enchanted Cooked Cod (or any enchanted item into its next form), the next drops of that item were ignored. They are now counted correctly.
+
 ## 1.8.0
 
 ### Added

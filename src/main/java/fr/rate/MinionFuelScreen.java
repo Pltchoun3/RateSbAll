@@ -26,6 +26,7 @@ import java.util.Map;
  */
 public class MinionFuelScreen extends BaseScreen {
     private static final int ROW = 22;
+    private static final String EYE = fr.rate.core.InfernoModel.EYEDROPS;
     private static boolean showAll;
     /** Carburant mis en avant (ouvert depuis le menu d'un minion), ou null. */
     private final String focusKey;
@@ -64,7 +65,8 @@ public class MinionFuelScreen extends BaseScreen {
         used.sort((a, b) -> usedBy.get(b) - usedBy.get(a));
         if (focusKey != null && !used.contains(focusKey)) used.add(0, focusKey);
         rows.addAll(used);
-        if (showAll || rows.isEmpty()) {
+        if (RateMod.config.minionEyedrops) rows.add(EYE);
+        if (showAll || used.isEmpty()) {
             for (int gr = 3; gr >= 1; gr--) {
                 for (String sp : MinionFuel.SPECIALTIES) {
                     String key = MinionFuel.infernoKey(gr, sp);
@@ -165,8 +167,11 @@ public class MinionFuelScreen extends BaseScreen {
         stepper(g, rx, ry, rw, Lang.t("Distance du HUD"), c.minionHudRange + Lang.t(" blocs"),
                 () -> c.minionHudRange = Math.max(5, c.minionHudRange - 5), () -> c.minionHudRange = Math.min(64, c.minionHudRange + 5));
         ry += 24;
-        ui.toggle(rx + 8, ry, rw - 16, "Capsaicin Eyedrops", c.minionEyedrops, () -> c.minionEyedrops = !c.minionEyedrops);
-        hint(g, rx, ry + 14, rw, Lang.t("si tu en mets sur tes Inferno (+30 %)"));
+        ui.toggle(rx + 8, ry, rw - 16, "Capsaicin Eyedrops", c.minionEyedrops, () -> {
+            c.minionEyedrops = !c.minionEyedrops;
+            rebuildWidgets();
+        });
+        hint(g, rx, ry + 14, rw, Lang.t("+30 % de rares, et leur prix retiré du profit"));
         ry += 34;
         for (String l : new String[]{
                 Lang.t("§7Bonus de vitesse : rien à régler"),
@@ -181,6 +186,7 @@ public class MinionFuelScreen extends BaseScreen {
 
     /** {nom affiché, détail} d'un carburant. */
     private static String[] label(String key) {
+        if (key.equals(EYE)) return new String[]{"§9" + EYE, Lang.t("1 par Inferno Hypergolic et par jour")};
         for (int gr = 1; gr <= 3; gr++) {
             for (String sp : MinionFuel.SPECIALTIES) {
                 if (!MinionFuel.infernoKey(gr, sp).equals(key)) continue;

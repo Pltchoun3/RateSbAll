@@ -37,6 +37,7 @@ final class SackReader {
             if (RateHud.inChest(mc)) lastMenu = System.currentTimeMillis();
             if (mc.gui.screen() instanceof AbstractContainerScreen<?> s) {
                 String title = s.getTitle().getString();
+                fr.rate.core.DyeChat.onTitle(title, System.currentTimeMillis());
                 if (title.contains("Sack")) lastSackMenu = System.currentTimeMillis();
             }
         } catch (Throwable ignored) {
@@ -65,6 +66,7 @@ final class SackReader {
         }
         java.util.regex.Matcher w = WINDOW.matcher(plain);
         long window = ((w.find() ? Long.parseLong(w.group(1)) : 30) + 3) * 1000L;
+        long at = now - (window - 3000) / 2; // le milieu de la période résumée : c'est là que l'essentiel a été ramassé
         if (now - lastSackMenu < window) { // tu manipulais un sack : rien n'est un drop
             if (!ch.added().isEmpty()) DropLog.write("IGNORÉ  [Sacks] " + ch.added() + " : menu de sack ouvert");
             return;
@@ -91,8 +93,8 @@ final class SackReader {
             }
             if (n > 0) drops.put(item, n);
         }
-        if (!drops.isEmpty()) RateMod.tracker.onSackItems(drops, now, now - lastMenu > window);
-        for (String raw : packed) RateMod.tracker.onSackCompacted(raw, ch.removed().get(raw), now);
+        if (!drops.isEmpty()) RateMod.tracker.onSackItems(drops, now, now - lastMenu > window, at);
+        for (String raw : packed) RateMod.tracker.onSackCompacted(raw, ch.removed().get(raw), now, at);
     }
 
     /** La même info-bulle peut être posée sur plusieurs morceaux du message : on ne la lit qu'une fois. */

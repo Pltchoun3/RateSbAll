@@ -5,7 +5,7 @@ public final class RareDrops {
     private RareDrops() {}
 
     public static boolean isRare(DropEvent e, RateConfig.Activity a, Prices prices) {
-        if (a == null) return false;
+        if (a == null) return e.item().endsWith(" Dye"); // obtenue hors d'une activité suivie
         Boolean forced = prices.config() != null ? prices.config().itemAnimation.get(e.item()) : null;
         if (forced != null) return forced; // réglé à la main pour cet objet dans l'écran des prix
         RateConfig.AnimRule r = prices.config() != null ? prices.config().animRule(a) : null;

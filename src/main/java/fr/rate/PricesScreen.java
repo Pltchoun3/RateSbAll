@@ -108,10 +108,10 @@ public class PricesScreen extends BaseScreen {
         // groupe (Diana / Slayer / Fishing), puis boss ou lieu de pêche + état du scan de l'AH
         RateConfig.Activity cur = activity();
         boolean all = ALL.equals(current);
-        String[] groups = {null, "slayer", "fishing"};
-        int gsel = all ? 3 : cur.group == null ? 0 : "slayer".equals(cur.group) ? 1 : 2;
-        ui.segmented(x, y, 210, new String[]{"Diana", "Slayer", "Fishing", Lang.t("Tous")}, gsel, i -> {
-            if (i == 3) pick(ALL);
+        String[] groups = {null, "slayer", "fishing", "mining"};
+        int gsel = all ? 4 : cur.group == null ? 0 : "slayer".equals(cur.group) ? 1 : "mining".equals(cur.group) ? 3 : 2;
+        ui.segmented(x, y, 260, new String[]{"Diana", "Slayer", "Fishing", Lang.t("Minage"), Lang.t("Tous")}, gsel, i -> {
+            if (i == 4) pick(ALL);
             else if (i == 0) pick("diana");
             else {
                 List<RateConfig.Activity> grp = HubScreen.group(groups[i]);
@@ -135,7 +135,7 @@ public class PricesScreen extends BaseScreen {
         Ui.right(g, font, ah, x + w, y + 4, Ui.MUTED);
 
         // barre de recherche (à droite du choix Diana / Slayer / Fishing)
-        int sx = x + 218, sw = Math.max(80, Math.min(220, x + w - font.width(ah) - 12 - sx));
+        int sx = x + 268, sw = Math.max(80, Math.min(220, x + w - font.width(ah) - 12 - sx));
         Ui.field(g, sx, y, sw, 16, searchBox.isFocused());
         searchBox.setX(sx + 16);
         searchBox.setY(y + 4);

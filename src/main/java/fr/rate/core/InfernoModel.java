@@ -31,6 +31,13 @@ public final class InfernoModel {
         RARES.put("Reaper Pepper", 1 / 458_192.0);
         RARES.put("Gabagool the Fish", 1 / 3_927_273.0);
     }
+    public static final String EYEDROPS = "Capsaicin Eyedrops", EYEDROPS_ID = "CAPSAICIN_EYEDROPS_NO_CHARGES";
+
+    /** Les Eyedrops n'agissent que sur le carburant Hypergolic. @param fuelKey clé du carburant ({@link MinionFuel#infernoKey}) */
+    public static boolean usesEyedrops(String fuelKey, boolean on) {
+        return on && fuelKey != null && fuelKey.contains("Hypergolic");
+    }
+
     public static final String CERAMICS = "Hypergolic Ionized Ceramics";
 
     /**

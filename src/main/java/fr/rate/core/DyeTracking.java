@@ -39,6 +39,8 @@ public final class DyeTracking {
     public static Map<String, Long> rateTotals(List<Session> sessions, RateConfig cfg) {
         Map<String, Long> t = rateTotals(sessions);
         if (cfg.dyeKillOffset != null) for (Map.Entry<String, Long> e : cfg.dyeKillOffset.entrySet()) t.merge(e.getKey(), e.getValue(), Long::sum);
+        if (cfg.dyeCounts != null) for (Map.Entry<String, Long> e : cfg.dyeCounts.entrySet()) t.merge(e.getKey(), e.getValue(), Long::sum);
+        if (cfg.visitorVisits != null) for (Map.Entry<String, Long> e : Visitors.totals(cfg).entrySet()) t.merge(e.getKey(), e.getValue(), Math::max);
         return t;
     }
 
@@ -59,7 +61,7 @@ public final class DyeTracking {
     }
 
     public static Row row(DyeCalc.Dye d, RateConfig cfg, Map<String, Long> kills, double mf, int sbYear) {
-        double mult = DyeCalc.multiplier(mf, cfg.dyeLooting, cfg.dyeBonusPct(), cfg.vincentBoost(d.name(), sbYear));
+        double mult = DyeCalc.multiplier(d, mf, cfg.dyeLooting, cfg.dyeBonusPct(), cfg.vincentBoost(d.name(), sbYear));
         Map<String, Long> base = cfg.dyeBaseline.getOrDefault(d.name(), Map.of());
         RngMeter.State meter = cfg.rngMeters.get(d.activity());
         long req = RngMeter.required(d.name());
@@ -76,9 +78,9 @@ public final class DyeTracking {
                 long startXp = Math.max(0, meter.stored - n * Math.max(0, meter.xpPerBoss));
                 rngAvg = RngMeter.multiplier((startXp + meter.stored) / 2, req);
             }
-            expected += n * Math.min(1.0, mult * rngAvg / s.oneIn());
+            expected += n * Math.min(1.0, mult * DyeCalc.bloom(s) * rngAvg / s.oneIn());
             total += n;
-            perBoss = Math.max(perBoss, Math.min(1.0, mult * RngMeter.multiplier(meter, d.name()) / s.oneIn()));
+            perBoss = Math.max(perBoss, Math.min(1.0, mult * DyeCalc.bloom(s) * RngMeter.multiplier(meter, d.name()) / s.oneIn()));
         }
         String label = d.exclusiveSources() ? src.get(0).label() : "";
         double progress = req > 0 && meter != null ? RngMeter.progress(meter, d.name()) : -1;
@@ -96,6 +98,34 @@ public final class DyeTracking {
         cfg.dyeBaseline.put(d.name(), snap);
     }
 
+    /** Rien de lu pour l'instant alors que le jeu a le total : le menu à ouvrir, ou null. */
+    public static String toOpen(DyeCalc.Dye d, RateConfig cfg) {
+        if (d.count() == DyeCalc.Count.BESTIARY) {
+            for (DyeCalc.Source s : d.sources()) if (cfg.bestiaryKills.containsKey(s.counterKey())) return null;
+            return "Bestiary";
+        }
+        return d.name().equals("Brass Dye") && cfg.visitorVisits.isEmpty() ? "Visitor's Logbook" : null;
+    }
+
+    /** Dyes déjà obtenues d'après le fichier du mod DyeAddons. */
+    public static void importOwned(com.google.gson.JsonObject data, RateConfig cfg) {
+        if (!data.has("players")) return;
+        Map<String, Long> got = new HashMap<>();
+        for (var player : data.getAsJsonObject("players").entrySet()) {
+            var profiles = player.getValue().getAsJsonObject().getAsJsonObject("profiles");
+            if (profiles == null) continue;
+            for (var profile : profiles.entrySet()) {
+                var dyes = profile.getValue().getAsJsonObject().getAsJsonObject("dyeData");
+                if (dyes == null) continue;
+                for (var e : dyes.entrySet()) {
+                    var n = e.getValue().getAsJsonObject().get("dropped");
+                    if (n != null && n.getAsLong() > 0) got.merge(e.getKey() + " Dye", n.getAsLong(), Long::sum);
+                }
+            }
+        }
+        for (Map.Entry<String, Long> e : got.entrySet()) if (DyeCalc.byName(e.getKey()) != null) cfg.dyeOwned.merge(e.getKey(), e.getValue(), Math::max);
+    }
+
     // ------------------------------------------------------------------ lecture du Bestiary
 
     private static final Pattern KILLS = Pattern.compile("(?i)\\bkills\\b[^\\d]*([\\d,]+)");
@@ -104,7 +134,7 @@ public final class DyeTracking {
     private static final Map<String, String> ALIASES = Map.of("Siamese Lynx", "Siamese Lynxes");
 
     /**
-     * Lit un objet d'un menu du jeu : si c'est un mob Diana avec une ligne "Kills: N" dans sa description,
+     * Lit un objet d'un menu du jeu : si c'est un mob qui donne une dye, avec une ligne "Kills: N" dans sa description,
      * renvoie {"mob:Nom", N}. Sinon null.
      */
     public static Map.Entry<String, Long> parseBestiaryItem(String name, List<String> lore) {
@@ -113,7 +143,7 @@ public final class DyeTracking {
         boolean known = false;
         for (DyeCalc.Dye d : DyeCalc.dyes()) {
             if (d.exclusiveSources()) continue;
-            for (DyeCalc.Source s : d.sources()) if (s.label().equals(n)) known = true;
+            for (DyeCalc.Source s : d.sources()) if (s.counterKey().equals("mob:" + n)) known = true;
         }
         if (!known) return null;
         for (String line : lore) {
@@ -128,12 +158,20 @@ public final class DyeTracking {
         if (read.isEmpty()) return false;
         boolean changed = false;
         for (Map.Entry<String, Long> e : read.entrySet()) {
-            Long old = cfg.bestiaryKills.put(e.getKey(), e.getValue());
+            Long old = cfg.bestiaryKills.get(e.getKey());
+            // même nom sur deux îles (Enderman, Skeleton, Blaze) : on garde la famille la plus tuée
+            if (old != null && old > e.getValue() && !"diana".equals(home(e.getKey()))) continue;
+            cfg.bestiaryKills.put(e.getKey(), e.getValue());
             if (!e.getValue().equals(old)) changed = true;
             cfg.bestiaryRateAtRead.put(e.getKey(), rateNow.getOrDefault(e.getKey(), 0L));
         }
         cfg.bestiaryReadAt = now;
         return changed;
+    }
+
+    private static String home(String key) {
+        for (DyeCalc.Dye d : DyeCalc.dyes()) for (DyeCalc.Source s : d.sources()) if (s.counterKey().equals(key)) return d.activity();
+        return null;
     }
 
     /** Dyes suivis dans le HUD, dans l'ordre choisi. */

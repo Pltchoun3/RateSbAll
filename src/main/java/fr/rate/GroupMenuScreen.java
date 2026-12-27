@@ -20,12 +20,14 @@ public class GroupMenuScreen extends BaseScreen {
             Map.entry("hub", "Prismarine Shard"), Map.entry("water", "Raw Cod"), Map.entry("bayou", "Overflowing Trash Can"),
             Map.entry("crimson", "Magmafish"), Map.entry("hollows", "Worm Membrane"), Map.entry("mines", "Mithril"),
             Map.entry("winter", "Ice Bait"), Map.entry("spooky", "Werewolf Skin"), Map.entry("festival", "Shark Fin"),
+            Map.entry("mining_dwarven", "Mithril"), Map.entry("mining_glacite", "Umber"), Map.entry("mining_corpses", "Glacite Jewel"), Map.entry("mining_hollows", "Fine Ruby Gemstone"),
             Map.entry("lotus", "Lotus"), Map.entry("moonglade", "Raw Salmon"), Map.entry("torrhus", "Helix Log"));
     private static final Map<String, Integer> COLOR = Map.ofEntries(
             Map.entry("revenant", 0x74A12E), Map.entry("tarantula", 0xCB4154), Map.entry("sven", 0xB2FFFF),
             Map.entry("voidgloom", 0xB05BD6), Map.entry("inferno", 0xE25822), Map.entry("riftstalker", 0xD0304A),
             Map.entry("hub", 0x5CD7FF), Map.entry("water", 0x3F76E4), Map.entry("bayou", 0x6B8E23), Map.entry("crimson", 0xFF5533),
             Map.entry("hollows", 0xC080FF), Map.entry("mines", 0x8FA8B8), Map.entry("winter", 0xBFE8FF),
+            Map.entry("mining_dwarven", 0x7FD8A0), Map.entry("mining_glacite", 0x7FC8FF), Map.entry("mining_corpses", 0xFFC45A), Map.entry("mining_hollows", 0xE56BFF),
             Map.entry("spooky", 0xFF9A1F), Map.entry("festival", 0x2E9BDB), Map.entry("lotus", 0xFF8FD0),
             Map.entry("moonglade", 0x9FD3C7), Map.entry("torrhus", 0xD9A066));
 
@@ -38,7 +40,7 @@ public class GroupMenuScreen extends BaseScreen {
 
     @Override
     protected String heading() {
-        return "§7· " + ("fishing".equals(group) ? "Fishing" : "Slayer");
+        return "§7· " + ("fishing".equals(group) ? "Fishing" : "mining".equals(group) ? "Mining" : "Slayer");
     }
 
     static String icon(String id) {
@@ -47,11 +49,11 @@ public class GroupMenuScreen extends BaseScreen {
 
     @Override
     protected void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, int mouseX, int mouseY) {
-        boolean fishing = "fishing".equals(group);
+        boolean fishing = "fishing".equals(group), mining = "mining".equals(group);
         ui.button(x, y, 52, 16, "◀ Menu", false, this::onClose);
-        g.text(font, fishing ? Lang.t("Choisis un lieu de pêche") : Lang.t("Choisis un boss"), x + 60, y + 4, Ui.MUTED, false);
+        g.text(font, fishing ? Lang.t("Choisis un lieu de pêche") : mining ? Lang.t("Le lieu est reconnu tout seul") : Lang.t("Choisis un boss"), x + 60, y + 4, Ui.MUTED, false);
         // effacer toute la section (avec confirmation), en haut à droite
-        String resetLabel = fishing ? Lang.t("§cEffacer la pêche") : Lang.t("§cEffacer le Slayer");
+        String resetLabel = fishing ? Lang.t("§cEffacer la pêche") : mining ? Lang.t("§cEffacer le minage") : Lang.t("§cEffacer le Slayer");
         int rw = font.width(resetLabel) + 14;
         ui.button(x + w - rw, y, rw, 16, resetLabel, false, () -> minecraft.gui.setScreen(HardResetScreen.group(this, group)));
         if (fishing) {
@@ -62,14 +64,14 @@ public class GroupMenuScreen extends BaseScreen {
         List<RateConfig.Activity> acts = HubScreen.group(group);
         if (RateMod.config.activity(fr.rate.core.Spooky.ID) != null && fishing) acts.add(RateMod.config.activity(fr.rate.core.Spooky.ID));
         RateConfig.Activity all = fishing ? RateMod.config.activity(fr.rate.core.AllFishing.ID) : null;
-        int gap = 6, cols = fishing ? 4 : 3, rows = (acts.size() + cols - 1) / cols;
+        int gap = 6, cols = fishing || mining ? 4 : 3, rows = (acts.size() + cols - 1) / cols;
         int top = y + 24, actionsH = 22;
         if (all != null) {
             banner(g, all, x, top, w, 32, mouseX, mouseY);
             top += 32 + gap;
         }
         int cw = (w - gap * (cols - 1)) / cols;
-        int ch = Math.min(96, (h - (top - y) - actionsH - gap * (rows - 1)) / Math.max(1, rows));
+        int ch = Math.min(mining ? 130 : 96, (h - (top - y) - actionsH - gap * (rows - 1)) / Math.max(1, rows));
         for (int i = 0; i < acts.size(); i++) {
             RateConfig.Activity a = acts.get(i);
             int cx = x + (i % cols) * (cw + gap), cy = top + (i / cols) * (ch + gap);
@@ -77,14 +79,16 @@ public class GroupMenuScreen extends BaseScreen {
         }
 
         int ay = y + h - 16;
-        ui.button(x, ay, 110, 16, Lang.t("Profit & coûts"), false, () -> minecraft.gui.setScreen(fishing
+        if (!mining) ui.button(x, ay, 110, 16, Lang.t("Profit & coûts"), false, () -> minecraft.gui.setScreen(fishing
                 ? new FishingCostScreen(this, firstWithData(acts)) : new ProfitScreen(this, firstWithData(acts))));
-        ui.button(x + 114, ay, 50, 16, "Dyes", false, () -> minecraft.gui.setScreen(new DyeScreen(this)));
-        ui.button(x + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
-        ui.button(x + 336, ay, 48, 16, Lang.t("Sons"), false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
-        if (fishing) ui.button(x + 388, ay, 84, 16, "Mobs & loots", false, () -> minecraft.gui.setScreen(new MobLootScreen(this, firstWithData(acts))));
-        if (fishing) ui.button(x + 476, ay, 100, 16, Lang.t("Mobs et lootshare"), false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
-        ui.button(x + 242, ay, 90, 16, Lang.t("Prix des objets"), false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
+        int bx = mining ? x - 114 : x;
+        ui.button(bx + 114, ay, 50, 16, "Dyes", false, () -> minecraft.gui.setScreen(new DyeScreen(this)));
+        ui.button(bx + 168, ay, 70, 16, "Animations", false, () -> minecraft.gui.setScreen(new AnimationScreen(this)));
+        ui.button(bx + 336, ay, 48, 16, Lang.t("Sons"), false, () -> minecraft.gui.setScreen(new SoundScreen(this)));
+        if (mining) ui.button(bx + 388, ay, 70, 16, "Waypoints", false, () -> minecraft.gui.setScreen(new WaypointScreen(this)));
+        if (fishing) ui.button(bx + 388, ay, 84, 16, "Mobs & loots", false, () -> minecraft.gui.setScreen(new MobLootScreen(this, firstWithData(acts))));
+        if (fishing) ui.button(bx + 476, ay, 100, 16, Lang.t("Mobs et lootshare"), false, () -> minecraft.gui.setScreen(new FishingMobsScreen(this)));
+        ui.button(bx + 242, ay, 90, 16, Lang.t("Prix des objets"), false, () -> minecraft.gui.setScreen(new PricesScreen(this, firstWithData(acts))));
     }
 
     /** « Tout » : toute la pêche réunie, sur toute la largeur. */
@@ -157,6 +161,11 @@ public class GroupMenuScreen extends BaseScreen {
                 ly = line(g, x, ly, w, Lang.t("Lancers/SC"), cpc > 0 ? String.format(java.util.Locale.ROOT, "%.1f", cpc) : "—", y + h);
                 ly = line(g, x, ly, w, "Double hook", t.get("doubleHooks") + String.format(java.util.Locale.ROOT, "  §8%.1f%%", Stats.doubleHookPct(t)), y + h);
                 ly = line(g, x, ly, w, Lang.t("Loot share · Cocon"), t.get("lootShare") + " · " + t.get("cocooned"), y + h);
+            } else if (fr.rate.core.Mining.is(a)) {
+                ly = line(g, x, ly, w, Lang.t("Temps"), Stats.duration(t.activeMs), y + h);
+                for (String k : a.hudKeys) ly = line(g, x, ly, w, Stats.pretty(k), Stats.fmt(t.get(k)) + "  §8" + Stats.fmt(Stats.perHour(t, k)) + "/h", y + h);
+                double[] keys = fr.rate.core.Mining.keys(t, RateMod.prices);
+                if (keys[0] > 0) ly = line(g, x, ly, w, Lang.t("Clés"), (long) keys[0] + "  §c-" + Stats.fmt(keys[1]), y + h);
             } else {
                 ly = line(g, x, ly, w, "Boss", t.get("bosses") + "  §8" + Stats.fmt(Stats.perHour(t, "bosses")) + "/h", y + h);
                 ly = line(g, x, ly, w, Lang.t("Temps"), Stats.duration(t.activeMs), y + h);

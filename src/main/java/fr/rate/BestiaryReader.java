@@ -17,7 +17,7 @@ import java.util.Map;
 
 /**
  * Quand un menu du jeu est ouvert (ex. Bestiary → Mythological Creatures), lit les kills
- * des mobs Diana dans la description des objets ("Kills: 1,234").
+ * des mobs qui donnent une dye dans la description des objets ("Kills: 1,234").
  */
 final class BestiaryReader {
     private static Object lastScreen;
@@ -30,6 +30,9 @@ final class BestiaryReader {
             lastScreen = null;
             return;
         }
+        String title = screen.getTitle().getString();
+        boolean logbook = fr.rate.core.Visitors.isLogbook(title);
+        int newVisits = 0;
         Map<String, Long> read = new HashMap<>();
         for (Slot slot : screen.getMenu().slots) {
             ItemStack stack = slot.getItem();
@@ -40,6 +43,18 @@ final class BestiaryReader {
             for (Component c : lore.lines()) lines.add(c.getString());
             Map.Entry<String, Long> e = DyeTracking.parseBestiaryItem(stack.getHoverName().getString(), lines);
             if (e != null) read.put(e.getKey(), e.getValue());
+            String name = stack.getHoverName().getString();
+            if (!logbook && !name.equals(title)) continue; // menu d'un visiteur : son objet porte le même nom que le menu
+            fr.rate.core.Visitors.Visit v = fr.rate.core.Visitors.parse(name, lines);
+            if (v != null && fr.rate.core.Visitors.record(v, RateMod.config)) newVisits++;
+        }
+        if (newVisits > 0) {
+            RateMod.saveConfig();
+            if (logbook && mc.player != null) {
+                long all = 0;
+                for (long n : RateMod.config.visitorVisits.values()) all += n;
+                mc.player.sendSystemMessage(RateMod.msg(Lang.t("Logbook lu : §f") + all + Lang.t(" visites §7(utilisées pour la Brass Dye)")));
+            }
         }
         if (read.isEmpty()) return;
         String signature = read.toString();
@@ -54,7 +69,7 @@ final class BestiaryReader {
             if (mc.player != null) {
                 long total = 0;
                 for (long v : read.values()) total += v;
-                mc.player.sendSystemMessage(RateMod.msg(Lang.t("Bestiary lu : §f") + read.size() + Lang.t(" mobs Diana, ")
+                mc.player.sendSystemMessage(RateMod.msg(Lang.t("Bestiary lu : §f") + read.size() + Lang.t(" mobs, ")
                         + total + Lang.t(" kills §7(utilisés pour le HUD des dyes)")));
             }
         }

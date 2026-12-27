@@ -24,16 +24,29 @@ final class Sight {
         return cam == null || from(mc, cam, body);
     }
 
+    /** Ce point est-il visible d'ici ? */
+    static boolean point(Minecraft mc, Vec3 p) {
+        return mc.level != null && mc.player != null && clear(mc, mc.player.getEyePosition(), p);
+    }
+
     /** En F5, la caméra n'est plus à la place de tes yeux : il faut aussi que ce soit visible de là. null en vue normale. */
     private static Vec3 camera(Minecraft mc) {
         Object type = MobWatch.read(mc.options, "getCameraType", true);
         if (type == null || Boolean.TRUE.equals(MobWatch.read(type, "isFirstPerson", true))) return null;
-        Object r = MobWatch.read(mc, "gameRenderer", false);
-        Object c = r == null ? null : MobWatch.read(r, "mainCamera", true);
-        if (c == null && r != null) c = MobWatch.read(r, "getMainCamera", true);
+        return position(cameraObject(mc));
+    }
+
+    static Vec3 position(Object c) {
         Object p = c == null ? null : MobWatch.read(c, "position", true);
         if (p == null && c != null) p = MobWatch.read(c, "getPosition", true);
         return p instanceof Vec3 v ? v : null;
+    }
+
+    static Object cameraObject(Minecraft mc) {
+        Object r = MobWatch.read(mc, "gameRenderer", false);
+        Object c = r == null ? null : MobWatch.read(r, "mainCamera", true);
+        if (c == null && r != null) c = MobWatch.read(r, "getMainCamera", true);
+        return c;
     }
 
     private static boolean from(Minecraft mc, Vec3 eye, Entity body) {

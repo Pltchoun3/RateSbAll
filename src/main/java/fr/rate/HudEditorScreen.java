@@ -80,11 +80,11 @@ public class HudEditorScreen extends Screen {
         current = RateHud.placed(true, false);
     }
     private final Box dyes = new Box() {
-        public int x() { return cfg().dyeHudX; }
-        public int y() { return cfg().dyeHudY; }
-        public void move(int x, int y) { cfg().dyeHudX = x; cfg().dyeHudY = y; }
-        public float scale() { return cfg().dyeHudScale; }
-        public void setScale(float s) { cfg().dyeHudScale = s; }
+        public int x() { return cfg().hudPart("dyes").x; }
+        public int y() { return cfg().hudPart("dyes").y; }
+        public void move(int x, int y) { cfg().hudPart("dyes").x = x; cfg().hudPart("dyes").y = y; }
+        public float scale() { return cfg().hudPart("dyes").scale; }
+        public void setScale(float s) { cfg().hudPart("dyes").scale = s; }
         public int w() { return DyeHud.width(); }
         public int h() { return DyeHud.height(Math.max(1, DyeTracking.hudDyes(cfg()).size())); }
         public void draw(GuiGraphicsExtractor g) {
@@ -205,6 +205,16 @@ public class HudEditorScreen extends Screen {
     }
 
     private final String mode;
+    /** Lieu où tu étais en ouvrant l'éditeur : on y revient en sortant. */
+    private final String zoneBefore = RateMod.config.hudZone;
+
+    /** Nom du lieu dont on règle les places, ou null si elles valent partout. */
+    private String zoneName() {
+        String z = cfg().hudZone;
+        if (z == null || !rates() && !mode.equals("all") && !mode.equals("dyes")) return null;
+        RateConfig.Activity a = cfg().activity(z);
+        return a == null ? "Slayers" : a.name;
+    }
 
     /** Un des HUD de suivi : Diana, slayers ou pêche. */
     private boolean rates() {
@@ -248,15 +258,21 @@ public class HudEditorScreen extends Screen {
             cfg().hudShowDrops = d.hudShowDrops;
             cfg().hudShowProfit = d.hudShowProfit;
             cfg().hudColumns = d.hudColumns;
-            cfg().hudParts.clear();
+            if (all) {
+                cfg().hudParts.clear();
+                cfg().hudZones.clear();
+                cfg().hudLast.clear();
+            } else {
+                cfg().resetHudZone(d);
+            }
             cfg().hudHidden.removeIf(k -> all || k.startsWith(mode + "/"));
             cfg().hudPlaces.keySet().removeIf(k -> all || k.startsWith(mode + "/"));
             cfg().hudStyle = d.hudStyle;
         }
         if (all || mode.equals("dyes")) {
-            cfg().dyeHudX = d.dyeHudX;
-            cfg().dyeHudY = d.dyeHudY;
-            cfg().dyeHudScale = d.dyeHudScale;
+            cfg().hudPart("dyes").x = d.dyeHudX;
+            cfg().hudPart("dyes").y = d.dyeHudY;
+            cfg().hudPart("dyes").scale = d.dyeHudScale;
             cfg().dyeHudEnabled = d.dyeHudEnabled;
         }
         if (all || mode.equals("minions")) {
@@ -340,6 +356,13 @@ public class HudEditorScreen extends Screen {
                 cfg().hudStyle = styles[i];
                 refresh();
             });
+            if (rates() && inGroup(mode).size() > 1 && !mode.equals("slayer") && tw > 450) {
+                boolean done = System.currentTimeMillis() < copiedUntil;
+                ui.button(tx + 236, r2, 130, 16, done ? Lang.t("Copié partout") : Lang.t("Copier aux autres lieux"), done, () -> {
+                    cfg().copyHudToGroup(mode);
+                    copiedUntil = System.currentTimeMillis() + 2000;
+                });
+            }
         } else if (mode.equals("anim")) {
             ui.segmented(tx + 8, r2, 120, new String[]{"Drops", "Dyes"}, showDyeAnim ? 1 : 0, i -> {
                 showDyeAnim = i == 1;
@@ -406,6 +429,7 @@ public class HudEditorScreen extends Screen {
         ui.icon(x + 52, y, "+", more);
     }
 
+    private long copiedUntil;
     private boolean barTop;
 
     /** En bas de l'écran, ou en haut si elle cacherait le HUD choisi (pas pendant qu'on le déplace). */
@@ -433,7 +457,7 @@ public class HudEditorScreen extends Screen {
 
     // ------------------------------------------------------------------ activité montrée
 
-    private static final String[] GROUPS = {"diana", "slayer", "fishing"};
+    private static final String[] GROUPS = {"diana", "slayer", "fishing", "mining"};
 
     private static String group(RateConfig.Activity a) {
         return a.group == null || a.group.isEmpty() ? a.id : a.group;
@@ -493,7 +517,9 @@ public class HudEditorScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         refresh();
         ui.begin(g, font, mouseX, mouseY);
-        g.centeredText(font, Lang.t("§7Seul le HUD choisi est affiché · Échap pour revenir"), width / 2, 8, 0xFFFFFFFF);
+        String zone = zoneName();
+        g.centeredText(font, zone == null ? Lang.t("§7Seul le HUD choisi est affiché · Échap pour revenir")
+                : Lang.t("§7Places enregistrées pour :") + " §6" + zone + Lang.t(" §7· Échap pour revenir"), width / 2, 8, 0xFFFFFFFF);
 
         for (Box b : boxes()) {
             b.draw(g);
@@ -602,6 +628,7 @@ public class HudEditorScreen extends Screen {
     @Override
     public void onClose() {
         RateHud.previewActivity = null;
+        cfg().hudZone = zoneBefore;
         RateMod.saveConfig();
         minecraft.gui.setScreen(parent);
     }

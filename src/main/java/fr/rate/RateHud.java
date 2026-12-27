@@ -87,7 +87,7 @@ public final class RateHud {
 
     /** Une activité suivie est en cours (session Diana, slayer ou pêche ouverte). */
     static boolean active() {
-        return !RateMod.tracker.openSessions().isEmpty();
+        return !shown().isEmpty();
     }
 
     public static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
@@ -115,6 +115,7 @@ public final class RateHud {
      */
     static List<Placed> placed(boolean preview, boolean scrolled) {
         RateConfig cfg = RateMod.config;
+        syncZone(preview);
         Stats.listStyle = "LIST".equals(cfg.hudStyle);
         List<Block> blocks = blocks(preview, scrolled, null);
         boolean live = sessionScope() && active() && !(preview && previewActivity != null);
@@ -213,25 +214,36 @@ public final class RateHud {
     static final fr.rate.core.PartView VIEW = new fr.rate.core.PartView();
 
     /**
-     * Sessions affichées : en changeant de lieu de pêche, seul le dernier reste à l'écran. L'autre session n'est pas
-     * perdue, elle reprend si tu y retournes tout de suite, sinon elle se ferme toute seule.
+     * Session affichée : une seule, celle de ce que tu fais en ce moment. L'autre n'est pas perdue : elle reprend si tu y
+     * retournes tout de suite, sinon elle se ferme toute seule.
      */
     static List<Session> shown() {
-        List<Session> out = new ArrayList<>();
-        Session fishing = null;
+        // dans un mineshaft (et juste après un corpse), les corpses
+        long now = System.currentTimeMillis();
+        Session best = null;
         for (Session s : RateMod.tracker.openSessions()) {
-            if (fishing(s) && (fishing == null || s.lastEvent > fishing.lastEvent)) fishing = s;
+            if (corpses(s)) {
+                if (now - s.lastEvent < 15_000) return List.of(s);
+            } else if (best == null || s.lastEvent > best.lastEvent) {
+                best = s;
+            }
         }
-        for (Session s : RateMod.tracker.openSessions()) if (!fishing(s) || s == fishing) out.add(s);
-        return out;
+        return best == null ? List.of() : List.of(best);
     }
 
-    private static boolean fishing(Session s) {
-        RateConfig.Activity a = RateMod.config.activity(s.activity);
-        return a != null && "fishing".equals(a.group);
+    /** Prend les places enregistrées pour le lieu affiché ; sans session en cours, celles du dernier lieu restent. */
+    static void syncZone(boolean preview) {
+        RateConfig.Activity a = null;
+        if (preview && previewActivity != null) a = RateMod.config.activity(previewActivity);
+        else for (Session s : shown()) a = RateMod.config.activity(s.activity);
+        if (a != null) RateMod.config.useHudZone(a);
     }
 
-    /** Type de HUD d'une activité (son fond se règle à part) : diana, slayer ou fishing. */
+    private static boolean corpses(Session s) {
+        return fr.rate.core.Mining.CORPSE.equals(s.activity);
+    }
+
+    /** Type de HUD d'une activité (son fond se règle à part) : diana, slayer, fishing ou mining. */
     static String type(RateConfig.Activity a) {
         return a.group == null || a.group.isEmpty() ? a.id : a.group;
     }

@@ -44,6 +44,7 @@ public class AnimationScreen extends BaseScreen {
     /** Règle modifiable (créée à partir des valeurs par défaut au premier changement). */
     private static RateConfig.AnimRule rule(RateConfig.Activity a) {
         RateConfig.AnimRule r = cfg().animations.computeIfAbsent(a.id, k -> cfg().animRule(a));
+        if (fr.rate.core.Mining.is(a)) for (RateConfig.Activity o : cfg().activities) if (fr.rate.core.Mining.is(o)) cfg().animations.put(o.id, r);
         if ("fishing".equals(a.group)) { // la même règle (même objet) pour tous les lieux de pêche
             for (RateConfig.Activity o : cfg().activities) if ("fishing".equals(o.group)) cfg().animations.put(o.id, r);
         }
@@ -116,8 +117,12 @@ public class AnimationScreen extends BaseScreen {
 
         // une seule ligne pour toute la pêche (elle règle tous les lieux d'un coup)
         List<RateConfig.Activity> acts = new ArrayList<>();
-        boolean fishingAdded = false;
+        boolean fishingAdded = false, miningAdded = false;
         for (RateConfig.Activity o : cfg().activities) {
+            if (fr.rate.core.Mining.is(o)) {
+                if (miningAdded) continue;
+                miningAdded = true;
+            }
             if ("fishing".equals(o.group)) {
                 if (fishingAdded) continue;
                 fishingAdded = true;
@@ -128,7 +133,7 @@ public class AnimationScreen extends BaseScreen {
         String lastGroup = null;
         for (RateConfig.Activity a : acts) {
             RateConfig.AnimRule r = cfg().animRule(a);
-            String label = "slayer".equals(a.group) ? "Slayer · " + a.name : "fishing".equals(a.group) ? Lang.t("Fishing (tous les lieux)") : a.name;
+            String label = "slayer".equals(a.group) ? "Slayer · " + a.name : "fishing".equals(a.group) ? Lang.t("Fishing (tous les lieux)") : fr.rate.core.Mining.is(a) ? Lang.t("Minage (tous les lieux)") : a.name;
             boolean off = !r.enabled || !cfg().rareAnimation;
             if (a.group != null && !a.group.equals(lastGroup) && lastGroup == null && ry > ty + 24) {
                 g.fill(x + 6, ry - 4, x + w - 6, ry - 3, 0x30FFFFFF);
@@ -143,7 +148,7 @@ public class AnimationScreen extends BaseScreen {
             ui.toggle(cRng, ry + 1, 140, "Pray to RNGesus", r.rngesus, () -> rule(a).rngesus = !rule(a).rngesus);
             ry += rowH;
         }
-        g.text(font, Ui.ellipsis(font, Lang.t("Animation si le drop vaut au moins la valeur choisie, ou s'il est annoncé PRAY TO RNGESUS / RNGESUS INCARNATE."), w - 20),
+        if (ry < y + h - 12) g.text(font, Ui.ellipsis(font, Lang.t("Animation si le drop vaut au moins la valeur choisie, ou s'il est annoncé PRAY TO RNGESUS / RNGESUS INCARNATE."), w - 20),
                 x + 10, y + h - 12, Ui.FAINT, false);
     }
 }

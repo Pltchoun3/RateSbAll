@@ -38,7 +38,7 @@ public class RateScreen extends BaseScreen {
     @Override
     protected String heading() {
         RateConfig.Activity a = activity();
-        return "§7· " + ("slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : "") + a.name;
+        return "§7· " + ("slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : fr.rate.core.Mining.is(a) ? "Mining · " : "") + a.name;
     }
 
     /** Onglets : les activités du même groupe (les 6 slayers), sinon aucun. */
@@ -136,10 +136,17 @@ public class RateScreen extends BaseScreen {
 
         // ---- cartes du bas
         int by = cy + ch + 6;
-        int half = (w - 6) / 2;
         Session t = Stats.total(scope, a.id);
+        boolean corpses = fr.rate.core.Mining.CORPSE.equals(a.id);
+        int half = corpses ? (w - 12) * 30 / 100 : (w - 6) / 2;
+        if (corpses) {
+            int kw = (w - 12) * 34 / 100;
+            drawCorpses(g, t, x + half + 6, by, kw, cardsH);
+            drawDrops(g, a, t, x + half + kw + 12, by, w - half - kw - 12, cardsH);
+        } else {
+            drawDrops(g, a, t, x + half + 6, by, w - half - 6, cardsH);
+        }
         drawTotals(g, a, t, scope.size(), scopeName, x, by, half, cardsH);
-        drawDrops(g, a, t, x + half + 6, by, w - half - 6, cardsH);
 
         // ---- actions
         int ay = y + h - 16;
@@ -199,9 +206,9 @@ public class RateScreen extends BaseScreen {
         }
         List<TipCell> mobs = new ArrayList<>();
         List<Map.Entry<String, Long>> ms = new ArrayList<>();
-        for (Map.Entry<String, Long> c : s.counters.entrySet()) if (c.getKey().startsWith("mob:") || c.getKey().startsWith("boss:")) ms.add(c);
+        for (Map.Entry<String, Long> c : s.counters.entrySet()) if (c.getKey().startsWith("mob:") || c.getKey().startsWith("corpse:") || c.getKey().startsWith("boss:")) ms.add(c);
         ms.sort(Stats.RAREST);
-        for (Map.Entry<String, Long> c : ms) mobs.add(new TipCell(c.getKey().substring(c.getKey().indexOf(':') + 1), "§f" + c.getValue(), null));
+        for (Map.Entry<String, Long> c : ms) mobs.add(new TipCell(c.getKey().startsWith("corpse:") ? Stats.pretty(c.getKey()) + " Corpse" : c.getKey().substring(c.getKey().indexOf(':') + 1), "§f" + c.getValue(), null));
 
         // place : l'en-tête, 3 rangées de mobs au plus, le reste pour les drops
         fr.rate.core.BaitCraft.Hourly whale = "fishing".equals(a.group) ? fr.rate.core.BaitCraft.hourly(s, RateMod.prices) : null;
@@ -239,7 +246,7 @@ public class RateScreen extends BaseScreen {
             Ui.right(g, font, Ui.money(whale.noHead()) + "§7/h", x + w - 8, wy + 12, Ui.TEXT);
         }
         if (mobRows > 0) {
-            g.text(font, "Mobs" + (mobs.size() > mobRows * 2 ? " §8(" + mobs.size() + Lang.t(" différents)") : ""), x + 8, ly, Ui.ACCENT, false);
+            g.text(font, (fr.rate.core.Mining.is(a) ? "Corpses" : "Mobs") + (mobs.size() > mobRows * 2 ? " §8(" + mobs.size() + Lang.t(" différents)") : ""), x + 8, ly, Ui.ACCENT, false);
             ly = cells(g, mobs, mobRows, 11, x + 8, ly + 12, col) + 2;
         }
         int hidden = drops.size() - dropRows * 2;
@@ -361,16 +368,28 @@ public class RateScreen extends BaseScreen {
         g.text(font, title, x + 8, y + 6, Ui.ACCENT, false);
         g.text(font, sessions + " sessions · " + Stats.duration(t.activeMs), x + 8 + font.width(title) + 6, y + 6, Ui.FAINT, false);
         int ly = y + 20;
-        ly = row(g, x, ly, w, Stats.pretty(a.rateBase), t.get(a.rateBase) + "  §8" + Stats.fmt(Stats.perHour(t, a.rateBase)) + "/h", y + h);
+        ly = row(g, x, ly, w, Stats.pretty(a.rateBase), count(t.get(a.rateBase)) + "  §8" + Stats.fmt(Stats.perHour(t, a.rateBase)) + "/h", y + h);
         for (String k : a.hudKeys) {
             if (k.equals(a.rateBase)) continue;
-            ly = row(g, x, ly, w, Stats.pretty(k), t.get(k) + "  §8" + Stats.fmt(Stats.perHour(t, k)) + "/h", y + h);
+            ly = row(g, x, ly, w, Stats.pretty(k), count(t.get(k)) + "  §8" + Stats.fmt(Stats.perHour(t, k)) + "/h", y + h);
         }
         if ("fishing".equals(a.group)) {
             double cpc = Stats.castsPerCatch(t);
             ly = row(g, x, ly, w, Lang.t("§bLancers par SC"), cpc > 0 ? String.format(Locale.ROOT, "%.1f", cpc) : "§8—", y + h);
             ly = row(g, x, ly, w, "§bDouble hook", String.format(Locale.ROOT, "%.1f%%", Stats.doubleHookPct(t)), y + h);
             ly = row(g, x, ly, w, "§bLoot share", t.get("lootShare") + "  §8" + Stats.fmt(Stats.perHour(t, "lootShare")) + "/h", y + h);
+        }
+        if (fr.rate.core.Mining.is(a)) {
+            for (Map.Entry<String, Long> p : fr.rate.core.Mining.powder(t).entrySet()) {
+                ly = row(g, x, ly, w, "§2" + p.getKey() + " Powder", Stats.fmt(p.getValue()) + "  §8" + Stats.fmt(p.getValue() / t.hours()) + "/h", y + h);
+            }
+        }
+        List<Map.Entry<String, Long>> shafts = new ArrayList<>();
+        for (Map.Entry<String, Long> e : t.counters.entrySet()) if (e.getKey().startsWith("shaft:")) shafts.add(e);
+        shafts.sort((p, q) -> Long.compare(q.getValue(), p.getValue()));
+        for (Map.Entry<String, Long> e : shafts) {
+            fr.rate.core.Shafts.Type type = fr.rate.core.Shafts.type(e.getKey().substring(6));
+            ly = row(g, x, ly, w, type.color() + type.name(), e.getValue() + "  §8" + Stats.pct(e.getValue(), t.get("shafts")), y + h);
         }
         if (t.get("cocooned") > 0 || "fishing".equals(a.group)) {
             ly = row(g, x, ly, w, "§bCocooned", t.get("cocooned") + "  §8" + Stats.fmt(Stats.perHour(t, "cocooned")) + "/h", y + h);
@@ -379,6 +398,31 @@ public class RateScreen extends BaseScreen {
                 + Stats.fmt(Stats.profitPerHour(t, RateMod.prices)) + "/h", y + h);
         for (RateConfig.Ratio r : a.ratios) {
             ly = row(g, x, ly, w, "§d" + r.label, t.get(r.num) + "  §8" + Stats.pct(t.get(r.num), t.get(r.den)), y + h);
+        }
+    }
+
+    private static String count(long n) {
+        return n >= 100_000 ? Stats.fmt(n) : String.valueOf(n);
+    }
+
+    /** Corpses : nombre et part par type, clés dépensées, valeur du loot, profit par corpse. */
+    private void drawCorpses(GuiGraphicsExtractor g, Session t, int x, int y, int w, int h) {
+        Ui.card(g, x, y, w, h);
+        long all = t.get("corpses");
+        g.text(font, "Corpses", x + 8, y + 6, Ui.ACCENT, false);
+        g.text(font, all + "  " + Stats.fmt(Stats.perHour(t, "corpses")) + "/h", x + 8 + font.width("Corpses") + 6, y + 6, Ui.FAINT, false);
+        double[] keys = fr.rate.core.Mining.keys(t, RateMod.prices);
+        double loot = RateMod.prices.value(t.drops);
+        int ly = y + 20;
+        ly = row(g, x, ly, w, Lang.t("Profit par corpse"), all > 0 ? "§a" + Stats.fmt((loot - keys[1]) / all) : "—", y + h);
+        ly = row(g, x, ly, w, Lang.t("Valeur du loot"), Stats.fmt(loot), y + h);
+        ly = row(g, x, ly, w, Lang.t("Clés §8(") + (long) keys[0] + (t.get("keysSaved") > 0 ? ", " + t.get("keysSaved") + Lang.t(" gardées") : "") + ")", keys[1] > 0 ? "§c-" + Stats.fmt(keys[1]) : "0", y + h);
+        for (String c : fr.rate.core.Mining.CORPSES) {
+            long n = t.get("corpse:" + c);
+            if (n == 0 && all > 0) continue;
+            String key = fr.rate.core.Mining.key(c);
+            double p = key == null ? 0 : RateMod.prices.price(key);
+            ly = row(g, x, ly, w, Stats.pretty("corpse:" + c) + (key == null ? "" : Lang.t(" §8clé ") + (p > 0 ? Stats.fmt(p) : "?")), n + "  §8" + Stats.pct(n, all), y + h);
         }
     }
 
@@ -392,7 +436,7 @@ public class RateScreen extends BaseScreen {
     private void drawDrops(GuiGraphicsExtractor g, RateConfig.Activity a, Session t, int x, int y, int w, int h) {
         Ui.card(g, x, y, w, h);
         g.text(font, "Drops", x + 8, y + 6, Ui.ACCENT, false);
-        g.text(font, "fishing".equals(a.group) ? Lang.t("% par sea creature") : Lang.t("% sur le mob qui le donne"), x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
+        g.text(font, fr.rate.core.Mining.is(a) ? Lang.t("par heure") : "fishing".equals(a.group) ? Lang.t("% par sea creature") : Lang.t("% sur le mob qui le donne"), x + 8 + font.width("Drops") + 6, y + 6, Ui.FAINT, false);
         int ly = y + 23;
         if (t.drops.isEmpty()) {
             g.text(font, Lang.t("Aucun drop"), x + 8, ly + 2, Ui.FAINT, false);
@@ -411,7 +455,7 @@ public class RateScreen extends BaseScreen {
             ItemIcons.draw(g, d.getKey(), 0x808080, x + 6, ly - 4);
             double mf = t.avgMf(d.getKey());
             double value = RateMod.prices.price(d.getKey()) * d.getValue();
-            String right = "§f" + d.getValue() + " §8" + Stats.pct(d.getValue(), t.get(a.sourceOf(d.getKey())))
+            String right = "§f" + count(d.getValue()) + " §8" + (fr.rate.core.Mining.is(a) ? Stats.fmt(d.getValue() / t.hours()) + "/h" : Stats.pct(d.getValue(), t.get(a.sourceOf(d.getKey()))))
                     + (mf >= 0 ? " §d✯" + Math.round(mf) : "") + (value > 0 ? " §a" + Stats.fmt(value) : "");
             int rw = font.width(right);
             g.text(font, Ui.ellipsis(font, d.getKey(), w - 34 - rw), x + 26, ly, Ui.TEXT, false);

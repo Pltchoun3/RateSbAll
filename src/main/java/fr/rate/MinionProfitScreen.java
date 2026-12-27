@@ -357,6 +357,7 @@ public class MinionProfitScreen extends BaseScreen {
         ry = line(g, x, ry, w, Lang.t("Plein en"), r.fillH() == Double.POSITIVE_INFINITY ? Lang.t("§aplus de ") + s.visitH + " h" : String.format(fr.rate.core.Lang.locale(), "§e%.1f h", r.fillH()));
         if (r.lostPct() > 0) ry = line(g, x, ry, w, Lang.t("Perdu, faute de place"), String.format(fr.rate.core.Lang.locale(), "§c%.0f %%", r.lostPct() * 100));
         if (r.fuelCost() > 0 || r.noPrice()) ry = line(g, x, ry, w, Lang.t("Carburant par jour"), r.noPrice() ? Lang.t("§eprix inconnu") : "§c−" + Stats.fmt(r.fuelCost()));
+        if (RateMod.config.minionEyedrops && r.fuel() != null && r.fuel().grade == 3 && market != null) ry = line(g, x, ry, w, Lang.t("§8  dont Capsaicin Eyedrops"), market.eyedrops() > 0 ? "§8−" + Stats.fmt(market.eyedrops()) : Lang.t("§eprix inconnu"));
         if (r.fuel() != null && r.fuel().hours > 0) ry = line(g, x, ry, w, Lang.t("À recharger"), "§e" + r.fuel().desc.substring(r.fuel().desc.indexOf('·') + 2).split(" · ")[0] + Lang.t(" chacun"));
         ry = line(g, x, ry, w, Lang.t("Coût"), "§f" + invest(r) + Lang.t(" §8remboursé en §e") + payback(r));
         ry = line(g, x, ry, w, Lang.t("§fNet par minion"), Ui.money(r.net()) + Lang.t("§7/j"));

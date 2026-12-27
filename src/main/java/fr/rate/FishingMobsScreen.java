@@ -39,11 +39,15 @@ public class FishingMobsScreen extends FishingMessagesScreen {
         g.text(font, Lang.t("Contour lootshare"), x, y + 4, Ui.TEXT, false);
         ui.segmented(x + 110, y, 270, new String[]{Lang.t("Éteint"), Lang.t("Tous"), Lang.t("Épique+"), Lang.t("Légendaire+")}, index(OUTLINE, cfg.shareOutline), i -> cfg.shareOutline = OUTLINE[i]);
         g.text(font, Ui.ellipsis(font, Lang.t("§cpas encore §8· §aassuré"), w - 390), x + 390, y + 4, Ui.MUTED, false);
+        g.text(font, Lang.t("Compteur de joueurs"), x, y + 23, Ui.TEXT, false);
+        ui.segmented(x + 110, y + 19, 270, new String[]{Lang.t("Éteint"), Lang.t("Tous"), Lang.t("Épique+"), Lang.t("Légendaire+")}, index(OUTLINE, cfg.shareCount), i -> cfg.shareCount = OUTLINE[i]);
+        g.text(font, Ui.ellipsis(font, Lang.t("§e3§7/5 LS §8= 3 ont tapé, 5 à portée"), w - 390), x + 390, y + 23, Ui.MUTED, false);
+        y += 19;
         g.text(font, Lang.t("Cacher les mobs"), x, y + 23, Ui.TEXT, false);
         ui.segmented(x + 110, y + 19, 180, new String[]{Lang.t("Jamais"), Lang.t("En party"), Lang.t("Toujours")}, index(WHEN, cfg.hideMobsWhen), i -> cfg.hideMobsWhen = WHEN[i]);
         ui.toggle(x + 300, y + 20, 130, Lang.t("Garder les miens"), cfg.keepOwnMobs, () -> cfg.keepOwnMobs = !cfg.keepOwnMobs);
         if ("PARTY".equals(cfg.hideMobsWhen)) g.text(font, Ui.ellipsis(font, Party.in() ? Lang.t("§aen party") : Lang.t("§8pas en party"), w - 442), x + 442, y + 23, Ui.MUTED, false);
-        return 40;
+        return 59;
     }
 
     private static int index(String[] a, String v) {

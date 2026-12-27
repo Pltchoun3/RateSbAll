@@ -72,7 +72,7 @@ public final class Reset {
         final List<Session> live = new ArrayList<>();
         Erased erased;
         final Map<String, Long> offsetAdded = new LinkedHashMap<>();
-        Map<String, Long> dyeOwned, dyeKillOffset;
+        Map<String, Long> dyeOwned, dyeKillOffset, dyeCounts, bestiaryAt;
         Map<String, Map<String, Long>> dyeBaseline;
 
         Undo(Scope scope) {
@@ -131,6 +131,10 @@ public final class Reset {
             u.dyeOwned = new LinkedHashMap<>(cfg.dyeOwned);
             u.dyeBaseline = new LinkedHashMap<>(cfg.dyeBaseline);
             u.dyeKillOffset = new LinkedHashMap<>(cfg.dyeKillOffset);
+            u.dyeCounts = new LinkedHashMap<>(cfg.dyeCounts);
+            u.bestiaryAt = new LinkedHashMap<>(cfg.bestiaryRateAtRead);
+            cfg.dyeCounts.clear();
+            cfg.bestiaryRateAtRead.clear(); // Rate repart de 0 : les prochains kills s'ajoutent tout de suite au Bestiary
             cfg.dyeOwned.clear();
             cfg.dyeBaseline.clear();
             cfg.dyeKillOffset.clear();
@@ -185,6 +189,8 @@ public final class Reset {
             cfg.dyeOwned.putAll(u.dyeOwned);
             cfg.dyeBaseline.putAll(u.dyeBaseline);
             cfg.dyeKillOffset.putAll(u.dyeKillOffset);
+            cfg.dyeCounts.putAll(u.dyeCounts);
+            cfg.bestiaryRateAtRead.putAll(u.bestiaryAt);
         }
     }
 

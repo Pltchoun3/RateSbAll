@@ -134,6 +134,7 @@ public class FishingCostScreen extends BaseScreen {
         if (box != null && box.worth()) y2 = row(g, rx, y2, rw, Lang.t("§8  dont craft de ") + box.boxes() + " Whale Box", "§8+" + Stats.fmt(box.bonus()));
         y2 = row(g, rx, y2, rw, Lang.t("Pièces"), "§f" + Stats.fmt(coins));
         y2 = row(g, rx, y2, rw, Lang.t("Appâts utilisés §8(") + c.baits() + ")", c.baitCost() > 0 ? "§c−" + Stats.fmt(c.baitCost()) : "§80");
+        if (c.shurikens() > 0) y2 = row(g, rx, y2, rw, "Shurikens §8(" + c.shurikens() + " × " + Stats.fmt(Costs.shurikenPrice(cfg(), RateMod.prices)) + ")", "§c−" + Stats.fmt(c.shurikenCost()));
         for (Map.Entry<String, Long> e : t.counters.entrySet()) {
             if (y2 > ly + lh - 80) break;
             String label, right;

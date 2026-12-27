@@ -95,7 +95,7 @@ public final class Sounds {
         if (act != null) {
             RateConfig.Activity a = cfg().activity(act);
             if (a != null) {
-                String grp = "slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : "";
+                String grp = "slayer".equals(a.group) ? "Slayer · " : "fishing".equals(a.group) ? "Fishing · " : fr.rate.core.Mining.is(a) ? "Mining · " : "";
                 return grp + a.name;
             }
         }

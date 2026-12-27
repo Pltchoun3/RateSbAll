@@ -18,6 +18,8 @@ final class InventoryWatch {
     /** Loot de pêche qui arrive dans l'inventaire sans message (Water Hydra Head…). */
     static final fr.rate.core.PickupWatch PICKUPS = new fr.rate.core.PickupWatch();
 
+    private static final fr.rate.core.ShurikenWatch SHURIKENS = new fr.rate.core.ShurikenWatch();
+
     private InventoryWatch() {}
 
     /** Appelé toutes les 10 ticks. */
@@ -43,6 +45,11 @@ final class InventoryWatch {
         boolean own = RateHud.isInventory(screen);
         Map<String, Long> got = PICKUPS.update(counts, fr.rate.core.FishingData.get().silent, container && !own, own, mc.level, now);
         if (!got.isEmpty()) RateMod.tracker.onPickup(got, now);
+        int thrown = SHURIKENS.update(counts.getOrDefault(fr.rate.core.Costs.SHURIKEN, 0), counts.isEmpty(), container, mc.level, now);
+        if (thrown > 0) {
+            RateMod.tracker.onShuriken(now, thrown);
+            DropLog.write("SHURIKEN  x" + thrown);
+        }
     }
 
     /** Combien de cet objet a quitté l'inventaire depuis {@code since} (plus haut niveau atteint − niveau actuel). */

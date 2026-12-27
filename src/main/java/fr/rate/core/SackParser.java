@@ -48,12 +48,27 @@ public final class SackParser {
 
     /**
      * Objets compactés tout seuls par le sack : « -160 Raw Cod » et « +1 Enchanted Raw Cod » dans le même message.
+     * Aussi au niveau suivant : « -160 Enchanted Raw Cod » et « +1 Enchanted Cooked Cod ».
      * Ils n'ont pas été sortis à la main : leur retour suivant est bien un drop.
      */
     public static java.util.Set<String> compacted(Changes ch) {
         java.util.Set<String> out = new java.util.HashSet<>();
         for (String r : ch.removed().keySet()) if (ch.added().containsKey("Enchanted " + r)) out.add(r);
+        for (Map.Entry<String, Long> r : ch.removed().entrySet()) {
+            if (!r.getKey().startsWith("Enchanted ") || r.getValue() % 160 != 0) continue;
+            for (Map.Entry<String, Long> a : ch.added().entrySet()) {
+                if (a.getValue() * 160 >= r.getValue() && (MinionBook.compactsTo(r.getKey(), a.getKey()) || sameWord(r.getKey(), a.getKey()))) out.add(r.getKey());
+            }
+        }
         return out;
+    }
+
+    /** « Enchanted Raw Cod » et « Enchanted Cooked Cod » : un mot en commun, même court. */
+    private static boolean sameWord(String a, String b) {
+        java.util.List<String> w = java.util.List.of(b.split(" "));
+        if (a.equals(b)) return false;
+        for (String x : a.split(" ")) if (!x.equals("Enchanted") && !x.equals("Raw") && !x.equals("Block") && w.contains(x)) return true;
+        return false;
     }
 
     /** Objets ajoutés seulement. */

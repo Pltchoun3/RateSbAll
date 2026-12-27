@@ -31,11 +31,15 @@ public final class DyeHud {
     public static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         RateConfig cfg = RateMod.config;
-        if (!cfg.dyeHudEnabled || !RateHud.active() || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen
+        boolean playing = RateHud.active();
+        if (!cfg.dyeHudEnabled || !playing && ScoreboardReader.area == null || mc.gui.hud.isHidden() || mc.gui.screen() instanceof HudEditorScreen
                 || RateHud.tabHeld(mc) || RateHud.inStorage(mc)) return;
+        RateHud.syncZone(false);
         List<DyeTracking.Row> rows = rows();
+        // hors d'une activité suivie : seulement les dyes qui n'en dépendent pas (Bestiary, dés, visiteurs…)
+        if (!playing) rows.removeIf(r -> r.dye().count() == DyeCalc.Count.TRACKER);
         if (rows.isEmpty()) return;
-        draw(g, rows, cfg.dyeHudX, cfg.dyeHudY, false);
+        draw(g, rows, cfg.hudPart("dyes").x, cfg.hudPart("dyes").y, false);
     }
 
     /** Lignes calculées avec tes kills, ta MF (réglée ou moyenne de tes drops) et le boost de Vincent. */
@@ -55,11 +59,11 @@ public final class DyeHud {
     }
 
     static int width() {
-        return Math.round(W * RateMod.config.dyeHudScale);
+        return Math.round(W * RateMod.config.hudPart("dyes").scale);
     }
 
     static int height(int rows) {
-        return Math.round((rows * ROW_H + PAD) * RateMod.config.dyeHudScale);
+        return Math.round((rows * ROW_H + PAD) * RateMod.config.hudPart("dyes").scale);
     }
 
     static void draw(GuiGraphicsExtractor g, List<DyeTracking.Row> rows, int x, int y, boolean forceBackground) {
@@ -67,7 +71,7 @@ public final class DyeHud {
         Font font = Minecraft.getInstance().font;
         g.pose().pushMatrix();
         g.pose().translate(x, y);
-        g.pose().scale(cfg.dyeHudScale, cfg.dyeHudScale);
+        g.pose().scale(cfg.hudPart("dyes").scale, cfg.hudPart("dyes").scale);
         int h = rows.size() * ROW_H + PAD;
         boolean bg = cfg.hudBackground("dyes"), red = Afk.on() && !bg;
         if (bg) {
@@ -92,11 +96,13 @@ public final class DyeHud {
 
             String pct = String.format(Locale.ROOT, "%.2f%%", 100 * r.chance());
             g.text(font, Afk.text(pct, red), W - PAD - font.width(pct), ry + 11, Afk.color(text, red), true);
-            String info = Stats.fmt(r.kills()) + " kills";
+            String info = Stats.fmt(r.kills()) + " " + r.dye().unitText();
             if (r.rngProgress() >= 0) {
-                info = Stats.fmt(r.kills()) + String.format(Locale.ROOT, r.rngSelected() ? " §d· RNG %.1f%% ×%.2f" : " §8· RNG %.1f%%",
+                info = Stats.fmt(r.kills()) + " " + r.dye().unitText() + String.format(Locale.ROOT, r.rngSelected() ? " §d· RNG %.1f%% ×%.2f" : " §8· RNG %.1f%%",
                         100 * Math.min(1, r.rngProgress()), r.rngMult());
             }
+            String open = DyeTracking.toOpen(r.dye(), cfg);
+            if (open != null) info = fr.rate.core.Lang.t("ouvre :") + " " + open; // le jeu a déjà le total, il suffit de le lire
             g.text(font, Afk.text(Ui.ellipsis(font, info, W - PAD * 2 - 21 - font.width(pct) - 4), red), PAD + 21, ry + 11, Afk.color(Ui.FAINT, red), false);
 
             Ui.bar(g, PAD, ry + 21, W - PAD * 2, 5, r.chance(), color);

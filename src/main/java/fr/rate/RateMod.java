@@ -83,6 +83,7 @@ public class RateMod implements ClientModInitializer {
             config.languageV2 = true;
             saveConfig();
         }
+        history.splitCorpses();
         if (!config.fishingLootReset) { // loot de pêche compté en double (chat + sacks) par les anciennes versions
             history.clearLoot(s -> {
                 RateConfig.Activity a = config.activity(s.activity);
@@ -124,6 +125,7 @@ public class RateMod implements ClientModInitializer {
                 config.itemIds.putIfAbsent(fr.rate.core.MinionFuel.infernoKey(gr, sp), fr.rate.core.MinionFuel.infernoId(gr, sp));
             }
         }
+        config.itemIds.putIfAbsent(fr.rate.core.InfernoModel.EYEDROPS, fr.rate.core.InfernoModel.EYEDROPS_ID);
         friends = new fr.rate.core.Friends(dir.resolve("friends.json"));
         try {
             friends.load();
@@ -134,6 +136,8 @@ public class RateMod implements ClientModInitializer {
         fr.rate.core.Tracker.dropLog = DropLog::write;
         tracker.setOnEvent(Sounds::alert);
         syncOwnedDyes();
+        DyeCalc.overbloom = config.overbloom;
+        readDyeAddons();
 
         // Chat : on lit les messages du serveur (jamais la barre d'action) dans une phase qui passe AVANT
         // les autres mods. Beaucoup de mods SkyBlock (SBO, SkyHanni, Skyblocker, Stfu...) peuvent masquer des
@@ -148,13 +152,17 @@ public class RateMod implements ClientModInitializer {
                 String text = message.getString();
                 MobWatch.onChat(text, System.currentTimeMillis());
                 friends.onChat(text, System.currentTimeMillis());
+                ShaftWatch.onChat(text, System.currentTimeMillis());
                 InventoryWatch.PICKUPS.onChat(text, System.currentTimeMillis());
                 String result = tracker.onMessage(text, System.currentTimeMillis());
-                if (result != null && result.startsWith("RNG Meter")) saveConfig();
+                String dye = fr.rate.core.DyeChat.onMessage(text, config, System.currentTimeMillis());
+                if (dye != null || result != null && result.startsWith("RNG Meter")) saveConfig();
                 if (config.debug) debugMessage(text, result);
             }
             return true;
         });
+
+        net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> onBreak(pos, state));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (pendingAnimation != null) {
@@ -173,21 +181,31 @@ public class RateMod implements ClientModInitializer {
             Afk.tick(client);
             CastDetector.tick(client);
             MobWatch.tick(client);
+            if (tickCounter % 10 == 5) ShaftWatch.tick(client);
             MinionWatch.tick(client);
+            if (tickCounter % 4 == 0) fr.rate.core.Stats.FRESH.update(tracker.openSessions(), System.currentTimeMillis());
             if (tickCounter % 10 == 0) {
                 InventoryWatch.tick(client);
                 SackReader.tick(client);
                 BestiaryReader.scan(client);
                 ItemIcons.capture(client, iconNames());
             }
+            if (client.gui.screen() == null && client.options.keyAttack.isDown() && client.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                    && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) digging++;
             if (++tickCounter % 20 == 0) { // une fois par seconde
                 long now = System.currentTimeMillis();
                 tracker.tick(now);
+                if (tickCounter % 1200 == 0 && cropsDirty) { // une fois par minute, pas à chaque culture
+                    cropsDirty = false;
+                    saveConfig();
+                }
                 if (tickCounter == 200) DyeAnimation.preload();
                 if (tickCounter % 400 == 0) friends.saveIfDirty();
                 if (tickCounter % 60 == 0) friends.lobby(EntityScan.tabPlayers(client), now); // lecture seule, aucune commande
                 ScoreboardReader.scan(client);
+                mining(now, tracker.area.get());
                 CastDetector.updateBaitLine(client);
+                Rpf.tick(client, now);
                 MinionScan.scan(client, now);
                 if (tickCounter % 1200 == 0) minions.saveIfDirty();
                 Updates.check(now);
@@ -202,10 +220,13 @@ public class RateMod implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             tracker.closeAll();
             MobWatch.reset();
+            ShaftWatch.reset();
+            Rpf.close();
             friends.unknown();
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             tracker.closeAll();
+            if (cropsDirty) saveConfig();
             minions.saveIfDirty();
             Sounds.book.saveIfDirty();
             friends.saveIfDirty();
@@ -215,6 +236,8 @@ public class RateMod implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath(MOD_ID, "hud"), RateHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "dyes"), DyeHud::extract);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath(MOD_ID, "waypoints"), Waypoints::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
                 Identifier.fromNamespaceAndPath(MOD_ID, "minions"), MinionHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT,
@@ -238,6 +261,20 @@ public class RateMod implements ClientModInitializer {
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
                     !InventoryHud.scroll(mouseX, mouseY, vertical));
         });
+    }
+
+    private static int digging;
+
+    /** Une fois par seconde : lieu de minage, poudres du scoreboard, étage du donjon. */
+    private static void mining(long now, String island) {
+        tracker.setMiningPlace(fr.rate.core.Mining.place(ScoreboardReader.area, island), now);
+        if (digging >= 10) tracker.onDigging(now); // au moins la moitié de la seconde à casser des blocs
+        digging = 0;
+        for (String l : ScoreboardReader.lastLines) {
+            java.util.Map.Entry<String, Long> p = fr.rate.core.Mining.boardPowder(l);
+            if (p != null) tracker.onPowder(p.getKey(), p.getValue(), now);
+        }
+        fr.rate.core.DyeChat.onBoard(ScoreboardReader.lastLines, now);
     }
 
     /** Appelé juste avant l'affichage d'une ligne du chat : true = ne pas l'afficher. */
@@ -340,6 +377,10 @@ public class RateMod implements ClientModInitializer {
                     startImport();
                     return 1;
                 }))
+                .then(literal("share").executes(ctx -> {
+                    later(ShaftWatch::share);
+                    return 1;
+                }))
                 .then(literal("sounds").executes(ctx -> {
                     pendingScreen = () -> new SoundScreen(null);
                     return 1;
@@ -420,6 +461,25 @@ public class RateMod implements ClientModInitializer {
                     } catch (Exception e) {
                         ctx.getSource().sendFeedback(msg(Lang.t("§cErreur dans rules.json : ") + e.getMessage()));
                     }
+                    return 1;
+                })));
+        dispatcher.register(literal("rpf")
+                .executes(ctx -> {
+                    pendingScreen = () -> new PartyFinderScreen(null);
+                    return 1;
+                })
+                .then(literal("accept").then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
+                    String name = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+                    later(() -> Rpf.answer(name, true));
+                    return 1;
+                })))
+                .then(literal("refuse").then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
+                    String name = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+                    later(() -> Rpf.answer(name, false));
+                    return 1;
+                })))
+                .then(literal("remove").executes(ctx -> {
+                    later(Rpf::remove);
                     return 1;
                 })));
         CommandHelp.relax(java.util.List.of(fr, rate));
@@ -532,6 +592,13 @@ public class RateMod implements ClientModInitializer {
     /** Prix d'un carburant de minion : ton prix (achat ou craft) s'il est saisi, sinon le marché. */
     static double fuelPrice(String key) {
         if (key == null) return 0;
+        double fuel = priceOf(key);
+        // une dose par minion et par 24 h, comme le carburant Hypergolic : elle en fait partie
+        return fuel > 0 && fr.rate.core.InfernoModel.usesEyedrops(key, config.minionEyedrops) ? fuel + priceOf(fr.rate.core.InfernoModel.EYEDROPS) : fuel;
+    }
+
+    /** Ton prix, sinon celui du marché ; 0 si aucun. */
+    static double priceOf(String key) {
         double mine = manualFuelPrice(key);
         return mine > 0 ? mine : Math.max(0, prices.quote(key, Prices.Source.AUTO).price());
     }
@@ -632,6 +699,30 @@ public class RateMod implements ClientModInitializer {
     }
 
     /** Au lancement : les dyes déjà présents dans l'historique (ex. importés) comptent comme obtenus. */
+    private static void readDyeAddons() {
+        if (config.dyeAddonsRead) return;
+        java.nio.file.Path f = dir.resolveSibling("dyeaddons").resolve("data.json");
+        if (!java.nio.file.Files.exists(f)) return;
+        try (java.io.Reader r = java.nio.file.Files.newBufferedReader(f)) {
+            DyeTracking.importOwned(com.google.gson.JsonParser.parseReader(r).getAsJsonObject(), config);
+            config.dyeAddonsRead = true;
+            saveConfig();
+        } catch (java.io.IOException | RuntimeException e) {
+            System.err.println("[Rate] dyeaddons/data.json illisible : " + e);
+        }
+    }
+
+    private static net.minecraft.core.BlockPos lastCrop;
+    private static boolean cropsDirty;
+
+    /** Un bloc que tu viens de casser toi-même. */
+    private static void onBreak(net.minecraft.core.BlockPos pos, Object state) {
+        if (!fr.rate.core.Crops.here(tracker.area.get()) || pos.equals(lastCrop) || !fr.rate.core.Crops.mature(String.valueOf(state))) return;
+        lastCrop = pos.immutable();
+        config.dyeCounts.merge(fr.rate.core.Crops.KEY, 1L, Long::sum);
+        cropsDirty = true;
+    }
+
     private static void syncOwnedDyes() {
         for (DyeCalc.Dye d : DyeCalc.dyes()) {
             long n = 0;

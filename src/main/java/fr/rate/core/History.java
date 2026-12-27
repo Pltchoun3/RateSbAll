@@ -181,6 +181,18 @@ public class History {
     }
 
     /** Efface le loot (drops, valeur, Magic Find) des sessions choisies. @return nombre de sessions touchées */
+    /** Corpses comptés dans les sessions Glacite par les versions de test : chacun sa session. */
+    public synchronized int splitCorpses() {
+        List<Session> out = new java.util.ArrayList<>();
+        for (Session s : all()) {
+            Session c = Mining.split(s);
+            if (c != null) out.add(c);
+        }
+        for (Session c : out) add(c);
+        if (!out.isEmpty()) save();
+        return out.size();
+    }
+
     public synchronized int clearLoot(java.util.function.Predicate<Session> which) {
         int n = 0;
         for (Session s : sessions) {

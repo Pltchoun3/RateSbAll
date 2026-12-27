@@ -180,6 +180,11 @@ public final class MinionProfit {
 
         double buy(Mod mod);
 
+        /** Prix d'un Capsaicin Eyedrops (24 h pour un minion), 0 si inconnu. */
+        default double eyedrops() {
+            return 0;
+        }
+
         /** Achat d'un objet de craft. */
         default double cost(String id, String name) {
             return 0;
@@ -462,6 +467,11 @@ public final class MinionProfit {
             double p = market.buy(fuel);
             if (p > 0) cost = p * 24 / fuel.hours;
             else noPrice = true;
+            if (eyedrops && inferno && fuel.grade == 3) { // une dose par minion et par jour
+                double eye = market.eyedrops();
+                if (eye > 0) cost += eye;
+                else noPrice = true;
+            }
         }
         double gear = 0;
         List<Mod> bought = new ArrayList<>(ups);
@@ -585,6 +595,7 @@ public final class MinionProfit {
             }
         }
         out.addAll(data().items.keySet());
+        out.add(InfernoModel.EYEDROPS_ID);
         List<String> ids = new ArrayList<>();
         for (String id : out) if (p.bazaarSell(id) > 0 || p.bazaarOffer(id) > 0) ids.add(id);
         return ids;
@@ -649,6 +660,14 @@ public final class MinionProfit {
                 if (v <= 0) v = priceOrCraft(f.id, cost(f.id, f.name), this, 0);
                 cache.put("buy:" + f.id, v);
                 return v;
+            }
+
+            @Override
+            public double eyedrops() {
+                return cache.computeIfAbsent("eyedrops", k -> {
+                    double mine = manualFuel.applyAsDouble(InfernoModel.EYEDROPS);
+                    return mine > 0 ? mine : cost(InfernoModel.EYEDROPS_ID, InfernoModel.EYEDROPS);
+                });
             }
 
             @Override
