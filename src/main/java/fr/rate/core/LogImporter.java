@@ -47,6 +47,7 @@ public final class LogImporter {
 
         History tmp = new History(null);
         Tracker tracker = new Tracker(cfg, tmp, prices);
+        tracker.quiet = true; // sinon des milliers de vieux drops remplissent drops_log.txt, à l'heure d'aujourd'hui
         long chat = 0, recognised = 0, from = Long.MAX_VALUE, to = 0;
 
         outer:

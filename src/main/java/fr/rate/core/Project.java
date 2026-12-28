@@ -30,6 +30,15 @@ public final class Project {
         return -dx * Math.sin(a) * Math.cos(b) - dy * Math.sin(b) + dz * Math.cos(a) * Math.cos(b);
     }
 
+    /** Direction d'un point sur l'écran (droite, bas), même s'il est derrière la caméra : de quel côté tourner la tête. */
+    public static double[] side(double dx, double dy, double dz, double yaw, double pitch) {
+        double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+        double r = -dx * Math.cos(a) - dz * Math.sin(a);
+        double u = -dx * Math.sin(a) * Math.sin(b) + dy * Math.cos(b) + dz * Math.cos(a) * Math.sin(b);
+        double n = Math.hypot(r, u);
+        return n < 1e-6 ? new double[]{0, 1} : new double[]{r / n, -u / n};
+    }
+
     /** Partie d'un segment qui est devant la caméra, ou null. @param da,db profondeur de chaque bout */
     public static double[][] front(double[] a, double[] b, double da, double db) {
         if (da < NEAR && db < NEAR) return null;

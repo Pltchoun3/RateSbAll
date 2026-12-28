@@ -66,6 +66,7 @@ public class RateMod implements ClientModInitializer {
             System.err.println("[Rate] rules.json invalide, valeurs par défaut utilisées : " + e);
             config = RateConfig.defaults();
         }
+        Stats.config = config;
         history = new History(dir.resolve("sessions.json"));
         try {
             history.load();
@@ -132,6 +133,7 @@ public class RateMod implements ClientModInitializer {
         } catch (Exception e) {
             System.err.println("[Rate] friends.json illisible : " + e);
         }
+        fixSlayerTiers();
         Sounds.init();
         fr.rate.core.Tracker.dropLog = DropLog::write;
         tracker.setOnEvent(Sounds::alert);
@@ -566,6 +568,32 @@ public class RateMod implements ClientModInitializer {
         t.start();
     }
 
+    /** Une seule fois : relit dans les logs le vrai tier des boss déjà comptés. Rien d'autre ne change dans les sessions. */
+    private static void fixSlayerTiers() {
+        if (config.slayerTiersV2) return;
+        if (history.all().stream().noneMatch(s -> s.get("bosses") > 0)) {
+            config.slayerTiersV2 = true;
+            return;
+        }
+        Thread t = new Thread(() -> {
+            try {
+                RateConfig copy = RateConfig.load(dir.resolve("rules.json")); // le rejeu ne touche pas aux vrais réglages
+                LogImporter.Result r = LogImporter.run(FabricLoader.getInstance().getGameDir().resolve("logs"), copy, new Prices(copy),
+                        System.currentTimeMillis(), java.time.ZoneId.systemDefault());
+                int n = history.retier(r.sessions());
+                System.out.println("[Rate] tiers de slayer corrigés dans " + n + " sessions");
+                Minecraft.getInstance().execute(() -> {
+                    config.slayerTiersV2 = true;
+                    saveConfig();
+                });
+            } catch (Exception e) {
+                System.err.println("[Rate] tiers de slayer non relus : " + e);
+            }
+        }, "Rate-tiers");
+        t.setDaemon(true);
+        t.start();
+    }
+
     private static final java.util.regex.Pattern DEBUG_KEYWORDS = java.util.regex.Pattern.compile(
             "(?i)dug|burrow|griffin|DROP!|SLAYER|Magic Find|Mythological|Inquisitor|Minos");
 
@@ -702,7 +730,7 @@ public class RateMod implements ClientModInitializer {
     /** Kills actuels d'une activité (Bestiary + Rate), pour le suivi des dyes. */
     static java.util.Map<String, Long> killsFor(String activity) {
         List<Session> list = sessionsFor(activity);
-        return DyeTracking.effectiveKills(DyeTracking.rateTotals(list, config), config);
+        return DyeTracking.effectiveKills(DyeTracking.ofActivity(DyeTracking.rateTotals(list, config), activity), config);
     }
 
     /** Kills actuels (Bestiary + Rate) pour le suivi des dyes. */

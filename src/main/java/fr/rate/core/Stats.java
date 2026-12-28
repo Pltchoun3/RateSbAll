@@ -140,7 +140,20 @@ public final class Stats {
             for (Map.Entry<String, Long> e : s.mfSum.entrySet()) t.mfSum.merge(e.getKey(), e.getValue(), Long::sum);
             for (Map.Entry<String, Long> e : s.mfCount.entrySet()) t.mfCount.merge(e.getKey(), e.getValue(), Long::sum);
         }
+        Costs.sum(sessions, t, config);
         return t;
+    }
+
+    /** Réglages, pour les sommes de sessions. */
+    public static volatile RateConfig config;
+
+    /**
+     * Session relue dans les logs dont le loot des sacks manque : les logs écrivent « +223 items », jamais lesquels.
+     * Son profit est donc plus bas qu'en vrai.
+     */
+    public static boolean missingSacks(Session s, RateConfig.Activity a) {
+        return s.imported && a != null && "slayer".equals(a.group) && !a.sackLoot.isEmpty() && s.get("bosses") > 0
+                && a.sackLoot.stream().noneMatch(s.drops::containsKey);
     }
 
     /** Lancers de canne par sea creature pêchée (0 si inconnu). */

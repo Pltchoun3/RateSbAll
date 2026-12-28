@@ -314,6 +314,8 @@ public class RateConfig {
     public float dyeHudScale = 1.0f;
     public List<String> dyeHudList = new ArrayList<>(List.of("Mythological Dye", "Celeste Dye"));
     /** Tier de boss choisi par dye de slayer (index 0 = Tier I). */
+    /** Tiers des anciennes sessions de slayer relus dans les logs (avant la 1.10.2, un tier V comptait comme IV). */
+    public boolean slayerTiersV2;
     public Map<String, Integer> dyeTier = new LinkedHashMap<>();
     /** Dyes obtenus (comptés quand le drop passe dans le chat). */
     public Map<String, Long> dyeOwned = new LinkedHashMap<>();
@@ -666,6 +668,16 @@ public class RateConfig {
         for (Map.Entry<String, String> e : Mining.ids().entrySet()) itemIds.putIfAbsent(e.getKey(), e.getValue());
     }
 
+    /** Tiers et loot des slayers ajoutés par cette version, sans toucher au reste des règles de l'utilisateur. */
+    private void updateSlayers() {
+        for (Activity d : defaults().activities) {
+            Activity a = "slayer".equals(d.group) ? activity(d.id) : null;
+            if (a == null) continue;
+            a.tierXp.putAll(d.tierXp);
+            for (String l : d.knownLoot) if (!a.knownLoot.contains(l)) a.knownLoot.add(l);
+        }
+    }
+
     public static RateConfig load(Path file) throws IOException {
         if (Files.exists(file)) {
             RateConfig c = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), RateConfig.class);
@@ -680,6 +692,7 @@ public class RateConfig {
             }
             c.activities.removeIf(a -> Spooky.ID.equals(a.id) || AllFishing.ID.equals(a.id));
             c.activities.add(spooky());
+            c.updateSlayers();
             c.addMining();
             c.updateFishingData();
             c.activities.add(allFishing(c.activities));
@@ -816,31 +829,34 @@ public class RateConfig {
         c.activities.add(diana);
 
         // ---- Slayers : une activité par boss (sessions, loot, graphiques et prix séparés)
-        c.activities.add(slayer("revenant", "Revenant", "Zombie", "Zombies", Map.of(),
+        c.activities.add(slayer("revenant", "Revenant", "Zombie", "Zombies",
+                Map.of("100", "I", "1000", "II", "2500", "III", "5000", "IV", "10000", "V"),
                 List.of("Revenant Flesh", "Foul Flesh", "Revenant Viscera"),
                 List.of("Revenant Flesh", "Revenant Viscera", "Foul Flesh", "Pestilence Rune I", "Undead Catalyst", "Smite VI", "Revenant Catalyst",
                         "Beheaded Horror", "Snake Rune I", "Scythe Blade", "Shard of the Shredded", "Warden Heart",
                         "Severed Hand", "Matcha Dye")));
-        c.activities.add(slayer("tarantula", "Tarantula", "Spider", "Spiders", Map.of(),
+        c.activities.add(slayer("tarantula", "Tarantula", "Spider", "Spiders",
+                Map.of("250", "I", "650", "II", "1500", "III", "3000", "IV", "10000", "V"),
                 List.of("Tarantula Web", "Tarantula Silk", "Toxic Arrow Poison"),
                 List.of("Tarantula Web", "Tarantula Silk", "Toxic Arrow Poison", "Spider Catalyst", "Bane of Arthropods VI", "Bite Rune I",
                         "Fly Swatter", "Tarantula Talisman", "Digested Mosquito", "Brick Red Dye")));
         // XP de combat demandée par tier (wiki Hypixel SkyBlock, déc. 2026) ; le scoreboard corrige en jeu.
         c.activities.add(slayer("sven", "Sven", "Wolf", "Wolves",
-                Map.of("750", "I", "2000", "II", "5000", "III", "10000", "IV"),
+                Map.of("750", "I", "2000", "II", "5000", "III", "10000", "IV", "20000", "V"),
                 List.of("Wolf Tooth"),
                 List.of("Wolf Tooth", "Hamster Wheel", "Spirit Rune I", "Critical VI", "Furball", "Red Claw Egg",
-                        "Couture Rune I", "Grizzly Bait", "Overflux Capacitor", "Golden Tooth", "Packmaster Shard",
+                        "Couture Rune I", "Grizzly Bait", "Grizzly Salmon", "Bowl of Fresh Air", "Slayen't Ring", "Ever Regenerating Heart",
+                        "Nature Spirit", "Pointy Eye", "Soul of the Omega", "Plasma Nucleus", "Overflux Capacitor", "Golden Tooth", "Packmaster Shard",
                         "Celeste Dye")));
         c.activities.add(slayer("voidgloom", "Voidgloom", "Enderman", "Endermen",
-                Map.of("2750", "I", "6600", "II", "11000", "III"),
+                Map.of("2750", "I", "6600", "II", "11000", "III", "22000", "IV"),
                 List.of("Null Sphere", "Twilight Arrow Poison"),
                 List.of("Null Sphere", "Twilight Arrow Poison", "Endersnake Rune I", "Summoning Eye", "Mana Steal I",
                         "Transmission Tuner", "Null Atom", "Hazmat Enderman", "Pocket Espresso Machine", "Smarty Pants I",
                         "End Rune I", "Handy Blood Chalice", "Sinful Dice", "Exceedingly Rare Ender Artifact Upgrader",
                         "Etherwarp Merger", "Judgement Core", "Enchant Rune I", "Ender Slayer VII", "Byzantium Dye")));
         c.activities.add(slayer("inferno", "Inferno", "Blaze", "Blazes",
-                Map.of("6000", "I", "10000", "II"),
+                Map.of("6000", "I", "10000", "II", "14000", "III", "28000", "IV"),
                 // Derelict Ashe (jeton du boss) va directement dans le sack, sans message "RARE DROP!"
                 List.of("Derelict Ashe", "Enchanted Blaze Powder"),
                 List.of("Derelict Ashe", "Enchanted Blaze Powder", "Lavatears Rune I", "Wisp's Ice-Flavored Water I",

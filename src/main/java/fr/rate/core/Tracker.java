@@ -41,6 +41,21 @@ public class Tracker {
     /** Tier en cours par activité de slayer (XP de la quête, corrigé par le scoreboard). */
     private final Map<String, String> tiers = new java.util.HashMap<>();
 
+    /** XP de la dernière quête, et tier réel vu pour cette XP : elle change parfois (moitié moins fin novembre), elle ne suffit pas. */
+    private final Map<String, Long> questXp = new java.util.HashMap<>();
+    private final Map<String, String> seenTiers = new java.util.HashMap<>();
+
+    /** « SLAYER BOSS! The ☠ Packmaster Soul spawned! » : le nom du boss donne son vrai tier. */
+    private void bossTier(String msg) {
+        SlayerFight.Boss b = SlayerFight.parse(msg);
+        if (b == null) return;
+        String a = b.type().name().toLowerCase(java.util.Locale.ROOT);
+        String t = List.of("I", "II", "III", "IV", "V").get(b.tier() - 1);
+        tiers.put(a, t);
+        Long xp = questXp.get(a);
+        if (xp != null) seenTiers.put(a + ":" + xp, t);
+    }
+
     /** Tier lu dans le scoreboard (ex. "IV") : prioritaire sur l'estimation par l'XP. */
     public synchronized void setTier(String activity, String tier) {
         tiers.put(activity, tier);
@@ -66,7 +81,7 @@ public class Tracker {
 
     private void emit(String event) {
         try {
-            onEvent.accept(event);
+            if (!replaying) onEvent.accept(event);
         } catch (RuntimeException ignored) {
             // une alerte ne doit jamais casser le suivi
         }
@@ -97,6 +112,7 @@ public class Tracker {
 
         String rng = RngMeter.onMessage(msg, recentSlayer(), cfg, now);
         if (rng != null) return rng;
+        if (msg.startsWith("SLAYER BOSS! The ")) bossTier(msg);
         String mine = mining(raw, msg, now);
         if (mine != null) return mine;
         String fish = fishing(msg, now);
@@ -136,7 +152,7 @@ public class Tracker {
         if (shard.find()) {
             String item = shard.group(3);
             Session s = shardSession(item, now);
-            if (s == null) return null;
+            if (s == null) return hold(raw, now);
             advance(s, cfg.activity(s.activity), now);
             long n = parseLong(shard.group(2), 1);
             recordDrop(s, item, n, -1, shard.group(1).startsWith("CHARM") ? "CHARM!" : shard.group(1).startsWith("LOOT") ? "LOOT SHARE!" : "SHARD");
@@ -145,7 +161,7 @@ public class Tracker {
         if (LOOT_SHARE.matcher(msg).find()) {
             Session s = mostRecentOpen();
             RateConfig.Activity la = s == null ? null : cfg.activity(s.activity);
-            if (la == null || now - s.lastEvent > idleMs(la)) return null;
+            if (la == null || now - s.lastEvent > idleMs(la)) return hold(raw, now);
             s.counters.merge("lootShare", 1L, Long::sum);
             emit("loot_share");
             return s.activity + " · loot share";
@@ -164,7 +180,10 @@ public class Tracker {
             Matcher m = rule.pattern().matcher(msg);
             if (m.find()) {
                 Session s = mostRecentOpen();
-                if (s == null) return null; // drop hors d'une activité suivie
+                if (s == null) { // drop hors d'une activité suivie… ou canne déjà lancée, sans première prise
+                    if (pendingCasts > 0 && now - pendingLast <= BEFORE_CATCH) hold(raw, now);
+                    return null;
+                }
                 if (rule.onlyGroup != null) {
                     RateConfig.Activity act = cfg.activity(s.activity);
                     if (act == null || !rule.onlyGroup.equals(act.group)) continue;
@@ -254,7 +273,10 @@ public class Tracker {
             case "quest" -> { // lancement d'une quête de slayer : le tier vient de l'XP demandée
                 RateConfig.Activity act = cfg.activity(s.activity);
                 long xp = parseLong(group(m, "xp"), -1);
-                if (act != null && xp > 0) tiers.put(s.activity, act.tierFor(xp));
+                if (act != null && xp > 0) {
+                    questXp.put(s.activity, xp);
+                    tiers.put(s.activity, seenTiers.getOrDefault(s.activity + ":" + xp, act.tierFor(xp)));
+                }
                 for (String k : rule.keys) s.counters.merge(k, 1L, Long::sum);
             }
             default -> {
@@ -286,7 +308,7 @@ public class Tracker {
             lastDye = item;
             lastDyeAt = lastNow;
         }
-        dropLog.accept("CHAT  " + s.activity + " +" + qty + " " + item + "  [" + prefix + "]");
+        log("CHAT  " + s.activity + " +" + qty + " " + item + "  [" + prefix + "]");
         long[] c = chatCredit.computeIfAbsent(item, k -> new long[2]);
         c[0] += qty;
         c[1] = lastNow;
@@ -498,7 +520,7 @@ public class Tracker {
         for (Map.Entry<String, Long> e : items.entrySet()) {
             String item = Mining.name(e.getKey());
             if (a.sackLoot.contains(item)) ok.merge(item, e.getValue(), Long::sum);
-            else dropLog.accept("INCONNU  " + place + " " + e.getValue() + " " + item + " : ne se mine pas, pas compté");
+            else log("INCONNU  " + place + " " + e.getValue() + " " + item + " : ne se mine pas, pas compté");
         }
         if (ok.isEmpty()) return 0;
         boolean fresh = !open.containsKey(place);
@@ -513,7 +535,7 @@ public class Tracker {
             long got = uncredited(e.getKey(), e.getValue(), now), qty = unpaid(s, e.getKey(), got);
             if (got > 0 && Mining.raw(e.getKey()) > 0) s.counters.merge("mined", got * Mining.raw(e.getKey()), Long::sum);
             if (qty <= 0) continue;
-            dropLog.accept("SACK  " + place + " +" + qty + " " + e.getKey());
+            log("SACK  " + place + " +" + qty + " " + e.getKey());
             s.drops.merge(e.getKey(), qty, Long::sum);
             onDrop.accept(new DropEvent(place, e.getKey(), qty, -1, "SACKS", s));
             n++;
@@ -627,7 +649,10 @@ public class Tracker {
         if (a == null) return null;
         boolean fresh = !open.containsKey(a.id);
         Session s = touch(a, now);
-        if (fresh) flushPending(s, a, now);
+        if (fresh) {
+            flushPending(s, a, now);
+            flushHeld(now);
+        }
         long n = dbl ? 2 : 1;
         s.counters.merge("catches", 1L, Long::sum);
         s.counters.merge("spawned", n, Long::sum);
@@ -808,6 +833,29 @@ public class Tracker {
         clearPending();
     }
 
+    /** Loot des créatures des autres reçu juste avant ta première prise : la session n'existe pas encore, on le garde un peu. */
+    private static final long BEFORE_CATCH = 60_000;
+    private final java.util.ArrayDeque<Object[]> held = new java.util.ArrayDeque<>();
+    private boolean replaying;
+
+    private String hold(String raw, long now) {
+        if (replaying) return null;
+        while (!held.isEmpty() && now - (Long) held.peekFirst()[0] > BEFORE_CATCH) held.removeFirst();
+        held.addLast(new Object[]{now, raw});
+        return null;
+    }
+
+    private void flushHeld(long now) {
+        List<Object[]> list = new ArrayList<>(held);
+        held.clear();
+        replaying = true; // le son n'est pas rejoué
+        try {
+            for (Object[] o : list) if (now - (Long) o[0] <= BEFORE_CATCH) onMessage((String) o[1], now);
+        } finally {
+            replaying = false;
+        }
+    }
+
     private void clearPending() {
         pendingCasts = 0;
         pendingActive = 0;
@@ -931,7 +979,7 @@ public class Tracker {
         if (left > 0) s.drops.put(item, left);
         else s.drops.remove(item);
         if (left < 0) owed.computeIfAbsent(s, k -> new java.util.HashMap<>()).merge(item, -left, Long::sum);
-        dropLog.accept("COMPACTÉ  " + s.activity + " -" + qty + " " + item + (left < 0 ? " (dont " + -left + " d'avant la session)" : ""));
+        log("COMPACTÉ  " + s.activity + " -" + qty + " " + item + (left < 0 ? " (dont " + -left + " d'avant la session)" : ""));
     }
 
     /** Ce qui reste à compter une fois les objets déjà comptés sous leur forme Enchanted retirés. */
@@ -940,7 +988,7 @@ public class Tracker {
         long due = o == null ? 0 : o.getOrDefault(item, 0L), used = Math.min(due, qty);
         if (used <= 0) return qty;
         o.put(item, due - used);
-        dropLog.accept("SACK  " + s.activity + " " + item + " : " + used + " déjà compté(s) dans la version Enchanted");
+        log("SACK  " + s.activity + " " + item + " : " + used + " déjà compté(s) dans la version Enchanted");
         return qty - used;
     }
 
@@ -964,7 +1012,7 @@ public class Tracker {
         for (Map.Entry<String, Long> e : items.entrySet()) {
             if (!a.sackLoot.contains(e.getKey())) {
                 boolean accept = noMenu && "fishing".equals(a.group) && !e.getKey().endsWith(" Bait") && !e.getKey().startsWith("Obfuscated");
-                dropLog.accept((accept ? "NOUVEAU  " : "INCONNU  ") + s.activity + " " + e.getValue() + " " + e.getKey()
+                log((accept ? "NOUVEAU  " : "INCONNU  ") + s.activity + " " + e.getValue() + " " + e.getKey()
                         + (accept ? " : pas dans la liste, compté quand même" : " : pas dans la liste, pas compté"));
                 if (!accept) continue;
             }
@@ -975,11 +1023,11 @@ public class Tracker {
                 c[0] -= used;
                 qty -= used;
             }
-            if (qty != e.getValue()) dropLog.accept("SACK  " + s.activity + " " + e.getKey() + " : " + e.getValue() + " dans le sack, "
+            if (qty != e.getValue()) log("SACK  " + s.activity + " " + e.getKey() + " : " + e.getValue() + " dans le sack, "
                     + (e.getValue() - qty) + " déjà compté(s) via le chat");
             qty = unpaid(s, e.getKey(), qty);
             if (qty <= 0) continue;
-            dropLog.accept("SACK  " + s.activity + " +" + qty + " " + e.getKey());
+            log("SACK  " + s.activity + " +" + qty + " " + e.getKey());
             s.drops.merge(e.getKey(), qty, Long::sum);
             onDrop.accept(new DropEvent(s.activity, e.getKey(), qty, -1, "SACKS", s));
             n++;
@@ -1006,7 +1054,7 @@ public class Tracker {
                 qty -= used;
             }
             if (qty <= 0) continue;
-            dropLog.accept("INVENTAIRE  " + s.activity + " +" + qty + " " + e.getKey());
+            log("INVENTAIRE  " + s.activity + " +" + qty + " " + e.getKey());
             s.drops.merge(e.getKey(), qty, Long::sum);
             onDrop.accept(new DropEvent(s.activity, e.getKey(), qty, -1, "SACKS", s));
             n++;
@@ -1022,7 +1070,7 @@ public class Tracker {
         if (now == had) return false;
         if (now == 0) s.drops.remove(item);
         else s.drops.put(item, now);
-        dropLog.accept("MANUEL  " + activity + " " + (delta > 0 ? "+" : "") + (now - had) + " " + item);
+        log("MANUEL  " + activity + " " + (delta > 0 ? "+" : "") + (now - had) + " " + item);
         return true;
     }
 
@@ -1061,6 +1109,12 @@ public class Tracker {
 
     /** Journal des drops comptés ou ignorés (diagnostic, fichier drops_log.txt). */
     public static java.util.function.Consumer<String> dropLog = l -> {};
+    /** Relecture des vieux logs : rien dans le journal des drops. */
+    boolean quiet;
+
+    private void log(String line) {
+        if (!quiet) dropLog.accept(line);
+    }
 
     public synchronized void closeAll() {
         for (String id : new ArrayList<>(open.keySet())) close(id);

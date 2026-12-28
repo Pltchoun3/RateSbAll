@@ -31,7 +31,7 @@ public final class SlayerHelpScreen extends BaseScreen {
         ui.toggle(x + 180, y + 1, 130, Lang.t("Aide allumée"), c.slayerHelp, () -> c.slayerHelp = !c.slayerHelp);
         int gap = 8, cw = (w - gap * 2) / 3, top = y + 24, ch = h - 24, a = x + 8, tw = cw - 16;
         for (int i = 0; i < 3; i++) Ui.card(g, x + i * (cw + gap), top, cw, ch);
-        int step = Math.max(14, Math.min(18, (ch - 14) / 15));
+        int step = Math.max(14, Math.min(18, (ch - 20) / 15));
 
         int r = part(g, a, top + 6, tw, step, "HUD", new String[][]{{"hud", Lang.t("Afficher ce HUD")}, {"hud:progress", Lang.t("Progression de la quête")}, {"hud:time", Lang.t("Temps et record")}, {"hud:clock", Lang.t("Temps avant qu'il parte")}});
         r = part(g, a, r, tw, step, Lang.t("Alertes à l'écran"), new String[][]{{"alert", Lang.t("Afficher les alertes")}, {"alert:sound", Lang.t("Son")}, {"soon", Lang.t("Boss bientôt (90 %)")}, {Lang.t("boss"), Lang.t("Boss apparu")}, {"mini", "Mini-boss"}});
@@ -40,7 +40,8 @@ public final class SlayerHelpScreen extends BaseScreen {
         int b = a + cw + gap;
         r = part(g, b, top + 6, tw, step, "Inferno", new String[][]{{"inferno:shield", Lang.t("Bouclier et bonne dague")}, {"inferno:pillar", Lang.t("Pilier de feu")}, {"inferno:mark", Lang.t("Repère sur le pilier")}, {"inferno:pits", Lang.t("Feu au sol (dernier tiers)")}});
         r = part(g, b, r, tw, step, "Sven", new String[][]{{"sven:soul", Lang.t("V : loup possédé, vulnérable")}, {"sven:frenzy", "V : Bloodfrenzy"}, {"sven:pups", Lang.t("Appel des loups")}});
-        part(g, b, r, tw, step, "Revenant", new String[][]{{"rev:boom", "V : BOOM"}});
+        r = part(g, b, r, tw, step, "Revenant", new String[][]{{"rev:boom", "V : BOOM"}});
+        part(g, b, r, tw, step, Lang.t("Lignes depuis le viseur"), new String[][]{{"line", Lang.t("Allumées (pilier, loup, œufs…)")}, {"line:boss", Lang.t("Vers mon boss")}, {"line:mini", Lang.t("Vers les mini-boss")}});
 
         int d = b + cw + gap;
         r = part(g, d, top + 6, tw, step, "Voidgloom", new String[][]{{"void:hits", Lang.t("Bouclier (coups)")}, {"void:laser", "Laser"}, {"void:glyph", "Yang Glyph"}, {"void:heads", "Nukekubi"}});

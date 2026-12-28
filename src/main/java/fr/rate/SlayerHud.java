@@ -79,6 +79,7 @@ public final class SlayerHud {
     private static void clear() {
         outlines = Map.of();
         Waypoints.LIVE.clear();
+        Waypoints.TRACES.clear();
         THROWN.clear();
         glyph = null;
         glyphAt = laserAt = 0;
@@ -100,7 +101,7 @@ public final class SlayerHud {
         if ((++ticks & 1) != 0) return;
         writeNotes();
         if (!RateMod.config.slayerHelp || mc.player == null || mc.level == null || FIGHT.quest == null && !FIGHT.fighting()) {
-            if (!outlines.isEmpty() || !Waypoints.LIVE.isEmpty()) clear();
+            if (!outlines.isEmpty() || !Waypoints.LIVE.isEmpty() || !Waypoints.TRACES.isEmpty()) clear();
             return;
         }
         try {
@@ -149,23 +150,28 @@ public final class SlayerHud {
 
         Map<Integer, Integer> out = new HashMap<>();
         List<Waypoints.Point> live = new ArrayList<>();
-        if (body != null && on("mark:boss") && !s.invisible) mark(mc, out, body, bossColor());
+        List<Waypoints.Trace> traces = new ArrayList<>();
+        if (body != null && on("mark:boss") && !s.invisible && mark(mc, out, body, bossColor()) && MobWatch.dist2(body, mc.player) > 5 * 5) line(traces, "line:boss", body, bossColor());
         for (Stand n : names) {
             String mini = SlayerFight.miniboss(n.name());
             if (mini == null) continue;
             Entity e = byId.get(n.id());
             if (MobWatch.dist2(e, mc.player) < 15 * 15) alert(FIGHT.mini(n.id(), mini));
-            if (on("mark:mini")) mark(mc, out, MobWatch.body(e, "", byId, all), CYAN);
+            Entity mob = MobWatch.body(e, "", byId, all);
+            if (on("mark:mini") && mark(mc, out, mob, CYAN)) line(traces, "line:mini", mob, CYAN);
         }
-        if (on("void:heads")) for (Entity h : heads) mark(mc, out, h, 0xFFFFAA00);
+        if (on("void:heads")) for (Entity h : heads) if (mark(mc, out, h, 0xFFFFAA00)) line(traces, "line", h, 0xFFFFAA00);
         if (FIGHT.type == SlayerFight.Type.INFERNO && on("inferno:shield")) for (SlayerFight.Shield sh : FIGHT.shields) {
-            if (!sh.boss()) mark(mc, out, MobWatch.body(byId.get(sh.at().id()), "", byId, all), color(sh.kind()));
+            if (sh.boss()) continue;
+            Entity demon = MobWatch.body(byId.get(sh.at().id()), "", byId, all);
+            if (mark(mc, out, demon, color(sh.kind()))) line(traces, "line", demon, color(sh.kind()));
         }
         if (FIGHT.possessed != null && on("sven:soul")) {
             Stand p = FIGHT.possessed;
             Entity wolf = MobWatch.body(byId.get(p.id()), "", byId, all);
             if (wolf != null && Sight.sees(mc, wolf)) {
                 out.put(wolf.getId(), 0xFFFF55FF);
+                line(traces, "line", wolf, 0xFFFF55FF);
                 live.add(new Waypoints.Point(Waypoints.Kind.LABEL, wolf.getX() - 0.5, wolf.getY() + 0.6, wolf.getZ() - 0.5, Lang.t("POSSÉDÉ"), 0xFF55FF, null, 0));
             }
         }
@@ -174,15 +180,22 @@ public final class SlayerHud {
             Stand p = FIGHT.pillar;
             // vu une fois, son repère reste jusqu'à l'explosion, même si le boss passe devant ou si tu te retournes
             if (pillarSeen != p.id() && seesPillar(mc, p)) pillarSeen = p.id();
-            if (pillarSeen == p.id()) live.add(new Waypoints.Point(Waypoints.Kind.PILLAR, p.x() - 0.5, p.y(), p.z() - 0.5, SlayerFight.pillarText(p), SlayerFight.pillarSeconds(p) <= 3 ? 0xFF5555 : 0xFFAA00, null, 0));
+            if (pillarSeen == p.id()) {
+                int color = SlayerFight.pillarSeconds(p) <= 3 ? 0xFF5555 : 0xFFAA00;
+                live.add(new Waypoints.Point(Waypoints.Kind.PILLAR, p.x() - 0.5, p.y(), p.z() - 0.5, SlayerFight.pillarText(p), color, null, 0));
+                line(traces, p.x(), p.y(), p.z(), color);
+            }
         }
-        if (FIGHT.eggs != null && on("tara:eggs")) box(mc, live, FIGHT.eggs, Lang.t("Œufs"), 0xFFAA00);
+        if (FIGHT.eggs != null && on("tara:eggs") && box(mc, live, FIGHT.eggs, Lang.t("Œufs"), 0xFFAA00)) line(traces, FIGHT.eggs.x(), FIGHT.eggs.y() + 0.5, FIGHT.eggs.z(), 0xFFAA00);
         if (glyph != null && on("void:glyph") && Sight.point(mc, new Vec3(glyph.getX() + 0.5, glyph.getY() + 1.2, glyph.getZ() + 0.5))) {
             live.add(new Waypoints.Point(Waypoints.Kind.BLOCK, glyph.getX(), glyph.getY(), glyph.getZ(), "Glyph " + SlayerFight.sec(SlayerFight.GLYPH_MS - (now - glyphAt)), 0xFF5555, null, 0));
+            line(traces, glyph.getX() + 0.5, glyph.getY() + 0.5, glyph.getZ() + 0.5, 0xFF5555);
         }
         outlines = out;
         Waypoints.LIVE.clear();
+        Waypoints.TRACES.clear();
         Waypoints.LIVE.addAll(live);
+        Waypoints.TRACES.addAll(traces);
     }
 
     // ---- noms vus pendant le dernier combat, pour comprendre si une aide manque (config/rate/slayer_names.txt)
@@ -225,13 +238,25 @@ public final class SlayerHud {
         return false;
     }
 
-    private static void box(Minecraft mc, List<Waypoints.Point> live, Stand s, String label, int color) {
-        if (!Sight.point(mc, new Vec3(s.x(), s.y() + 0.5, s.z()))) return;
-        live.add(new Waypoints.Point(Waypoints.Kind.BLOCK, s.x() - 0.5, s.y(), s.z() - 0.5, label, color, null, 0));
+    /** Ligne du viseur jusqu'à ce mob, déjà marqué parce que tu le vois. */
+    private static void line(List<Waypoints.Trace> out, String key, Entity mob, int color) {
+        if (on("line") && on(key)) out.add(new Waypoints.Trace(mob, 0, 0, 0, color & 0xFFFFFF));
     }
 
-    private static void mark(Minecraft mc, Map<Integer, Integer> out, Entity body, int color) {
-        if (body != null && Sight.sees(mc, body)) out.put(body.getId(), color);
+    private static void line(List<Waypoints.Trace> out, double x, double y, double z, int color) {
+        if (on("line")) out.add(new Waypoints.Trace(null, x, y, z, color));
+    }
+
+    private static boolean box(Minecraft mc, List<Waypoints.Point> live, Stand s, String label, int color) {
+        if (!Sight.point(mc, new Vec3(s.x(), s.y() + 0.5, s.z()))) return false;
+        live.add(new Waypoints.Point(Waypoints.Kind.BLOCK, s.x() - 0.5, s.y(), s.z() - 0.5, label, color, null, 0));
+        return true;
+    }
+
+    private static boolean mark(Minecraft mc, Map<Integer, Integer> out, Entity body, int color) {
+        if (body == null || !Sight.sees(mc, body)) return false;
+        out.put(body.getId(), color);
+        return true;
     }
 
     private static int bossColor() {

@@ -282,6 +282,7 @@ public class DyeScreen extends BaseScreen {
         fr.rate.core.RngMeter.State meter = cfg().rngMeters.get(d.activity());
         double rngMult = fr.rate.core.RngMeter.multiplier(meter, d.name());
         DyeCalc.Result r = DyeCalc.compute(sources, totals, RateMod.killsFor(d.activity()), mult * rngMult);
+        double soFar = d.exclusiveSources() ? DyeTracking.row(d, cfg(), RateMod.killsFor(d.activity()), mf, year).chance() : r.chanceSoFar();
         String unit = d.unitText();
         boolean tracked = d.count() == DyeCalc.Count.TRACKER;
 
@@ -317,13 +318,13 @@ public class DyeScreen extends BaseScreen {
         stat(g, sx + 140, ry + 6, "90 %", DyeCalc.hoursText(r.hours90()));
         g.text(font, Lang.t("temps de farm à ton rythme"), sx, ry + 30, Ui.FAINT, false);
 
-        String so = String.format(Locale.ROOT, Lang.t("Chance de l'avoir déjà eu : %.2f%%"), 100 * r.chanceSoFar());
+        String so = String.format(Locale.ROOT, Lang.t("Chance de l'avoir déjà eu : %.2f%%"), 100 * soFar);
         g.text(font, so, rx + 8, ry + 40, Ui.MUTED, false);
         if (!multText.isEmpty()) {
             String m = Ui.ellipsis(font, multText, rw - 24 - font.width(so));
             Ui.right(g, font, m, rx + rw - 8, ry + 40, Ui.FAINT);
         }
-        Ui.bar(g, rx + 8, ry + 51, rw - 16, 6, r.chanceSoFar(), 0xFF000000 | d.color());
+        Ui.bar(g, rx + 8, ry + 51, rw - 16, 6, soFar, 0xFF000000 | d.color());
 
         // ---- détail par source
         int dy = ry + rh + 6, dh = y + h - dy;

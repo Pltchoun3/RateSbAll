@@ -97,7 +97,7 @@ public class ProfitScreen extends BaseScreen {
         ui.toggle(x + 8, ry, lw - 16, Lang.t("Compter le prix des quêtes"), cfg().slayerCosts.questCost,
                 () -> cfg().slayerCosts.questCost = !cfg().slayerCosts.questCost);
         ry += 18;
-        ui.toggle(x + 8, ry, lw - 16, Lang.t("Aatrox « Slashed Pricing » (−50 %)"), cfg().slayerCosts.aatrox,
+        ui.toggle(x + 8, ry, lw - 16, Lang.t("Aatrox −50 % si le maire est inconnu"), cfg().slayerCosts.aatrox,
                 () -> cfg().slayerCosts.aatrox = !cfg().slayerCosts.aatrox);
         ry += 22;
 

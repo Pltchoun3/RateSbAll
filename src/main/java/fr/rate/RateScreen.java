@@ -314,26 +314,37 @@ public class RateScreen extends BaseScreen {
             g.text(font, Lang.t("Aucune session pour l'instant — joue un peu ou importe tes logs."), x, y + 6, Ui.MUTED, false);
             return;
         }
-        double max = 0, sum = 0;
+        double max = 0, min = 0, sum = 0;
+        boolean profit = metric.label().startsWith("Profit"), partial = false;
         for (Session s : bars) {
             double v = metric.fn().applyAsDouble(s);
             max = Math.max(max, v);
+            min = Math.min(min, v);
             sum += v;
+            partial |= profit && Stats.missingSacks(s, a);
         }
-        if (max <= 0) max = 1;
-        double nice = max * 1.12;
+        if (max <= 0 && min >= 0) max = 1;
+        double high = max * 1.12, low = min * 1.12, range = high - low;
         int left = x + 34, plotW = w - 34, plotH = h - 12;
+        if (partial) {
+            Ui.right(g, font, Ui.ellipsis(font, Lang.t("§8barres grises : loot des sacks absent des vieux logs, vrai profit plus haut"), w / 2 + 60), x + w, y - 12, Ui.FAINT);
+        }
 
-        // grille
+        // grille ; zéro n'est tout en bas que si rien n'est négatif
+        int zero = y + (int) Math.round(plotH * high / range);
         for (int i = 0; i <= 4; i++) {
             int gy = y + plotH - (int) Math.round(plotH * i / 4.0);
-            g.fill(left, gy, left + plotW, gy + 1, i == 0 ? Ui.BORDER_HOVER : 0x30FFFFFF);
-            String v = fmt(nice * i / 4, metric);
+            if (min < 0 && Math.abs(gy - zero) < 9) continue;
+            g.fill(left, gy, left + plotW, gy + 1, 0x30FFFFFF);
+            String v = fmt(low + range * i / 4, metric);
             g.text(font, v, left - 4 - font.width(v), gy - 4, Ui.FAINT, false);
         }
+        g.fill(left, zero, left + plotW, zero + 1, Ui.BORDER_HOVER);
+        String nil = fmt(0, metric);
+        g.text(font, nil, left - 4 - font.width(nil), zero - 4, Ui.FAINT, false);
         // moyenne
         double avg = sum / bars.size();
-        int ay = y + plotH - (int) Math.round(plotH * avg / nice);
+        int ay = y + (int) Math.round(plotH * (high - avg) / range);
         for (int dx = 0; dx < plotW; dx += 6) g.fill(left + dx, ay, left + Math.min(plotW, dx + 3), ay + 1, 0x90FFB020);
 
         int slot = Math.max(3, plotW / bars.size());
@@ -343,23 +354,25 @@ public class RateScreen extends BaseScreen {
             Session s = bars.get(i);
             double v = metric.fn().applyAsDouble(s);
             int bx = left + i * slot + (slot - bw) / 2;
-            int bh = Math.max(1, (int) Math.round(plotH * v / nice));
-            int top = y + plotH - bh;
-            boolean isLive = s == live;
+            int bh = Math.max(1, (int) Math.round(plotH * Math.abs(v) / range));
+            int top = v < 0 ? zero + 1 : zero - bh;
+            boolean isLive = s == live, sacks = profit && Stats.missingSacks(s, a);
             boolean over = mouseX >= left + i * slot && mouseX < left + (i + 1) * slot && mouseY >= y && mouseY < y + plotH;
-            int color = isLive ? Ui.GOOD : over ? 0xFFFFD166 : Ui.ACCENT;
+            int color = isLive ? Ui.GOOD : over ? 0xFFFFD166 : sacks ? 0xFF6B7385 : v < 0 ? Ui.BAD : Ui.ACCENT;
             Ui.round(g, bx, top, bw, bh, color);
-            if (bh > 3) g.fill(bx + 1, top + 1, bx + bw - 1, top + 2, 0x50FFFFFF); // reflet
+            if (bh > 3 && v > 0) g.fill(bx + 1, top + 1, bx + bw - 1, top + 2, 0x50FFFFFF); // reflet
             if (bw >= 24) {
                 String vs = fmt(v, metric);
-                g.text(font, vs, bx + (bw - font.width(vs)) / 2, top - 9, Ui.TEXT, false);
+                // un négatif trop bas pour écrire dessous : son montant passe au-dessus de la ligne zéro
+                int ty = v >= 0 ? top - 9 : top + bh + 10 <= y + plotH ? top + bh + 2 : zero - 9;
+                g.text(font, vs, bx + (bw - font.width(vs)) / 2, ty, Ui.TEXT, false);
             }
             if (i % every == 0 || i == bars.size() - 1) {
                 String lab = Ui.ellipsis(font, labels.get(i), Math.max(30, slot * every - 4));
                 g.text(font, lab, bx, y + plotH + 3, isLive ? Ui.GOOD : Ui.FAINT, false);
             }
             if (over) {
-                tip(s, infos.get(i), view == 0 && !a.virtual ? Lang.t("clic droit : effacer cette session") : null);
+                tip(s, infos.get(i) + (sacks ? Lang.t(" · sacks non comptés") : ""), view == 0 && !a.virtual ? Lang.t("clic droit : effacer cette session") : null);
             }
             if (view == 0 && s.start > 0 && !a.virtual) { // vue par session : clic droit sur une barre = effacer cette session
                 final long start = s.start;

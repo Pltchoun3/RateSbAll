@@ -180,6 +180,51 @@ public class History {
         save();
     }
 
+    /**
+     * Reprend les tiers de boss des sessions relues dans les logs. Seuls les compteurs « tier:… » changent, et leur total reste
+     * le nombre de boss de la session.
+     * @return sessions corrigées
+     */
+    public synchronized int retier(List<Session> fresh) {
+        int n = 0;
+        for (Session s : sessions) {
+            long bosses = s.get("bosses");
+            if (bosses <= 0 || s.counters.keySet().stream().noneMatch(k -> k.startsWith("tier:"))) continue;
+            Session best = null;
+            long most = 0;
+            for (Session f : fresh) {
+                long common = Math.min(end(f), end(s)) - Math.max(f.start, s.start);
+                if (f.activity.equals(s.activity) && common > most && f.get("bosses") > 0) {
+                    best = f;
+                    most = common;
+                }
+            }
+            if (best == null) continue;
+            java.util.Map<String, Long> now = tiers(s), real = tiers(best);
+            if (real.isEmpty() || real.containsKey("tier:?")) continue;
+            if (best.get("bosses") != bosses) { // pas tout à fait le même compte : sûr seulement si tous les boss ont le même tier
+                if (real.size() != 1) continue;
+                real.replaceAll((k, v) -> bosses);
+            }
+            if (real.equals(now)) continue;
+            s.counters.keySet().removeIf(k -> k.startsWith("tier:"));
+            s.counters.putAll(real);
+            n++;
+        }
+        if (n > 0) save();
+        return n;
+    }
+
+    private static long end(Session s) {
+        return Math.max(s.start + 1, Math.max(s.end, s.lastEvent));
+    }
+
+    private static java.util.Map<String, Long> tiers(Session s) {
+        java.util.Map<String, Long> t = new java.util.TreeMap<>();
+        for (var e : s.counters.entrySet()) if (e.getKey().startsWith("tier:")) t.put(e.getKey(), e.getValue());
+        return t;
+    }
+
     /** Efface le loot (drops, valeur, Magic Find) des sessions choisies. @return nombre de sessions touchées */
     /** Corpses comptés dans les sessions Glacite par les versions de test : chacun sa session. */
     public synchronized int splitCorpses() {

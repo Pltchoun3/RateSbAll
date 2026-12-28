@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.11.0
+
+### Added
+- **Slayer help:** a colored line goes from your crosshair to what matters: fire pillar, Inferno demons, possessed wolf (Sven V), Tarantula eggs, Yang Glyph, Nukekubi heads, minibosses and your boss. If it is behind you, the line shows which way to turn. As with the boxes, only things you can see are marked. Three switches in the slayer help settings.
+
+### Fixed
+- **Sven Packmaster tier V** was missing for the Celeste Dye (1 in 100,000).
+- **Slayer tiers were often wrong:** a tier V Sven counted as IV and an Inferno IV as II. The tier now comes from the boss itself. Bosses you already counted are corrected once from your game logs.
+- **Slayer profit:** quest costs follow the right tier, a boss that comes back from a cocoon is no longer charged a second quest, and Aatrox's "Slashed Pricing" is applied by itself to the sessions of his term.
+- **Profit graph:** losses are drawn below zero in red. Sessions imported from logs are gray, because the game logs do not say what went into your sacks: their real profit is higher.
+- **Fishing:** loot shares, shards and rare drops received in the minute before your first catch now count in the session.
+- Reading old game logs no longer floods `drops_log.txt` with past drops.
+- The dye chance of a slayer now counts your bosses of every tier, each with its own rate.
+
 ## 1.10.1
 
 ### Added

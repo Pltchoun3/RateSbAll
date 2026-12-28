@@ -144,8 +144,10 @@ public final class Reset {
                 for (Session s : l) {
                     for (Map.Entry<String, Long> e : s.counters.entrySet()) {
                         if (e.getValue() == null || e.getValue() <= 0) continue;
-                        u.offsetAdded.merge(e.getKey(), e.getValue(), Long::sum);
-                        cfg.dyeKillOffset.merge(e.getKey(), e.getValue(), Long::sum);
+                        // « tier:IV » existe chez chaque slayer : on garde lequel
+                        String k = e.getKey().startsWith("tier:") ? s.activity + "/" + e.getKey() : e.getKey();
+                        u.offsetAdded.merge(k, e.getValue(), Long::sum);
+                        cfg.dyeKillOffset.merge(k, e.getValue(), Long::sum);
                     }
                 }
             }

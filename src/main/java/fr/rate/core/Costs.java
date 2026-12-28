@@ -1,5 +1,6 @@
 package fr.rate.core;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -14,6 +15,8 @@ public final class Costs {
     public static final String THROWN = "shurikens";
     /** Boss faits pendant que les shurikens étaient comptés. */
     public static final String COUNTED = "shurikenBosses";
+    /** Quêtes payées à moitié prix, dans une somme de sessions (voir {@link #sum}). */
+    static final String HALF = "halfQuests";
     private static final String[] TIERS = {"I", "II", "III", "IV", "V"};
 
     /** Prix des quêtes par tier (pièces), modifiables dans la config. */
@@ -92,7 +95,33 @@ public final class Costs {
         long[] t = cfg.questCosts.get(activity);
         int i = java.util.Arrays.asList(TIERS).indexOf(tier);
         if (t == null || i < 0 || i >= t.length) return 0;
-        return cfg.slayerCosts.aatrox ? t[i] / 2 : t[i];
+        return t[i];
+    }
+
+    /** Quêtes payées. Un boss mis en cocon revient une 2e fois sans nouvelle quête : il y a plus de boss que de quêtes. */
+    static long paid(Session s) {
+        long quests = s.get("quests"), bosses = s.get("bosses");
+        return quests * 2 >= bosses ? quests : bosses; // presque aucune quête vue : on prend les boss
+    }
+
+    /** Quêtes à moitié prix : le maire enregistré avec la session le dit ; sans maire connu, c'est le réglage. */
+    static long half(Session s, RateConfig cfg) {
+        Long summed = s.counters.get(HALF);
+        if (summed != null) return summed;
+        if (s.perks == null || s.perks.isEmpty()) return cfg != null && cfg.slayerCosts.aatrox ? paid(s) : 0;
+        return slashed(s) ? paid(s) : 0;
+    }
+
+    private static boolean slashed(Session s) {
+        return s.perks != null && s.perks.stream().anyMatch(p -> p.toLowerCase(java.util.Locale.ROOT).startsWith("slashed pricing"));
+    }
+
+    /** Pour une somme de sessions : garde les quêtes à moitié prix, puisque la somme n'a plus de maire. */
+    static void sum(List<Session> sessions, Session total, RateConfig cfg) {
+        if (sessions.stream().noneMatch(s -> s.counters.containsKey(HALF) || slashed(s))) return;
+        long n = 0;
+        for (Session s : sessions) n += half(s, cfg);
+        total.counters.put(HALF, n);
     }
 
     public static Breakdown of(Session s, RateConfig cfg, Prices prices) {
@@ -119,8 +148,8 @@ public final class Costs {
                 tiered += n;
                 sum += n * questCost(cfg, a.id, t);
             }
-            quests = Math.max(s.get("quests"), bosses);
-            if (tiered > 0) questCost = sum / tiered * quests; // quêtes ratées : au coût moyen des tiers faits
+            quests = paid(s);
+            if (tiered > 0) questCost = sum / tiered * (quests - half(s, cfg) / 2.0); // quêtes ratées : au coût moyen des tiers faits
         }
         return new Breakdown(shurikens, shurikenCost, quests, questCost);
     }

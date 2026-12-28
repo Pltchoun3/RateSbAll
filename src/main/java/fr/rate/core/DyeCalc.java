@@ -98,7 +98,7 @@ public final class DyeCalc {
                 new Source("Outstanding Catch", "treasure:OUTSTANDING", 10_000)), 0xFCD12A, Lang.t("trésors"), Count.TRACKER, false));
         out.add(slayer("Matcha Dye", "revenant", 0x74A12E, 2_500_000, 1_000_000, 500_000, 250_000, 100_000));
         out.add(slayer("Brick Red Dye", "tarantula", 0xCB4154, 2_500_000, 1_000_000, 500_000, 250_000, 100_000));
-        out.add(slayer("Celeste Dye", "sven", 0xB2FFFF, 2_500_000, 1_000_000, 500_000, 250_000));
+        out.add(slayer("Celeste Dye", "sven", 0xB2FFFF, 2_500_000, 1_000_000, 500_000, 250_000, 100_000));
         out.add(slayer("Byzantium Dye", "voidgloom", 0x702963, 2_500_000, 1_000_000, 500_000, 250_000));
         out.add(slayer("Flame Dye", "inferno", 0xE25822, 2_500_000, 1_000_000, 500_000, 250_000));
         out.add(slayer("Sangria Dye", "riftstalker", 0xD40808, 25_000, 20_000, 15_000, 10_000, 5_000));

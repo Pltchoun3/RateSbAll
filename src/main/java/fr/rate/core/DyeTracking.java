@@ -44,6 +44,14 @@ public final class DyeTracking {
         return t;
     }
 
+    /** Les kills gardés d'une session effacée de cette activité (« sven/tier:V »), sous leur nom normal. */
+    public static Map<String, Long> ofActivity(Map<String, Long> totals, String activity) {
+        Map<String, Long> t = new HashMap<>(totals);
+        String p = activity + "/";
+        for (Map.Entry<String, Long> e : totals.entrySet()) if (e.getKey().startsWith(p)) t.merge(e.getKey().substring(p.length()), e.getValue(), Long::sum);
+        return t;
+    }
+
     /** Kills effectifs : Bestiary + kills comptés par Rate depuis la lecture du Bestiary (sinon compteurs Rate). */
     public static Map<String, Long> effectiveKills(Map<String, Long> rate, RateConfig cfg) {
         Map<String, Long> out = new HashMap<>(rate);
@@ -70,17 +78,20 @@ public final class DyeTracking {
         long total = 0;
         double perBoss = 0;
         List<DyeCalc.Source> src = sources(d, cfg);
-        for (DyeCalc.Source s : src) {
+        long all = 0;
+        for (DyeCalc.Source s : d.sources()) all += Math.max(0, kills.getOrDefault(s.counterKey(), 0L) - base.getOrDefault(s.counterKey(), 0L));
+        // slayer : tes anciens boss d'un autre tier avaient aussi leur chance ; le tier choisi sert au prochain boss
+        for (DyeCalc.Source s : d.sources()) {
             long n = Math.max(0, kills.getOrDefault(s.counterKey(), 0L) - base.getOrDefault(s.counterKey(), 0L));
             double rngAvg = 1;
             if (selected && n > 0 && meter.stored >= 0) {
                 // meter moyen sur ces kills : il est monté d'environ n × XP/boss jusqu'à sa valeur actuelle
-                long startXp = Math.max(0, meter.stored - n * Math.max(0, meter.xpPerBoss));
+                long startXp = Math.max(0, meter.stored - all * Math.max(0, meter.xpPerBoss));
                 rngAvg = RngMeter.multiplier((startXp + meter.stored) / 2, req);
             }
             expected += n * Math.min(1.0, mult * DyeCalc.bloom(s) * rngAvg / s.oneIn());
             total += n;
-            perBoss = Math.max(perBoss, Math.min(1.0, mult * DyeCalc.bloom(s) * RngMeter.multiplier(meter, d.name()) / s.oneIn()));
+            if (src.contains(s)) perBoss = Math.max(perBoss, Math.min(1.0, mult * DyeCalc.bloom(s) * RngMeter.multiplier(meter, d.name()) / s.oneIn()));
         }
         String label = d.exclusiveSources() ? src.get(0).label() : "";
         double progress = req > 0 && meter != null ? RngMeter.progress(meter, d.name()) : -1;

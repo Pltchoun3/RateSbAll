@@ -53,6 +53,11 @@ public final class Waypoints {
     /** Repères du combat en cours (slayer), refaits plusieurs fois par seconde. */
     static final List<Point> LIVE = new CopyOnWriteArrayList<>();
 
+    /** Ligne du viseur jusqu'à un mob (suivi à chaque image) ou un endroit. */
+    record Trace(net.minecraft.world.entity.Entity mob, double x, double y, double z, int color) {}
+
+    static final List<Trace> TRACES = new CopyOnWriteArrayList<>();
+
     static Point near(Kind kind, double x, double y, double z, double range) {
         Point best = null;
         for (Point p : POINTS) {
@@ -64,11 +69,20 @@ public final class Waypoints {
 
     static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (POINTS.isEmpty() && LABELS.isEmpty() && LIVE.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        if (POINTS.isEmpty() && LABELS.isEmpty() && LIVE.isEmpty() && TRACES.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
         long now = System.currentTimeMillis();
         POINTS.removeIf(p -> p.until > 0 && now > p.until);
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
         View view = view(mc, w, h);
+        for (Trace t : TRACES) {
+            double[] to = {t.x, t.y, t.z};
+            if (t.mob != null) {
+                if (t.mob.isRemoved()) continue;
+                Vec3 v = t.mob.getPosition(delta.getGameTimeDeltaPartialTick(false));
+                to = new double[]{v.x, v.y + t.mob.getBbHeight() / 2, v.z};
+            }
+            trace(g, view, w, h, to, t.color);
+        }
         // les plus loin d'abord : le plus proche est par-dessus
         List<Point> order = new ArrayList<>(POINTS);
         order.addAll(LABELS);
@@ -88,6 +102,24 @@ public final class Waypoints {
         return at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h;
     }
 
+    /** Ligne du viseur jusqu'à ce point ; s'il est hors de l'écran ou derrière, elle va jusqu'au bord, du côté où tourner la tête. */
+    static void trace(GuiGraphicsExtractor g, View view, int w, int h, double[] to, int color) {
+        double[] from = {w / 2.0, h / 2.0}, at;
+        if (view.depth(to) > Project.NEAR) {
+            at = view.at(to);
+        } else {
+            double[] s = view.side(to);
+            at = new double[]{from[0] + s[0] * (w + h), from[1] + s[1] * (w + h)};
+        }
+        double len = Math.hypot(at[0] - from[0], at[1] - from[1]);
+        if (len < 8) return; // tu vises déjà dessus
+        from = new double[]{from[0] + (at[0] - from[0]) * 5 / len, from[1] + (at[1] - from[1]) * 5 / len}; // le viseur reste visible
+        double[] l = Project.clip(from, at, w, h);
+        if (l == null) return;
+        line(g, l, 2, 0xA0000000);
+        line(g, l, 1, 0xFF000000 | color);
+    }
+
     /** Danger hors de l'écran : son texte sur le bord, du côté où tourner la tête. */
     static void aside(GuiGraphicsExtractor g, Font font, Point p, boolean right, int w, int h) {
         String text = right ? p.label + " §l▶" : "§l◀§r " + p.label;
@@ -102,6 +134,9 @@ public final class Waypoints {
         double depth(double[] p);
 
         double[] at(double[] p);
+
+        /** De quel côté est ce point (droite, bas), même derrière. */
+        double[] side(double[] p);
     }
 
     private static final int[][] EDGES = {{0, 1}, {1, 3}, {3, 2}, {2, 0}, {4, 5}, {5, 7}, {7, 6}, {6, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
@@ -199,6 +234,10 @@ public final class Waypoints {
         return new View() {
             public double depth(double[] p) {
                 return Project.depth(p[0] - ex, p[1] - ey, p[2] - ez, yaw, pitch);
+            }
+
+            public double[] side(double[] p) {
+                return Project.side(p[0] - ex, p[1] - ey, p[2] - ez, yaw, pitch);
             }
 
             public double[] at(double[] p) {
