@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.1
+
+### Added
+- **Fire pillar marker** (Inferno): a big box on the pillar as soon as it spawns, with the time left and the hits needed. If it is not on your screen, an arrow shows which way to turn. The alert now comes when it spawns.
+
 ## 1.10.0
 
 ### Added

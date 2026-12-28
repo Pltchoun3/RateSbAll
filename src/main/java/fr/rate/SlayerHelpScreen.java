@@ -38,7 +38,7 @@ public final class SlayerHelpScreen extends BaseScreen {
         part(g, a, r, tw, step, Lang.t("Repères"), new String[][]{{"mark:boss", Lang.t("Entourer mon boss")}, {"mark:mini", Lang.t("Entourer les mini-boss")}, {"msg:time", Lang.t("Temps du boss dans le chat")}});
 
         int b = a + cw + gap;
-        r = part(g, b, top + 6, tw, step, "Inferno", new String[][]{{"inferno:shield", Lang.t("Bouclier et bonne dague")}, {"inferno:pillar", Lang.t("Pilier de feu")}, {"inferno:pits", Lang.t("Feu au sol (dernier tiers)")}});
+        r = part(g, b, top + 6, tw, step, "Inferno", new String[][]{{"inferno:shield", Lang.t("Bouclier et bonne dague")}, {"inferno:pillar", Lang.t("Pilier de feu")}, {"inferno:mark", Lang.t("Repère sur le pilier")}, {"inferno:pits", Lang.t("Feu au sol (dernier tiers)")}});
         r = part(g, b, r, tw, step, "Sven", new String[][]{{"sven:soul", Lang.t("V : loup possédé, vulnérable")}, {"sven:frenzy", "V : Bloodfrenzy"}, {"sven:pups", Lang.t("Appel des loups")}});
         part(g, b, r, tw, step, "Revenant", new String[][]{{"rev:boom", "V : BOOM"}});
 

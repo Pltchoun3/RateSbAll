@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Waypoints {
     private Waypoints() {}
 
-    enum Kind { SPOT, FOUND, PARTY, BLOCK, LABEL }
+    enum Kind { SPOT, FOUND, PARTY, BLOCK, LABEL, PILLAR }
 
     static final class Point {
         final Kind kind;
@@ -74,7 +74,27 @@ public final class Waypoints {
         order.addAll(LABELS);
         order.addAll(LIVE);
         order.sort(java.util.Comparator.comparingDouble(p -> -p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ())));
+        for (Point p : LIVE) if (p.kind == Kind.PILLAR && !onScreen(view, p, w, h)) {
+            Vec3 look = mc.player.getLookAngle();
+            aside(g, mc.font, p, look.x * (p.z + 0.5 - mc.player.getZ()) - look.z * (p.x + 0.5 - mc.player.getX()) >= 0, w, h);
+        }
         for (Point p : order) if (p.kind != Kind.FOUND || RateMod.config.corpseFound) draw(g, mc.font, view, w, h, p, p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+    }
+
+    static boolean onScreen(View view, Point p, int w, int h) {
+        double[] c = {p.x + 0.5, p.y + 1, p.z + 0.5};
+        if (view.depth(c) <= Project.NEAR) return false;
+        double[] at = view.at(c);
+        return at[0] >= 0 && at[0] <= w && at[1] >= 0 && at[1] <= h;
+    }
+
+    /** Danger hors de l'écran : son texte sur le bord, du côté où tourner la tête. */
+    static void aside(GuiGraphicsExtractor g, Font font, Point p, boolean right, int w, int h) {
+        String text = right ? p.label + " §l▶" : "§l◀§r " + p.label;
+        int tw = font.width(text), x = right ? w * 3 / 4 - tw / 2 : w / 4 - tw / 2, y = h / 2 - 5;
+        g.fill(x - 4, y - 4, x + tw + 4, y + 12, 0xB0000000);
+        g.fill(x - 4, y + 12, x + tw + 4, y + 14, 0xFF000000 | p.color);
+        g.text(font, text, x, y, 0xFF000000 | p.color, true);
     }
 
     /** Ce que voit la caméra : profondeur d'un point (négative = derrière), et sa place à l'écran. */
@@ -100,8 +120,8 @@ public final class Waypoints {
             return;
         }
         double grow = Math.max(1, Math.min(3, distance / 25)); // de loin, la boîte grossit pour rester visible
-        double half = 0.6 * grow, top = (p.kind == Kind.BLOCK ? 1.1 : 2.1) * grow, cx = p.x + 0.5, cz = p.z + 0.5;
-        double floor = p.kind == Kind.SPOT ? p.y - 1 : p.y; // la liste publique donne le bloc au-dessus du sol
+        double half = 0.6 * grow, top = (p.kind == Kind.BLOCK ? 1.1 : p.kind == Kind.PILLAR ? 4 : 2.1) * grow, cx = p.x + 0.5, cz = p.z + 0.5;
+        double floor = p.kind == Kind.SPOT ? p.y - 1 : p.kind == Kind.PILLAR ? p.y - 2 : p.y; // la liste publique donne le bloc au-dessus du sol
         double[][] corner = new double[8][];
         boolean front = true;
         for (int i = 0; i < 8; i++) {

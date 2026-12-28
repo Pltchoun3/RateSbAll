@@ -82,6 +82,7 @@ public final class SlayerHud {
         THROWN.clear();
         glyph = null;
         glyphAt = laserAt = 0;
+        pillarSeen = 0;
         seen = new SlayerFight.Seen();
     }
 
@@ -168,7 +169,13 @@ public final class SlayerHud {
                 live.add(new Waypoints.Point(Waypoints.Kind.LABEL, wolf.getX() - 0.5, wolf.getY() + 0.6, wolf.getZ() - 0.5, Lang.t("POSSÉDÉ"), 0xFF55FF, null, 0));
             }
         }
-        if (FIGHT.pillar != null && on("inferno:pillar")) box(mc, live, FIGHT.pillar, SlayerFight.plain(FIGHT.pillar.name()), 0xFFAA00);
+        if (FIGHT.pillar == null) pillarSeen = 0;
+        else if (on("inferno:pillar") && on("inferno:mark")) {
+            Stand p = FIGHT.pillar;
+            // vu une fois, son repère reste jusqu'à l'explosion, même si le boss passe devant ou si tu te retournes
+            if (pillarSeen != p.id() && seesPillar(mc, p)) pillarSeen = p.id();
+            if (pillarSeen == p.id()) live.add(new Waypoints.Point(Waypoints.Kind.PILLAR, p.x() - 0.5, p.y(), p.z() - 0.5, SlayerFight.pillarText(p), SlayerFight.pillarSeconds(p) <= 3 ? 0xFF5555 : 0xFFAA00, null, 0));
+        }
         if (FIGHT.eggs != null && on("tara:eggs")) box(mc, live, FIGHT.eggs, Lang.t("Œufs"), 0xFFAA00);
         if (glyph != null && on("void:glyph") && Sight.point(mc, new Vec3(glyph.getX() + 0.5, glyph.getY() + 1.2, glyph.getZ() + 0.5))) {
             live.add(new Waypoints.Point(Waypoints.Kind.BLOCK, glyph.getX(), glyph.getY(), glyph.getZ(), "Glyph " + SlayerFight.sec(SlayerFight.GLYPH_MS - (now - glyphAt)), 0xFF5555, null, 0));
@@ -207,6 +214,15 @@ public final class SlayerHud {
         } catch (java.io.IOException e) {
             // tant pis : ce fichier ne sert qu'à chercher un bug
         }
+    }
+
+    private static int pillarSeen;
+
+    /** Le texte est au milieu ou au-dessus du pilier, dont les blocs peuvent le cacher : on regarde aussi juste devant, à plusieurs hauteurs. */
+    private static boolean seesPillar(Minecraft mc, Stand p) {
+        double dx = mc.player.getX() - p.x(), dz = mc.player.getZ() - p.z(), d = Math.max(0.01, Math.hypot(dx, dz)), out = Math.min(1, d);
+        for (double y = -1; y <= 3; y += 1) if (Sight.point(mc, new Vec3(p.x() + dx / d * out, p.y() + y, p.z() + dz / d * out))) return true;
+        return false;
     }
 
     private static void box(Minecraft mc, List<Waypoints.Point> live, Stand s, String label, int color) {

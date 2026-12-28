@@ -381,7 +381,7 @@ public final class SlayerFight {
         once(out, "void:laser", see.laser >= 0, "Laser !", 0x55FFFF);
         once(out, "void:glyph", see.carriesGlyph || see.glyph >= 0, "Yang Glyph !", 0xFF5555);
         once(out, "void:heads", see.nukekubi > 0, Lang.t("Têtes Nukekubi !"), 0xFFAA00);
-        once(out, "inferno:pillar", pillar != null && seconds(plain(pillar.name())) <= 5, Lang.t("Pilier de feu !"), 0xFFAA00);
+        once(out, "inferno:pillar", pillar != null, Lang.t("Pilier de feu !"), 0xFFAA00);
         once(out, "inferno:pits", type == Type.INFERNO && tier >= 3 && hp > 0 && max > 0 && hp < max / 3, Lang.t("Feu au sol !"), 0xFF5555);
         once(out, "vamp:claws", claws != null, "TWINCLAWS !", 0xFFAA00);
         once(out, "vamp:mania", mania != null, "MANIA !", 0xFF55FF);
@@ -392,6 +392,16 @@ public final class SlayerFight {
     private static boolean near(List<Stand> stands, Stand s, String text) {
         for (Stand o : stands) if (o != s && plain(o.name()).equalsIgnoreCase(text) && o.dist(s) < 2.5) return true;
         return false;
+    }
+
+    public static int pillarSeconds(Stand s) {
+        return seconds(plain(s.name()));
+    }
+
+    /** « 5s · 8 coups ». */
+    public static String pillarText(Stand s) {
+        Matcher m = PILLAR.matcher(plain(s.name()));
+        return m.find() ? Lang.t("Pilier") + " " + m.group(1) + "s · " + m.group(2) + Lang.t(" coups") : Lang.t("Pilier");
     }
 
     private static int seconds(String s) {
