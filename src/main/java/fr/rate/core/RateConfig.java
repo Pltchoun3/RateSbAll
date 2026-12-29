@@ -56,6 +56,10 @@ public class RateConfig {
     public int dyeAnimMs = 15_000;
     /** Contour des sea creatures selon le lootshare : OFF, ou la rareté minimale (COMMON = toutes). */
     public String shareOutline = "COMMON";
+    /** Prévenir quand l'aura de la Blaze armor ne donne plus de lootshare. */
+    public boolean shareLost = true;
+    /** Teinter en bleu ciel les mobs touchés par un Extremely Real Shuriken. */
+    public boolean shurikenTint = true;
     /** Nombre de joueurs qui ont le lootshare, à côté du nom du mob : OFF, ou la rareté minimale. */
     public String shareCount = "EPIC";
     /** Sea creatures rendues invisibles, et quand : NEVER, PARTY (en party) ou ALWAYS. */

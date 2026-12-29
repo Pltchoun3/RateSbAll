@@ -50,6 +50,38 @@ public final class MobWatch {
         return share != 0 ? share : SlayerHud.outline(e);
     }
 
+    /** Morceaux des mobs touchés par un shuriken, et étiquettes déjà notées dans le journal. */
+    private static volatile Set<Integer> starred = Set.of();
+    private static final Set<Integer> STAR_SEEN = new HashSet<>();
+
+    /** Ce mob est-il à teinter en bleu ciel (mixin de rendu) ? */
+    public static boolean starred(Entity e) {
+        Set<Integer> s = starred;
+        return !s.isEmpty() && e != null && s.contains(e.getId());
+    }
+
+    /** Couleur de l'étoile ✯ dans ce nom, -1 si le nom ne le dit pas. */
+    private static int starColor(net.minecraft.network.chat.Component c, int above) {
+        Object color = read(c.getStyle(), "getColor", true);
+        int own = color != null && read(color, "getValue", true) instanceof Integer v ? v : above;
+        for (net.minecraft.network.chat.Component s : c.getSiblings()) if (s.getString().contains("✯")) return starColor(s, own);
+        return own;
+    }
+
+    private static void stars(List<Entity> stands, java.util.Map<Integer, Entity> byId, List<Entity> all) {
+        Set<Integer> out = new HashSet<>();
+        for (Entity stand : stands) {
+            String name = stand.getCustomName().getString();
+            if (!name.contains("✯") || !LootShare.shuriken(name, starColor(stand.getCustomName(), -1))) continue;
+            LootShare.Tag tag = LootShare.tag(name);
+            String who = tag == null ? "" : tag.name();
+            for (Entity p : parts(stand, body(stand, who, byId, all), who, byId)) out.add(p.getId());
+            if (STAR_SEEN.size() > 2000) STAR_SEEN.clear();
+            if (STAR_SEEN.add(stand.getId())) DropLog.write("SHURIKEN sur  " + name);
+        }
+        starred = out;
+    }
+
     /** Texte à ajouter à l'étiquette de ce mob (mixin de rendu), ou null. */
     public static String counter(Entity e) {
         java.util.Map<Integer, String> c = counters;
@@ -92,6 +124,7 @@ public final class MobWatch {
         outlines = java.util.Map.of();
         hidden = Set.of();
         counters = java.util.Map.of();
+        starred = Set.of();
         COUNT.keep(Set.of());
         FIGHTS.clear();
         NAMES.clear();
@@ -124,8 +157,8 @@ public final class MobWatch {
         if ((++ticks & 1) != 0) return;
         RateConfig cfg = RateMod.config;
         boolean outline = !"OFF".equals(cfg.shareOutline), hide = hiding(cfg), count = !"OFF".equals(cfg.shareCount), fish = FishHud.watching(cfg);
-        if (mc.level == null || mc.player == null || !outline && !hide && !count && !fish) {
-            if (!outlines.isEmpty() || !hidden.isEmpty() || !counters.isEmpty()) reset();
+        if (mc.level == null || mc.player == null || !outline && !hide && !count && !fish && !cfg.shurikenTint) {
+            if (!starred.isEmpty() || !outlines.isEmpty() || !hidden.isEmpty() || !counters.isEmpty()) reset();
             return;
         }
         try {
@@ -175,6 +208,8 @@ public final class MobWatch {
         java.util.Map<Integer, Integer> out = new java.util.HashMap<>();
         java.util.Map<Integer, Entity> byId = new java.util.HashMap<>();
         for (Entity e : all) byId.put(e.getId(), e);
+        if (cfg.shurikenTint) stars(stands, byId, all);
+        else starred = Set.of();
         Set<Integer> hid = new HashSet<>();
         List<Entity> numbers = new ArrayList<>();
         java.util.Map<Entity, LootShare.Tag> tags = new java.util.LinkedHashMap<>();
@@ -200,8 +235,10 @@ public final class MobWatch {
                     target = stand;
                 }
             }
-            // viser ne prouve pas que ça touche : à côté d'un autre joueur, seul un tir à l'arc compte (les capacités ont leur message)
-            if (target != null && (bow || !contested(target, players))) {
+            // viser ne prouve pas que ça touche : à côté d'un autre joueur, seul un tir compte (arc, crâne de la Dreadlord Sword…),
+            // car les autres capacités ont leur message
+            if (target != null && ability && !bow && contested(target, players) && LootShare.shooter(lore(mc.player.getMainHandItem()))) SHARE.shoot(target.getId(), now);
+            else if (target != null && (bow || !contested(target, players))) {
                 SHARE.aim(target.getId(), "visé", now);
                 if (!far) hit = target;
             }
@@ -252,6 +289,10 @@ public final class MobWatch {
         }
         for (Entity n : numbers) SHARE.onSplash(n.getId(), LootShare.splash(n.getCustomName().getString()), n.getX(), n.getY(), n.getZ(), now);
         for (String l : SHARE.report(now)) DropLog.write(l);
+        if (SHARE.auraLost() && cfg.shareLost) {
+            Titles.show(Lang.t("Ton aura ne tape plus : pas de lootshare !"), 0xFF5555);
+            Sounds.alert("aura_lost");
+        }
         SHARE.clean(now);
         bars.sort(java.util.Comparator.comparingInt((FishHud.Bar b) -> -LootShare.rank(b.rarity())).thenComparingDouble(b -> b.hp() / Math.max(1, b.max())));
         FishHud.set(bars);
@@ -405,6 +446,14 @@ public final class MobWatch {
             }
         }
         return out;
+    }
+
+    private static String lore(net.minecraft.world.item.ItemStack st) {
+        net.minecraft.world.item.component.ItemLore l = st == null || st.isEmpty() ? null : st.get(net.minecraft.core.component.DataComponents.LORE);
+        if (l == null) return "";
+        StringBuilder b = new StringBuilder();
+        for (net.minecraft.network.chat.Component c : l.lines()) b.append(c.getString()).append(' ');
+        return b.toString();
     }
 
     /** Un objet qui fait des dégâts, d'après sa description. Sans description lisible, on lui laisse le bénéfice du doute. */

@@ -17,6 +17,7 @@ public abstract class EntityRendererMixin {
     private void rate$outline(CallbackInfo ci, @Local(argsOnly = true) Entity entity, @Local(argsOnly = true) EntityRenderState state) {
         int color = MobWatch.outline(entity);
         if (color != 0) state.outlineColor = color;
+        fr.rate.MobTint.mark(state, MobWatch.starred(entity));
         String count = MobWatch.counter(entity);
         if (count != null) fr.rate.NameTags.append(state, count);
     }

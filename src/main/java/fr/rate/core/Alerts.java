@@ -30,6 +30,7 @@ public final class Alerts {
             new Def("fishing.party", "Pêche", "Sea creature de ta party", "minecraft:block.note_block.bell", true),
             new Def("cocoon", "Général", "Cocon (mob cocooned)", "minecraft:entity.silverfish.ambient", false),
             new Def("loot_share", "Général", "Loot share", "minecraft:entity.experience_orb.pickup", false),
+            new Def("aura_lost", "Général", "Blaze armor : plus de lootshare", "minecraft:block.note_block.bass", true),
             new Def("rare_drop", "Général", "Drop rare (animation)", "minecraft:ui.toast.challenge_complete", true),
             new Def("dye_drop", "Général", "Drop de dye (animation)", "minecraft:item.totem.use", true),
             new Def("dye_firework", "Général", "Dye : feux d'artifice", "minecraft:entity.firework_rocket.blast", true),

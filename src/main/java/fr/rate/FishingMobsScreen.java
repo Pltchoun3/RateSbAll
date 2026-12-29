@@ -61,7 +61,10 @@ public class FishingMobsScreen extends FishingMessagesScreen {
         g.text(font, Lang.t("Barres de vie"), x, y + 4, Ui.TEXT, false);
         ui.segmented(x + 110, y, 270, names, index(min, cfg.fishHp), i -> cfg.fishHp = min[i]);
         ui.button(x + 390, y, 90, 16, Lang.t("Placer le HUD"), false, () -> minecraft.gui.setScreen(new HudEditorScreen(this, "fishhp")));
-        return 97;
+        y += 19;
+        ui.toggle(x, y + 1, 380, Lang.t("Prévenir si l'aura de ma Blaze armor ne donne plus de lootshare"), cfg.shareLost, () -> cfg.shareLost = !cfg.shareLost);
+        ui.toggle(x + 390, y + 1, Math.min(190, w - 390), Lang.t("Mobs shuriken en bleu ciel"), cfg.shurikenTint, () -> cfg.shurikenTint = !cfg.shurikenTint);
+        return 116;
     }
 
     private static int index(String[] a, String v) {

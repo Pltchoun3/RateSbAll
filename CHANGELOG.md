@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.0
+
+### Added
+- **Shuriken:** a mob hit by an Extremely Real Shuriken is tinted sky blue, everywhere (fishing, slayers, Diana). The green or red loot share outline stays on top. Switch in "Mobs & lootshare".
+
+### Fixed
+- **Loot share with a Dreadlord Sword:** its skulls did not count for you when other players were around the creature, so it stayed red. The same goes for other weapons whose right click shoots at one target (Witherlord Sword, Livid Dagger, Frozen Scythe, Flower of Truth, Runic Staff...).
+- **Loot share with Blaze armor:** the aura sometimes stops hitting for a while even though you wear the armor. Creatures stayed green and you were counted in `[6/6 LS]` although you got nothing. Rate now notices that the loot share messages stopped, turns them red again and shows a warning (switch in "Mobs & lootshare").
+
 ## 1.11.0
 
 ### Added

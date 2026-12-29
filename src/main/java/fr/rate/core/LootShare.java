@@ -57,6 +57,8 @@ public final class LootShare {
         /** Aura d'armure : début de la seconde en cours (-1 = hors de portée), dégâts dus et déjà ajoutés. */
         private long auraAt = -1;
         private double auraDue, auraDone;
+        /** Dégâts d'aura déjà comptés au dernier message LOOT SHARE : ceux-là sont sûrs. */
+        private double auraProven;
         /** Ton dernier coup : jusqu'à quand il compte, PV perdus et nombre affiché ensuite, et ce qui a déjà été ajouté. */
         private long armedUntil = -1, armDropAt;
         private double armDrop = -1, armSplash = -1, armCredit;
@@ -147,9 +149,24 @@ public final class LootShare {
     private final Map<Integer, Long> splashes = new LinkedHashMap<>();
 
     /** « [Lv600] ♆⚙♣ Lord Jawbus 69M/100M❤ » → Lord Jawbus ; null si ce n'est pas une sea creature. */
+    /**
+     * Ce mob a-t-il reçu un Extremely Real Shuriken ? Hypixel ajoute une étoile ✯ bleue à son nom.
+     * L'étoile dorée des mobs de donjon est autre chose ; les dégâts critiques aussi ont une étoile, mais pas de PV.
+     *
+     * @param color couleur de l'étoile, -1 si inconnue
+     */
+    public static boolean shuriken(String name, int color) {
+        if (name == null) return false;
+        int star = name.lastIndexOf('✯'), hp = Math.max(name.lastIndexOf('❤'), name.lastIndexOf("Hit"));
+        if (star < 0 || hp < 0) return false;
+        int code = name.lastIndexOf('§', star);
+        if (code >= 0 && code == star - 2) return name.charAt(star - 1) != '6';
+        return color >= 0 ? color != 0xFFAA00 : star > hp;
+    }
+
     public static Tag tag(String raw) {
         if (raw == null || !raw.contains("❤") && !raw.contains("Hit")) return null;
-        String label = raw.replaceAll("§.", "").trim();
+        String label = raw.replaceAll("§.", "").replaceFirst("^[✯ᛤ\\s]+(?=\\[)", "").trim();
         Matcher m = NAMETAG.matcher(label);
         if (!m.matches() && !(m = HITS.matcher(label)).matches()) return null;
         FishingData.Creature c = creature(m.group(1));
@@ -205,6 +222,7 @@ public final class LootShare {
 
     /** Un mob est visible. @param alone aucun autre joueur autour de lui */
     public synchronized Mob see(int id, Tag t, double x, double y, double z, boolean alone, long now) {
+        if (sharedAt < 0) sharedAt = now;
         Mob m = mobs.get(id);
         if (m != null && !m.name.equals(t.name())) m = null; // identifiant réutilisé
         boolean fresh = m == null;
@@ -419,16 +437,74 @@ public final class LootShare {
 
     /** Lignes de diagnostic des mobs qui viennent de disparaître : ce que Rate avait compté pour toi. */
     public synchronized List<String> report(long now) {
+        if (auraOff && !warned && now - sharedAt >= WARN_MS && mobs.values().stream().anyMatch(m -> !m.own && m.auraAt >= 0 && now - m.last < 400)) warned = warn = true;
         List<String> out = new ArrayList<>(notes);
         notes.clear();
         for (Mob m : mobs.values()) {
             if (m.reported || now - m.last < 600) continue;
             m.reported = true;
+            expected(m);
             out.add(String.format(java.util.Locale.ROOT, "LOOTSHARE  %s  %s  PV %.0f/%.0f  tes dégâts %.0f (%.2f %%)%s%s", m.name, m.qualified() ? "VERT" : "ROUGE",
                     m.hp, m.max, m.mine, 100 * m.mine / Math.max(1, m.max), m.own ? "  à toi" : "", (m.hatched ? "  cocon" : "") + (m.why.isEmpty() ? "" : "  par " + String.join("+", m.why))
                     + (m.armDrop < 0 && m.armSplash >= m.hp ? String.format(java.util.Locale.ROOT, "  (%.0f affichés sans PV perdu)", m.armSplash) : "")));
         }
         return out;
+    }
+
+    // ---- l'aura tape-t-elle vraiment ? Log du 28/12 : par moments (jusqu'à 76 s), plus un seul message LOOT SHARE ni Kill Combo
+    // alors que l'armure est portée. Hors de ces trous, mobs verts et messages tombent juste (41 pour 42, 45 pour 41).
+    /** Mobs verts seulement grâce à l'aura, morts sans aucun message, et temps sans message, avant de ne plus y croire. */
+    private static final int MISSES = 5;
+    private static final long SILENT_MS = 7000, LATE_MS = 2400, WARN_MS = 20_000;
+    private static final Pattern SHARED = Pattern.compile("^LOOT SHARE You received loot for assisting");
+    /** Dernier message (ou début dans ce monde), et message isolé reçu pendant une panne. */
+    private long sharedAt = -1, loneAt = -1;
+    private int misses;
+    /** Un message a déjà été vu : ils ne sont pas désactivés dans les réglages du jeu. */
+    private boolean everShared;
+    private boolean auraOff, warned, warn;
+
+    private void shared(long now) {
+        everShared = true;
+        // pendant une panne, un seul message peut venir d'un mob tapé avant : il en faut deux de suite
+        if (auraOff && (loneAt < 0 || now - loneAt > 8000)) {
+            loneAt = now;
+            return;
+        }
+        auraOff = warned = false;
+        loneAt = -1;
+        misses = 0;
+        sharedAt = now;
+        for (Mob m : mobs.values()) m.auraProven = m.auraDone;
+    }
+
+    /** Un mob vert vient de disparaître : le message aurait dû arriver. */
+    private void expected(Mob m) {
+        if (m.own || m.hatched || m.auraAt < 0 || !m.qualified() || m.why.size() != 1 || !m.why.contains("aura") || m.hp > m.max * 0.5) return;
+        long silent = m.last - sharedAt;
+        if (!everShared || silent <= LATE_MS) return;
+        misses++;
+        if (!auraOff && misses >= MISSES && silent >= SILENT_MS) {
+            auraOff = true;
+            loneAt = -1;
+            notes.add("AURA  ne tape plus : " + misses + " mobs verts sans message LOOT SHARE en " + silent / 1000 + " s");
+            for (Mob o : mobs.values()) { // ce qui a été compté depuis le dernier message était faux
+                o.mine = Math.max(0, o.mine - (o.auraDone - o.auraProven));
+                o.auraDone = o.auraDue = o.auraProven;
+                if (o.auraDone == 0) o.why.remove("aura");
+            }
+        }
+    }
+
+    /** Vrai une seule fois par panne : ton aura ne donne plus de lootshare depuis un moment. */
+    public synchronized boolean auraLost() {
+        boolean w = warn;
+        warn = false;
+        return w;
+    }
+
+    public synchronized boolean auraWorks() {
+        return !auraOff;
     }
 
     /** Aura de la Blaze / Frozen Blaze armor : dégâts par seconde aux mobs proches. */
@@ -472,6 +548,10 @@ public final class LootShare {
             return;
         }
         if (m.auraAt < 0) m.auraAt = now;
+        if (auraOff) { // en panne : le mob est suivi, mais rien n'est compté
+            m.auraAt = now;
+            return;
+        }
         while (now - m.auraAt >= 1000) {
             m.auraAt += 1000;
             m.auraDue += a.perSecond(m.max);
@@ -494,6 +574,26 @@ public final class LootShare {
             best = m;
         }
         if (best != null) best.arm(now, now + DIRECT_MS, "coup");
+    }
+
+    private static final Pattern SHOOTS = Pattern.compile("RIGHT CLICK (?:Shoots?|Throws?|Fires?) (?!.*(?:explo|buffing|terrain))", Pattern.CASE_INSENSITIVE);
+    /** Clic droit maintenu : un tir de temps en temps, pas un par passage. */
+    private static final long SHOT_MS = 400;
+    private long shotAt = -1;
+
+    /**
+     * Arme dont le clic droit tire sur UNE cible (crâne de la Dreadlord Sword, Livid Dagger, Frozen Scythe…). Le jeu n'écrit pas
+     * « Your … hit 1 enemy » pour elles, au contraire de l'Implosion : il faut les suivre comme un tir à l'arc.
+     */
+    public static boolean shooter(String lore) {
+        return lore != null && SHOOTS.matcher(lore.replaceAll("§.", "").replaceAll("\\s+", " ")).find();
+    }
+
+    /** Tir d'une de ces armes sur le mob visé, même si d'autres joueurs le tapent aussi. */
+    public synchronized void shoot(int id, long now) {
+        if (shotAt >= 0 && now - shotAt < SHOT_MS) return;
+        shotAt = now;
+        aim(id, "tir", now);
     }
 
     /** Ce mob est la cible d'un tir ou d'une capacité, ou peut être touché par ta zone. */
@@ -522,6 +622,10 @@ public final class LootShare {
     /** Message de dégâts d'une capacité. @return true si c'en était un */
     public synchronized boolean onChat(String raw, double px, double py, double pz, long now) {
         String msg = Tracker.clean(raw);
+        if (SHARED.matcher(msg).find()) {
+            shared(now);
+            return false;
+        }
         Matcher cm = COCOONED.matcher(msg);
         if (cm.matches()) {
             FishingData.Creature c = creature(cm.group(1));
@@ -574,6 +678,9 @@ public final class LootShare {
         cocoons.clear();
         myCocoons.clear();
         abilityLeft = 0;
+        sharedAt = loneAt = -1;
+        misses = 0;
+        auraOff = warned = warn = false;
     }
 
     private static final List<String> RARITIES = List.of("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC");
