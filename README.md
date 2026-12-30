@@ -58,6 +58,7 @@ Rate counts your kills, catches and drops while you play, shows them on a movabl
 | `/rate export` | Create an HTML report |
 | `/rate end` | End and save the current sessions |
 | `/rate testupdate` | Preview the "out of date" message |
+| `/rate testshuriken` | Tint every mob sky blue for 15 s, to check the shuriken color |
 | `/rate testrare` | Preview the rare drop animation |
 | `/rate testroulette [boss]` | Preview the slayer roulette |
 

@@ -46,6 +46,7 @@ final class BestiaryReader {
             Map.Entry<String, Long> e = DyeTracking.parseBestiaryItem(stack.getHoverName().getString(), lines);
             if (e != null) read.put(e.getKey(), e.getValue());
             String name = stack.getHoverName().getString();
+            if (fr.rate.core.RngMeter.fromMenu(title, name, lines, RateMod.config, System.currentTimeMillis())) RateMod.saveConfig();
             int[] boost = fr.rate.core.Vincent.item(lines); // menu de Vincent : dyes boostées de l'année
             if (boost != null) {
                 boosts.put(fr.rate.core.Tracker.clean(name), boost[0]);

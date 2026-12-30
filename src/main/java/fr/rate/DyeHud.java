@@ -23,6 +23,8 @@ import java.util.Map;
  */
 public final class DyeHud {
     static final int W = 150;
+    /** Couleur du RNG Meter. */
+    private static final int PINK = 0xFFFF7AD9;
     static final int ROW_H = 32;
     static final int PAD = 4;
 
@@ -118,21 +120,30 @@ public final class DyeHud {
             String owned = "×" + r.owned();
             g.text(font, Afk.text(owned, red), W - PAD - font.width(owned), ry + 1, Afk.color(r.owned() > 0 ? Ui.GOOD : 0xFF7FD8E8, red), true);
 
-            String pct = String.format(Locale.ROOT, "%.2f%%", 100 * r.chance());
-            g.text(font, Afk.text(pct, red), W - PAD - font.width(pct), ry + 11, Afk.color(text, red), true);
+            // dye visée au RNG Meter : le grand chiffre est le remplissage du meter, la chance est dans la fine barre et dans l'écran des dyes
+            boolean meter = r.rngProgress() >= 0 && r.rngSelected();
+            double fill = 100 * Math.min(1, r.rngProgress());
+            String pct = String.format(Locale.ROOT, "%.2f%%", meter ? fill : 100 * r.chance());
+            g.text(font, Afk.text(pct, red), W - PAD - font.width(pct), ry + 11, Afk.color(meter ? PINK : text, red), true);
             String info = Stats.fmt(r.kills()) + " " + r.dye().unitText();
             if (r.rngProgress() >= 0) {
-                info = Stats.fmt(r.kills()) + " " + r.dye().unitText() + String.format(Locale.ROOT, r.rngSelected() ? " §d· RNG %.1f%% ×%.2f" : " §8· RNG %.1f%%",
-                        100 * Math.min(1, r.rngProgress()), r.rngMult());
+                String full = meter ? " §d· RNG" : String.format(Locale.ROOT, " §8· RNG %.1f%%", fill);
+                String small = meter ? " §dRNG" : String.format(Locale.ROOT, " §8· RNG %.0f%%", fill);
+                int room = W - PAD * 2 - 21 - font.width(pct) - 4;
+                // le plus complet qui tient, au lieu de couper au milieu de « RNG »
+                for (String s : new String[]{info + full, info + small, Stats.fmt(r.kills()) + full, Stats.fmt(r.kills()) + small, info}) {
+                    info = s;
+                    if (font.width(s) <= room) break;
+                }
             }
             String open = DyeTracking.toOpen(r.dye(), cfg);
             if (open != null) info = fr.rate.core.Lang.t("ouvre :") + " " + open; // le jeu a déjà le total, il suffit de le lire
             g.text(font, Afk.text(Ui.ellipsis(font, info, W - PAD * 2 - 21 - font.width(pct) - 4), red), PAD + 21, ry + 11, Afk.color(Ui.FAINT, red), false);
 
-            Ui.bar(g, PAD, ry + 21, W - PAD * 2, 5, r.chance(), color);
-            if (r.rngProgress() >= 0) { // remplissage du RNG Meter, fine barre rose sous la barre de chance
-                int mw = (int) Math.round((W - PAD * 2) * Math.min(1, r.rngProgress()));
-                g.fill(PAD, ry + 27, PAD + mw, ry + 28, r.rngSelected() ? 0xFFFF7AD9 : 0x80FF7AD9);
+            Ui.bar(g, PAD, ry + 21, W - PAD * 2, 5, meter ? fill / 100 : r.chance(), meter ? PINK : color);
+            if (r.rngProgress() >= 0) { // fine barre dessous : l'autre des deux
+                int mw = (int) Math.round((W - PAD * 2) * (meter ? r.chance() : fill / 100));
+                g.fill(PAD, ry + 27, PAD + mw, ry + 28, meter ? color : 0x80FF7AD9);
             }
             if (i < rows.size() - 1) g.fill(PAD, ry + ROW_H - 2, W - PAD, ry + ROW_H - 1, 0x40FFFFFF);
             ry += ROW_H;

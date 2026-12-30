@@ -78,6 +78,37 @@ public final class RngMeter {
         return null;
     }
 
+    private static final Pattern MENU = Pattern.compile("^(.+?) RNG Meter$");
+
+    /**
+     * Objet visé lu dans un menu du jeu : le menu « Revenant Horror RNG Meter » (l'objet marqué SELECTED), ou l'objet du RNG Meter
+     * dans le menu « Slayer » (« Selected Drop » puis son nom). Sert quand le choix a été fait avant Rate, donc jamais vu dans le chat.
+     *
+     * @return true si l'objet visé a changé
+     */
+    public static boolean fromMenu(String title, String item, java.util.List<String> lore, RateConfig cfg, long now) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        for (String l : lore) lines.add(Tracker.clean(l).trim());
+        String boss = null, drop = null;
+        Matcher m = MENU.matcher(Tracker.clean(title).trim());
+        if (m.find() && BOSS.containsKey(m.group(1))) {
+            if (!lines.contains("SELECTED")) return false;
+            boss = m.group(1);
+            drop = Tracker.clean(item).trim();
+        } else if (!lines.isEmpty() && BOSS.containsKey(lines.get(0))) {
+            int i = lines.indexOf("Selected Drop");
+            if (i < 0 || i + 1 >= lines.size() || lines.get(i + 1).isEmpty()) return false;
+            boss = lines.get(0);
+            drop = lines.get(i + 1);
+        }
+        if (boss == null || drop.isEmpty()) return false;
+        State s = state(cfg, BOSS.get(boss));
+        if (drop.equals(s.selected)) return false;
+        s.selected = drop;
+        s.updated = now;
+        return true;
+    }
+
     public static State state(RateConfig cfg, String activity) {
         return cfg.rngMeters.computeIfAbsent(activity, k -> new State());
     }

@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -73,13 +74,16 @@ public final class SlayerHud {
 
     static void reset() {
         FIGHT.reset();
+        MINIS.clear();
         clear();
     }
 
     private static void clear() {
+        hidden = Set.of();
         outlines = Map.of();
         Waypoints.LIVE.clear();
         Waypoints.TRACES.clear();
+        Waypoints.TAGS.clear();
         THROWN.clear();
         glyph = null;
         glyphAt = laserAt = 0;
@@ -101,7 +105,7 @@ public final class SlayerHud {
         if ((++ticks & 1) != 0) return;
         writeNotes();
         if (!RateMod.config.slayerHelp || mc.player == null || mc.level == null || FIGHT.quest == null && !FIGHT.fighting()) {
-            if (!outlines.isEmpty() || !Waypoints.LIVE.isEmpty() || !Waypoints.TRACES.isEmpty()) clear();
+            if (!outlines.isEmpty() || !Waypoints.LIVE.isEmpty() || !Waypoints.TRACES.isEmpty() || !Waypoints.TAGS.isEmpty() || !hidden.isEmpty()) clear();
             return;
         }
         try {
@@ -132,13 +136,13 @@ public final class SlayerHud {
         s.ly = look.y;
         s.lz = look.z;
         FIGHT.me = fr.rate.core.Tracker.self.get();
-        Stand mine = SlayerFight.mine(names, FIGHT.me, FIGHT.type, s);
+        Stand mine = FIGHT.find(names, s, now);
         Entity body = mine == null ? null : MobWatch.body(byId.get(mine.id()), "", byId, all);
 
         s.invisible = body != null && Boolean.TRUE.equals(MobWatch.read(body, "isInvisible", true));
         SlayerFight.Type type = FIGHT.type;
         List<Entity> heads = new ArrayList<>();
-        if (type == SlayerFight.Type.VOIDGLOOM) voidgloom(mc, all, body, s, heads, now);
+        if (type == SlayerFight.Type.VOIDGLOOM) voidgloom(mc, all, names, body, s, heads, now);
         if (type == SlayerFight.Type.INFERNO) {
             ItemStack st = mc.player.getMainHandItem();
             s.dagger = SlayerFight.dagger(st.getHoverName().getString());
@@ -151,20 +155,26 @@ public final class SlayerHud {
         Map<Integer, Integer> out = new HashMap<>();
         List<Waypoints.Point> live = new ArrayList<>();
         List<Waypoints.Trace> traces = new ArrayList<>();
+        List<Waypoints.Tag> tags = new ArrayList<>();
+        if (on("tag") && FIGHT.fighting() && body != null && !s.invisible && Sight.sees(mc, body)) tags.add(new Waypoints.Tag(body, FIGHT.onBoss(s, now)));
         if (body != null && on("mark:boss") && !s.invisible && mark(mc, out, body, bossColor()) && MobWatch.dist2(body, mc.player) > 5 * 5) line(traces, "line:boss", body, bossColor());
         for (Stand n : names) {
             String mini = SlayerFight.miniboss(n.name());
             if (mini == null) continue;
             Entity e = byId.get(n.id());
+            if (!ownMini(mc, e, all)) continue; // celui d'un autre joueur
             if (MobWatch.dist2(e, mc.player) < 15 * 15) alert(FIGHT.mini(n.id(), mini));
             Entity mob = MobWatch.body(e, "", byId, all);
             if (on("mark:mini") && mark(mc, out, mob, CYAN)) line(traces, "line:mini", mob, CYAN);
+            String life = SlayerFight.life(n.name());
+            if (on("tag") && on("tag:others") && life != null && mob != null && Sight.sees(mc, mob)) tags.add(new Waypoints.Tag(mob, List.of(life)));
         }
         if (on("void:heads")) for (Entity h : heads) if (mark(mc, out, h, 0xFFFFAA00)) line(traces, "line", h, 0xFFFFAA00);
         if (FIGHT.type == SlayerFight.Type.INFERNO && on("inferno:shield")) for (SlayerFight.Shield sh : FIGHT.shields) {
             if (sh.boss()) continue;
             Entity demon = MobWatch.body(byId.get(sh.at().id()), "", byId, all);
             if (mark(mc, out, demon, color(sh.kind()))) line(traces, "line", demon, color(sh.kind()));
+            if (on("tag") && on("tag:others") && demon != null && Sight.sees(mc, demon)) tags.add(new Waypoints.Tag(demon, SlayerFight.onDemon(sh, names)));
         }
         if (FIGHT.possessed != null && on("sven:soul")) {
             Stand p = FIGHT.possessed;
@@ -172,6 +182,7 @@ public final class SlayerHud {
             if (wolf != null && Sight.sees(mc, wolf)) {
                 out.put(wolf.getId(), 0xFFFF55FF);
                 line(traces, "line", wolf, 0xFFFF55FF);
+                if (on("tag")) tags.add(new Waypoints.Tag(wolf, FIGHT.onBoss(s, now))); // le boss invisible est dans ce loup
                 live.add(new Waypoints.Point(Waypoints.Kind.LABEL, wolf.getX() - 0.5, wolf.getY() + 0.6, wolf.getZ() - 0.5, Lang.t("POSSÉDÉ"), 0xFF55FF, null, 0));
             }
         }
@@ -192,10 +203,61 @@ public final class SlayerHud {
             line(traces, glyph.getX() + 0.5, glyph.getY() + 0.5, glyph.getZ() + 0.5, 0xFF5555);
         }
         outlines = out;
+        hidden = RateMod.config.slayerHide && FIGHT.fighting() ? others(mc, names, body, byId, all) : Set.of();
         Waypoints.LIVE.clear();
         Waypoints.TRACES.clear();
+        Waypoints.TAGS.clear();
         Waypoints.LIVE.addAll(live);
         Waypoints.TRACES.addAll(traces);
+        Waypoints.TAGS.addAll(tags);
+    }
+
+    // ---- ce qui n'est pas à toi
+    private static volatile Set<Integer> hidden = Set.of();
+    /** Mini-boss déjà vus → le tien ? Le jeu n'écrit pas à qui il est : c'est au joueur le plus proche quand il apparaît. */
+    private static final Map<Integer, Boolean> MINIS = new HashMap<>();
+
+    /** Mob à ne pas dessiner pendant ton boss (mixin de rendu). Il est toujours là : on peut le frapper et il peut te frapper. */
+    static boolean hides(Entity e) {
+        Set<Integer> h = hidden;
+        return !h.isEmpty() && e != null && h.contains(e.getId());
+    }
+
+    private static boolean player(Entity e) {
+        return e instanceof net.minecraft.world.entity.player.Player && e.getUUID().version() == 4;
+    }
+
+    private static boolean ownMini(Minecraft mc, Entity stand, List<Entity> all) {
+        if (MINIS.size() > 500) MINIS.clear();
+        return MINIS.computeIfAbsent(stand.getId(), k -> {
+            double me = MobWatch.dist2(stand, mc.player);
+            if (me > 25 * 25) return false;
+            for (Entity e : all) if (e != mc.player && player(e) && MobWatch.dist2(e, stand) < me) return false;
+            return true;
+        });
+    }
+
+    /** Tous les mobs à cacher : ni ton boss, ni ce qui va avec lui, ni tes mini-boss. */
+    private static Set<Integer> others(Minecraft mc, List<Stand> names, Entity boss, Map<Integer, Entity> byId, List<Entity> all) {
+        Set<Integer> out = new java.util.HashSet<>(), keep = new java.util.HashSet<>();
+        if (boss != null) for (Entity p : MobWatch.parts(byId.get(boss.getId()), boss, "", byId)) keep.add(p.getId());
+        List<Stand> away = new ArrayList<>();
+        for (Stand n : names) {
+            Entity st = byId.get(n.id());
+            String mini = SlayerFight.miniboss(n.name());
+            boolean hide = mini != null ? !ownMini(mc, st, all) : FIGHT.hide(names, n);
+            if (hide) away.add(n);
+            else if (mini != null || SlayerFight.mob(n.name())) for (Entity p : MobWatch.parts(st, MobWatch.body(st, "", byId, all), "", byId)) keep.add(p.getId());
+        }
+        for (Stand n : away) {
+            Entity st = byId.get(n.id());
+            out.add(n.id());
+            for (Entity p : MobWatch.parts(st, MobWatch.body(st, "", byId, all), "", byId)) out.add(p.getId());
+            if (SlayerFight.parse(n.name()) != null) for (Stand o : names) if (FIGHT.foreign(names, o) && Math.abs(o.id() - n.id()) <= 6) out.add(o.id()); // pseudo, temps, bouclier
+        }
+        out.removeAll(keep);
+        out.removeIf(id -> player(byId.get(id)));
+        return out;
     }
 
     // ---- noms vus pendant le dernier combat, pour comprendre si une aide manque (config/rate/slayer_names.txt)
@@ -281,7 +343,7 @@ public final class SlayerHud {
     }
 
     /** Laser, Yang Glyph (porté, en l'air, posé) et têtes de Nukekubi. */
-    private static void voidgloom(Minecraft mc, List<Entity> all, Entity body, SlayerFight.Seen s, List<Entity> heads, long now) {
+    private static void voidgloom(Minecraft mc, List<Entity> all, List<Stand> names, Entity body, SlayerFight.Seen s, List<Entity> heads, long now) {
         if (body != null) {
             Entity seat = body.getVehicle(); // pendant le laser, le boss est assis sur un support
             if (seat == null) laserAt = 0;
@@ -299,7 +361,7 @@ public final class SlayerHud {
             if ("Beacon".equals(SlayerFight.plain(head.getHoverName().getString()))) {
                 // seulement un beacon parti de ton boss : d'autres joueurs peuvent combattre à côté
                 if (THROWN.containsKey(e.getId()) || body != null && MobWatch.dist2(e, body) < 5 * 5) flying.put(e.getId(), new double[]{e.getX(), e.getY(), e.getZ()});
-            } else if (MobWatch.dist2(e, mc.player) < 20 * 20 && NUKEKUBI.equals(HeadTexture.hash(head))) {
+            } else if (MobWatch.dist2(e, mc.player) < 20 * 20 && NUKEKUBI.equals(HeadTexture.hash(head)) && FIGHT.ours(names, e.getX(), e.getY(), e.getZ(), 3)) {
                 heads.add(e);
             }
         }
@@ -344,7 +406,7 @@ public final class SlayerHud {
             s.dagger = "Twilight";
             s.attuned = "CRYSTAL";
             long now = System.currentTimeMillis();
-            f.update(new Stand(1, "☠ Inferno Demonlord IV 87.2M/150M❤", 0, 2, 0), List.of(new Stand(2, "SPIRIT ♨5", 0, 2.3, 0), new Stand(3, "3:12", 0, 1.8, 0), new Stand(4, "4s 6 hits", 4, 0, 0)), s, now - 21_300);
+            f.update(new Stand(1, "☠ Inferno Demonlord IV 87.2M/150M❤", 0, 2, 0), List.of(new Stand(1, "☠ Inferno Demonlord IV 87.2M/150M❤", 0, 2, 0), new Stand(2, "SPIRIT ♨5", 0, 2.3, 0), new Stand(3, "3:12", 0, 1.8, 0), new Stand(4, "4s 6 hits", 4, 0, 0)), s, now - 21_300);
             l = f.lines(s, now, 38_400, SlayerHud::on);
         } else {
             l = FIGHT.lines(seen, System.currentTimeMillis(), RateMod.config.slayerBest.getOrDefault(FIGHT.type + " " + FIGHT.tier, 0L), SlayerHud::on);

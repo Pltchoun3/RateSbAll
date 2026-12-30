@@ -39,6 +39,7 @@ public final class MobWatch {
 
     /** Appelé par le mixin de rendu, pour chaque entité et à chaque image. */
     public static boolean isHidden(Entity e) {
+        if (SlayerHud.hides(e)) return true;
         Set<Integer> h = hidden;
         return !h.isEmpty() && e != null && h.contains(e.getId());
     }
@@ -54,8 +55,39 @@ public final class MobWatch {
     private static volatile Set<Integer> starred = Set.of();
     private static final Set<Integer> STAR_SEEN = new HashSet<>();
 
+    /** /rate testshuriken : tout le monde en bleu un moment, pour voir si la teinte marche. */
+    static volatile long testUntil;
+    /** Ton dernier shuriken lancé, mobs vus sans rien après leurs PV, fins de nom déjà notées, et marque apprise. */
+    static volatile long thrownAt;
+    private static final Set<Integer> BARE = new HashSet<>();
+    private static final Set<String> TAILS = new HashSet<>();
+    private static String learned;
+
+    /** Ce mob porte-t-il la marque du shuriken ? Un signe inconnu qui apparaît juste après ton lancer est retenu comme la marque. */
+    private static boolean marked(Entity stand, String name, long now) {
+        if (LootShare.star(name) >= 0 && LootShare.shuriken(name, starColor(stand.getCustomName(), -1))) return true;
+        String tail = LootShare.tail(name);
+        if (tail == null) return false;
+        if (BARE.size() > 3000) BARE.clear();
+        if (tail.isEmpty()) {
+            BARE.add(stand.getId());
+            return false;
+        }
+        if (TAILS.size() < 60 && TAILS.add(tail)) {
+            StringBuilder b = new StringBuilder();
+            tail.chars().forEach(c -> b.append(String.format(" U+%04X", c)));
+            DropLog.write("ETIQUETTE  fin « " + tail + " »" + b + "  " + name);
+        }
+        if (learned == null && tail.length() <= 2 && !tail.contains("ᛤ") && BARE.contains(stand.getId()) && now - thrownAt < 2000) {
+            learned = tail;
+            DropLog.write("SHURIKEN  marque apprise : " + String.format("U+%04X", (int) tail.charAt(0)));
+        }
+        return learned != null && tail.contains(learned);
+    }
+
     /** Ce mob est-il à teinter en bleu ciel (mixin de rendu) ? */
     public static boolean starred(Entity e) {
+        if (System.currentTimeMillis() < testUntil) return e instanceof net.minecraft.world.entity.LivingEntity;
         Set<Integer> s = starred;
         return !s.isEmpty() && e != null && s.contains(e.getId());
     }
@@ -64,7 +96,7 @@ public final class MobWatch {
     private static int starColor(net.minecraft.network.chat.Component c, int above) {
         Object color = read(c.getStyle(), "getColor", true);
         int own = color != null && read(color, "getValue", true) instanceof Integer v ? v : above;
-        for (net.minecraft.network.chat.Component s : c.getSiblings()) if (s.getString().contains("✯")) return starColor(s, own);
+        for (net.minecraft.network.chat.Component s : c.getSiblings()) if (LootShare.star(s.getString()) >= 0) return starColor(s, own);
         return own;
     }
 
@@ -72,7 +104,7 @@ public final class MobWatch {
         Set<Integer> out = new HashSet<>();
         for (Entity stand : stands) {
             String name = stand.getCustomName().getString();
-            if (!name.contains("✯") || !LootShare.shuriken(name, starColor(stand.getCustomName(), -1))) continue;
+            if (!marked(stand, name, System.currentTimeMillis())) continue;
             LootShare.Tag tag = LootShare.tag(name);
             String who = tag == null ? "" : tag.name();
             for (Entity p : parts(stand, body(stand, who, byId, all), who, byId)) out.add(p.getId());
@@ -646,7 +678,7 @@ public final class MobWatch {
     }
 
     /** Tous les morceaux d'un mob : son modèle, sa monture, son cavalier, et les étages du Wiki Tiki et du Magma Pillar. */
-    private static List<Entity> parts(Entity stand, Entity body, String name, java.util.Map<Integer, Entity> byId) {
+    static List<Entity> parts(Entity stand, Entity body, String name, java.util.Map<Integer, Entity> byId) {
         List<Entity> out = new ArrayList<>();
         if (body == null) return out;
         out.add(body);

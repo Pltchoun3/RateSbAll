@@ -58,6 +58,32 @@ public final class Waypoints {
 
     static final List<Trace> TRACES = new CopyOnWriteArrayList<>();
 
+    /** Infos écrites sur un mob que tu vois, suivies à chaque image. */
+    record Tag(net.minecraft.world.entity.Entity mob, List<String> lines) {}
+
+    static final List<Tag> TAGS = new CopyOnWriteArrayList<>();
+
+    /** @param to milieu du corps du mob */
+    static void tag(GuiGraphicsExtractor g, Font font, View view, int w, int h, double[] to, List<String> lines, double distance) {
+        if (lines.isEmpty() || view.depth(to) <= Project.NEAR) return;
+        double[] at = view.at(to);
+        float scale = (float) Math.max(0.7, Math.min(1.25, 1.35 - distance / 25));
+        int tw = 0;
+        for (String l : lines) tw = Math.max(tw, font.width(l));
+        double bw = (tw + 8) * scale, bh = (lines.size() * 10 + 4) * scale, x = at[0] - bw / 2, y = at[1] - bh / 2;
+        if (distance < 5) { // collé au mob, son milieu sort vite de l'écran : le texte reste au bord
+            x = Math.max(4, Math.min(w - bw - 4, x));
+            y = Math.max(4, Math.min(h - bh - 60, y));
+        } else if (at[0] < 0 || at[0] > w || at[1] < 0 || at[1] > h) return;
+        if (x < w / 2.0 + 8 && x + bw > w / 2.0 - 8 && y < h / 2.0 + 8 && y + bh > h / 2.0 - 8) y = h / 2.0 + 10; // jamais sur le viseur
+        g.pose().pushMatrix();
+        g.pose().translate((float) x, (float) y);
+        g.pose().scale(scale, scale);
+        g.fill(0, 0, tw + 8, lines.size() * 10 + 4, 0x90000000);
+        for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), (tw + 8 - font.width(lines.get(i))) / 2, 3 + i * 10, 0xFFFFFFFF, true);
+        g.pose().popMatrix();
+    }
+
     static Point near(Kind kind, double x, double y, double z, double range) {
         Point best = null;
         for (Point p : POINTS) {
@@ -69,7 +95,7 @@ public final class Waypoints {
 
     static void extract(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (POINTS.isEmpty() && LABELS.isEmpty() && LIVE.isEmpty() && TRACES.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
+        if (POINTS.isEmpty() && LABELS.isEmpty() && LIVE.isEmpty() && TRACES.isEmpty() && TAGS.isEmpty() || mc.player == null || mc.level == null || mc.gui.hud.isHidden()) return;
         long now = System.currentTimeMillis();
         POINTS.removeIf(p -> p.until > 0 && now > p.until);
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
@@ -91,6 +117,11 @@ public final class Waypoints {
         for (Point p : LIVE) if (p.kind == Kind.PILLAR && !onScreen(view, p, w, h)) {
             Vec3 look = mc.player.getLookAngle();
             aside(g, mc.font, p, look.x * (p.z + 0.5 - mc.player.getZ()) - look.z * (p.x + 0.5 - mc.player.getX()) >= 0, w, h);
+        }
+        for (Tag t : TAGS) {
+            if (t.mob.isRemoved()) continue;
+            Vec3 v = t.mob.getPosition(delta.getGameTimeDeltaPartialTick(false));
+            tag(g, mc.font, view, w, h, new double[]{v.x, v.y + t.mob.getBbHeight() / 2, v.z}, t.lines, Math.sqrt(MobWatch.dist2(t.mob, mc.player)));
         }
         for (Point p : order) if (p.kind != Kind.FOUND || RateMod.config.corpseFound) draw(g, mc.font, view, w, h, p, p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
     }

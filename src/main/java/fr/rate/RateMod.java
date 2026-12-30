@@ -411,6 +411,10 @@ public class RateMod implements ClientModInitializer {
                     pendingScreen = () -> new SoundScreen(null);
                     return 1;
                 }))
+                .then(literal("testshuriken").executes(ctx -> {
+                    MobWatch.testUntil = System.currentTimeMillis() + 15_000;
+                    return 1;
+                }))
                 .then(literal("testrare").executes(ctx -> {
                     Session fake = new Session();
                     fake.activity = "diana";

@@ -58,6 +58,8 @@ public class RateConfig {
     public String shareOutline = "COMMON";
     /** Prévenir quand l'aura de la Blaze armor ne donne plus de lootshare. */
     public boolean shareLost = true;
+    /** Pendant ton boss de slayer, ne pas dessiner les autres mobs ni les boss des autres. */
+    public boolean slayerHide;
     /** Teinter en bleu ciel les mobs touchés par un Extremely Real Shuriken. */
     public boolean shurikenTint = true;
     /** Nombre de joueurs qui ont le lootshare, à côté du nom du mob : OFF, ou la rareté minimale. */

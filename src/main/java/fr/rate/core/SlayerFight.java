@@ -57,6 +57,8 @@ public final class SlayerFight {
     private static final int[] VOID_HITS = {15, 30, 60, 100};
     /** Laser du Voidgloom et temps avant l'explosion d'un Yang Glyph. */
     public static final long LASER_MS = 8200, GLYPH_MS = 5000;
+    /** Revenant : « Boom! » du tier V et colère des tiers III et IV, depuis l'apparition du boss. */
+    static final long BOOM_MS = 30_000, RAGE_MS = 45_000;
 
     public static String plain(String s) {
         return FORMAT.matcher(s == null ? "" : s).replaceAll("").replace('\u00A0', ' ').trim();
@@ -148,6 +150,157 @@ public final class SlayerFight {
         return best;
     }
 
+    // ------------------------------------------------------------------ à toi, ou à un autre joueur
+
+    /** Numéro et dernière place du nom de ton boss. */
+    private int bossId;
+    private double[] place;
+
+    /** Ton boss parmi ces noms. Un boss sans pseudo n'est accepté qu'au début du combat, puis seulement si c'est toujours le même. */
+    public Stand find(List<Stand> stands, Seen see, long now) {
+        Stand t = mine(stands, me);
+        if (t != null) return t;
+        for (Stand s : stands) if (bossId != 0 && s.id() == bossId && parse(s.name()) != null && owner(stands, s) == null) return s;
+        return bossId == 0 && fighting() && now - started < 10_000 ? mine(stands, me, type, see) : null;
+    }
+
+    /** Le boss de quelqu'un d'autre est-il écrit ici ? */
+    public boolean foreign(List<Stand> stands, Stand s) {
+        if (parse(s.name()) != null) return s.id() != bossId;
+        for (Stand o : stands) if (o.flat(s) < 1.5 && Math.abs(o.y() - s.y()) < 3 && Math.abs(o.id() - s.id()) <= 6 && o.id() != bossId && parse(o.name()) != null) {
+            Stand tag = owner(stands, s);
+            if (tag == null || !owned(tag, me)) return true;
+        }
+        Stand tag = OWNER.matcher(plain(s.name())).find() ? s : null;
+        return tag != null && !owned(tag, me);
+    }
+
+    /** Ce mob ou cet objet va-t-il avec ton boss ? Non s'il est nettement plus près du boss d'un autre. @param margin blocs de tolérance */
+    public boolean ours(List<Stand> stands, double x, double y, double z, double margin) {
+        double mine = place == null ? 10 : dist(place[0], place[1], place[2], x, y, z);
+        for (Stand o : stands) {
+            if (o.id() == bossId) continue;
+            Boss b = parse(o.name());
+            if (b != null && b.hp() != 0 && dist(o.x(), o.y(), o.z(), x, y, z) + margin < mine) return false;
+        }
+        return true;
+    }
+
+    private static double dist(double x, double y, double z, double a, double b, double c) {
+        return Math.sqrt((x - a) * (x - a) + (y - b) * (y - b) + (z - c) * (z - c));
+    }
+
+    /** Mobs qui font partie d'un combat de slayer : petits, loups, démons. */
+    private static final Pattern HELPERS = Pattern.compile("(?:Warrior|Ranger|Howling|Explosive) Wolf\\b|\\bPups?\\b|Hatchling|Primordial|Broodling|Broodmother|Egg Sac|Quazii|Typhoeus|[ⓐ-ⓩⒶ-Ⓩ]{4}|Nukekubi", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MOB = Pattern.compile("\\[Lv\\d+].*(?:[❤\uE010]|\\d Hits?\\b)");
+
+    /** Nom d'un mob avec un niveau et des PV. */
+    public static boolean mob(String raw) {
+        return MOB.matcher(plain(raw)).find();
+    }
+
+    /** Faut-il cacher le mob qui porte ce nom pendant ton boss ? Un nom inconnu sans PV (pet, joueur, PNJ) reste toujours visible. */
+    public boolean hide(List<Stand> stands, Stand s) {
+        String n = plain(s.name());
+        if (s.id() == bossId) return false;
+        if (parse(n) != null) return true;
+        if (!MOB.matcher(n).find() || miniboss(n) != null) return false; // mini-boss : décidé par SlayerHud
+        for (Shield h : shields) if (Math.abs(h.at().id() - s.id()) <= 6 && h.at().flat(s) < 1.5 && Math.abs(h.at().y() - s.y()) < 3) return false;
+        Stand tag = owner(stands, s);
+        if (tag != null) return !owned(tag, me);
+        return !HELPERS.matcher(n).find() || !ours(stands, s.x(), s.y(), s.z(), 3);
+    }
+
+    // ------------------------------------------------------------------ étapes du boss
+
+    /** Une étape : son nom, la part de vie où elle commence et finit, et les coups à donner d'abord (bouclier du Voidgloom). */
+    public record Step(String name, double from, double to, int hits) {}
+
+    /** Étapes de ce boss (wiki, décembre 2026), vide s'il n'en a pas. */
+    public static List<Step> steps(Type type, int tier) {
+        String boss = "Boss";
+        return switch (type) {
+            case VOIDGLOOM -> {
+                List<Step> l = new ArrayList<>();
+                int hits = VOID_HITS[Math.max(0, Math.min(4, tier) - 1)];
+                for (int i = 0; i < 3; i++) {
+                    double from = 1 - i / 3.0, to = 1 - (i + 1) / 3.0;
+                    if (tier < 4) l.add(new Step(Lang.t("Bouclier"), from, to, hits));
+                    else {
+                        l.add(new Step(Lang.t("Bouclier"), from, (from + to) / 2, hits));
+                        l.add(new Step("Laser", (from + to) / 2, to, 0));
+                    }
+                }
+                yield l;
+            }
+            case INFERNO -> tier < 3 ? List.of(new Step(boss, 1, 0.5, 0), new Step(Lang.t("Démons"), 0.5, 0, 0))
+                    : List.of(new Step(boss, 1, 2 / 3.0, 0), new Step(Lang.t("Démons, piliers"), 2 / 3.0, 1 / 3.0, 0), new Step(Lang.t("Démons, feu au sol"), 1 / 3.0, 0, 0));
+            case SVEN -> tier < 5 ? List.of(new Step(boss, 1, 0.5, 0), new Step(Lang.t("Loups"), 0.5, 0, 0))
+                    : List.of(new Step(Lang.t("Loups possédés"), 1, 2 / 3.0, 0), new Step("Invisible", 2 / 3.0, 1 / 3.0, 0), new Step(Lang.t("Attaque directe"), 1 / 3.0, 0, 0));
+            case TARANTULA -> {
+                if (tier < 3) yield List.of();
+                List<Step> l = new ArrayList<>(List.of(new Step(boss, 1, 2 / 3.0, 0), new Step(Lang.t("Œufs"), 2 / 3.0, 1 / 3.0, 0), new Step(Lang.t("Œufs"), 1 / 3.0, 0, 0)));
+                if (tier == 5) l.add(new Step("Conjoined Brood", 1, 0, 0));
+                yield l;
+            }
+            case REVENANT -> tier < 5 ? List.of() : List.of(new Step(boss, 1, 1 / 3.0, 0), new Step("TNT ×2", 1 / 3.0, 0, 0));
+            case RIFTSTALKER -> List.of(new Step(boss, 1, 0.2, 0), new Step("Steak", 0.2, 0, 0));
+        };
+    }
+
+    /** Vie totale quand le nom ne la donne pas (wiki), 0 = inconnue. */
+    private static double fullHp(Type type, int tier) {
+        double[] t = switch (type) {
+            case VOIDGLOOM -> new double[]{300e3, 12e6, 50e6, 210e6};
+            case INFERNO -> new double[]{2.5e6, 10e6, 45e6, 150e6};
+            default -> new double[0];
+        };
+        return tier >= 1 && tier <= t.length ? t[tier - 1] : 0;
+    }
+
+    private boolean conjoined() {
+        return "Conjoined Brood".equals(name);
+    }
+
+    /** Étape en cours, à partir de 0. */
+    private int step(List<Step> l) {
+        if (conjoined()) return l.size() - 1;
+        if (hp < 0 || max <= 0) return 0;
+        double f = hp / max;
+        if (hits > 0 && type == Type.VOIDGLOOM) { // pendant le bouclier la vie n'est plus écrite : le bouclier dont le début est le plus proche
+            int best = 0;
+            for (int i = 0; i < l.size(); i++) if (l.get(i).hits() > 0 && Math.abs(l.get(i).from() - f) < Math.abs(l.get(best).from() - f)) best = i;
+            return best;
+        }
+        int n = conjoinedAhead() ? l.size() - 1 : l.size();
+        for (int i = 0; i < n; i++) if (f > l.get(i).to() + 0.0005) return i;
+        return n - 1;
+    }
+
+    private boolean conjoinedAhead() {
+        return type == Type.TARANTULA && tier == 5;
+    }
+
+    private void stepLines(List<Line> out, List<Step> l) {
+        int at = step(l);
+        for (int i = 0; i < l.size(); i++) {
+            Step s = l.get(i);
+            String size = max > 0 && !(s.name().equals("Conjoined Brood") && !conjoined()) ? bosses(max * (s.from() - s.to())) + "❤" : "";
+            if (i < at) {
+                out.add(new Line("§8✔ " + s.name(), "", -1));
+            } else if (i > at) {
+                out.add(new Line("§7· " + s.name(), "§7" + (s.hits() > 0 ? s.hits() + Lang.t(" coups") + (size.isEmpty() ? "" : " + ") : "") + size, -1));
+            } else if (hits > 0 && s.hits() > 0) {
+                out.add(new Line("§5▶ §d" + s.name(), "§f" + hits + "§7/" + s.hits() + Lang.t(" coups") + (size.isEmpty() ? "" : " §8+ " + size), Math.min(1, hits / (double) s.hits())));
+            } else if (hp >= 0 && max > 0) {
+                double left = Math.max(0, hp - max * s.to());
+                out.add(new Line("§c▶ §f" + (s.hits() > 0 ? Lang.t("Dégâts") : s.name()), "§f" + bosses(left) + "§c❤" + (i < l.size() - 1 ? Lang.t(" §7avant la suite") : ""), Math.min(1, left / (max * (s.from() - s.to())))));
+            } else {
+                out.add(new Line("§e▶ §f" + s.name(), "", -1));
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ combat suivi
 
     /** Ce que Minecraft montre en plus des noms. */
@@ -211,6 +364,8 @@ public final class SlayerFight {
         hp = max = -1;
         hits = frenzy = 0;
         started = seenAt = 0;
+        bossId = 0;
+        place = null;
         shields = List.of();
         pillar = eggs = possessed = null;
         clock = claws = mania = eggText = protect = need = null;
@@ -315,10 +470,12 @@ public final class SlayerFight {
             }
             tier = Math.max(b.tier(), type == Type.TARANTULA ? tier : 0);
             seenAt = now;
+            bossId = boss.id();
+            place = new double[]{boss.x(), boss.y(), boss.z()};
             hits = b.hits();
             steak = b.steak();
             if (b.hp() >= 0) hp = b.hp();
-            max = b.max() > 0 ? b.max() : Math.max(max, hp);
+            max = b.max() > 0 ? b.max() : Math.max(Math.max(max, hp), fullHp(type, tier));
         } else if (fighting() && now - seenAt > (quest != null && quest.type() == type ? 250_000 : 15_000)) {
             end(); // la quête n'est plus là ; tant qu'elle est au scoreboard, le chat dira comment le combat finit (4 min au plus)
         }
@@ -340,7 +497,7 @@ public final class SlayerFight {
             switch (type) {
                 case REVENANT -> boom |= on && n.toLowerCase(Locale.ROOT).contains("boom!");
                 case TARANTULA -> {
-                    if (far < 25 && (m = EGGS.matcher(n)).find() && near(stands, s, "SHOOT ME!")) {
+                    if (far < 25 && ours(stands, s.x(), s.y(), s.z(), 4) && (m = EGGS.matcher(n)).find() && near(stands, s, "SHOOT ME!")) {
                         eggs = s;
                         eggText = n;
                     }
@@ -358,8 +515,8 @@ public final class SlayerFight {
                     }
                 }
                 case INFERNO -> {
-                    if (far < 12 && (m = SHIELD.matcher(n)).find()) sh.add(new Shield(m.group(1), m.group(2) == null ? 0 : Integer.parseInt(m.group(2)), s, on));
-                    if ((m = PILLAR.matcher(n)).find() && (boss == null ? far : s.dist(boss)) < 22 && (pillar == null || seconds(n) < seconds(plain(pillar.name())))) pillar = s;
+                    if (far < 12 && (m = SHIELD.matcher(n)).find() && (on || !foreign(stands, s) && ours(stands, s.x(), s.y(), s.z(), 3))) sh.add(new Shield(m.group(1), m.group(2) == null ? 0 : Integer.parseInt(m.group(2)), s, on));
+                    if ((m = PILLAR.matcher(n)).find() && (boss == null ? far : s.dist(boss)) < 22 && ours(stands, s.x(), s.y(), s.z(), 4) && (pillar == null || seconds(n) < seconds(plain(pillar.name())))) pillar = s;
                 }
                 case RIFTSTALKER -> {
                     if (on && (m = CLAWS.matcher(n)).find()) claws = m.group(1) == null ? "" : m.group(1);
@@ -375,6 +532,8 @@ public final class SlayerFight {
         possess(boss, chiefs, see.invisible);
 
         once(out, "rev:boom", boom, "BOOM !", 0xFF5555);
+        long age = now - started;
+        once(out, "rev:rage", type == Type.REVENANT && (tier == 3 || tier == 4) && age >= RAGE_MS && age < RAGE_MS + 12_000, Lang.t("Enragé !"), 0xFF5555);
         once(out, "tara:eggs", eggs != null, Lang.t("Tire sur les œufs !"), 0xFFAA00);
         once(out, "sven:pups", pups, Lang.t("Les loups arrivent !"), 0xFFAA00);
         once(out, "sven:frenzy", frenzy >= 5, Lang.t("Clic droit : Bloodfrenzy ") + frenzy, 0xFF5555);
@@ -447,19 +606,10 @@ public final class SlayerFight {
 
     // ------------------------------------------------------------------ HUD
 
-    /** @return {phase (à partir de 1), nombre de phases, part restante de cette phase}, ou null */
+    /** @return {étape (à partir de 1), nombre d'étapes}, ou null si ce boss n'en a pas */
     double[] phase() {
-        if (hp < 0 || max <= 0) return null;
-        int n = switch (type) {
-            case VOIDGLOOM -> tier == 4 ? 6 : 3;
-            case INFERNO -> tier >= 3 ? 3 : 2;
-            case SVEN -> tier == 5 ? 3 : 1;
-            default -> 1;
-        };
-        if (n == 1) return null;
-        double step = max / n;
-        int left = Math.max(1, Math.min(n, (int) Math.ceil(hp / step)));
-        return new double[]{n - left + 1, n, (hp - (left - 1) * step) / step};
+        List<Step> l = steps(type, tier);
+        return l.size() < 2 ? null : new double[]{step(l) + 1, l.size()};
     }
 
     static String color(String shield) {
@@ -469,6 +619,69 @@ public final class SlayerFight {
             case "AURIC" -> "§e§l";
             default -> "§b§l";
         };
+    }
+
+    /** « 2.1M❤ 52% » d'après le nom d'un mob, ou null s'il n'a pas de PV écrits. */
+    public static String life(String raw) {
+        Matcher h = HP.matcher(plain(raw));
+        if (!h.find()) return null;
+        double hp = number(h.group(1)), max = h.group(2) == null ? 0 : number(h.group(2));
+        return "§f" + bosses(hp) + "§c❤" + (max > 0 ? " §7" + (int) Math.ceil(hp * 100 / max) + "%" : "");
+    }
+
+    /** Infos écrites sur un démon : son bouclier, et sa vie si un nom proche la donne. */
+    public static List<String> onDemon(Shield s, List<Stand> stands) {
+        List<String> out = new ArrayList<>(List.of(color(s.kind()) + s.kind() + (s.left() > 0 ? " §7♨" + s.left() : "")));
+        for (Stand o : stands) if (Math.abs(o.id() - s.at().id()) <= 6 && o.flat(s.at()) < 1.5 && parse(o.name()) == null && life(o.name()) != null) {
+            out.add(life(o.name()));
+            break;
+        }
+        return out;
+    }
+
+    /** Infos écrites sur ton boss, courtes : ce qu'il reste à faire maintenant, puis ce qui presse. */
+    public List<String> onBoss(Seen see, long now) {
+        List<String> out = new ArrayList<>();
+        if (!fighting()) return out;
+        List<Step> l = steps(type, tier);
+        int at = l.isEmpty() ? 0 : step(l);
+        String where = l.size() < 2 ? "" : Lang.t("§7étape ") + (at + 1) + "/" + l.size();
+        if (hits > 0) {
+            int full = VOID_HITS[Math.min(4, tier) - 1];
+            out.add("§d§l" + hits + "§7/" + full + Lang.t(" coups"));
+            if (!l.isEmpty() && max > 0) out.add(where + " · " + Lang.t("puis ") + "§f" + bosses(max * (l.get(at).from() - l.get(at).to())) + "§c❤");
+        } else if (hp >= 0) {
+            out.add("§f§l" + bosses(hp) + "§c❤" + (max > 0 ? " §7" + (int) Math.ceil(hp * 100 / max) + "%" : ""));
+            if (at < l.size() - 1 && max > 0 && !(type == Type.TARANTULA && at == 2))
+                out.add(where + " · §e" + bosses(Math.max(0, hp - max * l.get(at).to())) + "❤ " + Lang.t("§7avant ") + l.get(at + 1).name());
+            else if (!where.isEmpty()) out.add(where + " · " + l.get(at).name());
+        }
+        long age = now - started;
+        switch (type) {
+            case VOIDGLOOM -> {
+                if (see.glyph >= 0 && see.glyph < GLYPH_MS) out.add("§c§lGlyph " + sec(GLYPH_MS - see.glyph));
+                else if (see.carriesGlyph) out.add("§c§lGlyph !");
+                if (see.laser >= 0 && see.laser < LASER_MS) out.add("§b§lLaser " + sec(LASER_MS - see.laser));
+            }
+            case INFERNO -> {
+                for (Shield s : shields) if (s.boss()) out.add(color(s.kind()) + s.kind() + (s.left() > 0 ? " §7♨" + s.left() : ""));
+            }
+            case SVEN -> {
+                if (vulnerable) out.add(Lang.t("§a§lVulnérable"));
+                if (frenzy > 0) out.add("§cBloodfrenzy " + frenzy);
+            }
+            case REVENANT -> {
+                if (tier == 5 && age < BOOM_MS + 5000) out.add(age < BOOM_MS ? "§7BOOM §f" + sec(BOOM_MS - age) : "§c§lBOOM " + sec(BOOM_MS + 5000 - age));
+                if ((tier == 3 || tier == 4) && age < RAGE_MS + 12_000) out.add((age < RAGE_MS ? Lang.t("§7Enragé dans") : Lang.t("§c§lEnragé")) + " §f" + sec(age < RAGE_MS ? RAGE_MS - age : RAGE_MS + 12_000 - age));
+            }
+            case RIFTSTALKER -> {
+                if (steak) out.add("§a§lSTEAK !");
+                if (claws != null) out.add("§6Twinclaws " + claws);
+                if (mania != null) out.add("§dMania " + mania);
+            }
+            default -> { }
+        }
+        return out;
     }
 
     private static String bosses(double v) {
@@ -483,10 +696,17 @@ public final class SlayerFight {
             return out;
         }
         double[] ph = phase();
-        if (hp >= 0) out.add(new Line("§f" + bosses(hp) + "§c❤" + (ph == null ? "" : " §7phase " + (int) ph[0] + "/" + (int) ph[1]), max > 0 ? "§f" + (int) Math.ceil(hp * 100 / max) + "%" : "", max > 0 ? hp / max : -1));
+        if (hp >= 0) out.add(new Line("§f" + bosses(hp) + "§c❤" + (ph == null ? "" : Lang.t(" §7étape ") + (int) ph[0] + "/" + (int) ph[1]), max > 0 ? "§f" + (int) Math.ceil(hp * 100 / max) + "%" : "", max > 0 ? hp / max : -1));
+        boolean all = on.test("hud:steps");
+        if (ph != null && all) stepLines(out, steps(type, tier));
         if (on.test("hud:time")) out.add(new Line(Lang.t("§7Temps"), "§f" + sec(now - started) + (best > 0 ? " §8/ " + sec(best) : ""), -1));
         if (clock != null && on.test("hud:clock")) out.add(new Line(Lang.t("§7Disparaît dans"), "§f" + clock, -1));
         switch (type) {
+            case REVENANT -> {
+                long t = now - started;
+                if (tier == 5 && t < BOOM_MS + 5000 && on.test("rev:boom")) out.add(t < BOOM_MS ? new Line(Lang.t("§7BOOM dans"), "§f" + sec(BOOM_MS - t), -1) : new Line("§c§lBOOM", "§f" + sec(BOOM_MS + 5000 - t), -1));
+                if ((tier == 3 || tier == 4) && t < RAGE_MS + 12_000 && on.test("rev:rage")) out.add(t < RAGE_MS ? new Line(Lang.t("§7Enragé dans"), "§f" + sec(RAGE_MS - t), -1) : new Line(Lang.t("§c§lEnragé"), "§f" + sec(RAGE_MS + 12_000 - t), -1));
+            }
             case TARANTULA -> {
                 if (eggs != null && on.test("tara:eggs")) out.add(new Line(Lang.t("§6Œufs"), "§e" + eggText, -1));
             }
@@ -502,7 +722,7 @@ public final class SlayerFight {
             }
             case VOIDGLOOM -> {
                 int full = VOID_HITS[Math.min(4, tier) - 1];
-                if (hits > 0 && on.test("void:hits")) out.add(new Line(Lang.t("§5Bouclier"), "§f" + hits + Lang.t(" coups"), Math.min(1, hits / (double) full)));
+                if (hits > 0 && !all && on.test("void:hits")) out.add(new Line(Lang.t("§5Bouclier"), "§f" + hits + "§7/" + full + Lang.t(" coups"), Math.min(1, hits / (double) full)));
                 if (see.laser >= 0 && see.laser < LASER_MS && on.test("void:laser")) out.add(new Line("§bLaser", "§f" + sec(LASER_MS - see.laser), 1 - see.laser / (double) LASER_MS));
                 if (on.test("void:glyph")) {
                     if (see.glyph >= 0 && see.glyph < GLYPH_MS) out.add(new Line("§cYang Glyph", "§f" + sec(GLYPH_MS - see.glyph), 1 - see.glyph / (double) GLYPH_MS));

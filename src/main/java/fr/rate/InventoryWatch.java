@@ -47,6 +47,7 @@ final class InventoryWatch {
         if (!got.isEmpty()) RateMod.tracker.onPickup(got, now);
         int thrown = SHURIKENS.update(counts.getOrDefault(fr.rate.core.Costs.SHURIKEN, 0), counts.isEmpty(), container, mc.level, now);
         if (thrown > 0) {
+            MobWatch.thrownAt = System.currentTimeMillis();
             RateMod.tracker.onShuriken(now, thrown);
             DropLog.write("SHURIKEN  x" + thrown);
         }

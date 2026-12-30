@@ -300,7 +300,7 @@ public class DyeScreen extends BaseScreen {
                 long left = fr.rate.core.RngMeter.bossesLeft(meter, d.name());
                 boolean sel = fr.rate.core.RngMeter.isSelected(meter, d.name());
                 multText = String.format(Locale.ROOT, "§dRNG %s / %s (%.1f%%)", Stats.fmt(meter.stored), Stats.fmt(req), 100 * Math.min(1, p))
-                        + (sel ? String.format(Locale.ROOT, " ×%.2f", rngMult) : Lang.t(" §8non visé") + (meter.selected != null ? " (" + meter.selected + ")" : ""))
+                        + (sel ? String.format(Locale.ROOT, " ×%.2f", rngMult) : meter.selected == null ? Lang.t(" §8choix inconnu : ouvre le menu du RNG Meter") : Lang.t(" §8non visé") + " (" + meter.selected + ")")
                         + (left >= 0 ? Lang.t(" §7· garanti dans ") + Stats.fmt(left) + " boss" + (sel ? "" : Lang.t(" si visé")) : "");
             }
         }

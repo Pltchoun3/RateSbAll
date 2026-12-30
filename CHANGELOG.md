@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.0
+
+### Added
+- **Slayer stages:** the boss HUD lists every stage of your boss. The current one shows what is left: hits out of the total for a Voidgloom shield (`42/100 hits`), or the health before the next stage. Covers Voidgloom, Inferno, Sven, Tarantula, Atoned Horror and Riftstalker, plus the BOOM and enrage timers of the Revenant.
+- **Info on the boss:** health, stage and what is left before the next one are written on your boss itself (hits of the Voidgloom shield, laser, glyph, Inferno attunement, BOOM timer...). Your minibosses and demons show their health or shield too.
+- **Dye HUD:** when a slayer dye is your RNG Meter drop, the big number and the bar show how full the meter is. The drop chance is the thin bar below, and stays in the dye screen.
+- **Hide other mobs:** a button in the slayer help stops drawing other mobs and other players' bosses while your boss is alive. Your boss, its wolves, demons and hatchlings, and your minibosses stay visible.
+
+### Fixed
+- **Slayer outlines:** only your own boss, demons and minibosses are outlined. Another player's Inferno boss could be taken for one of your demons.
+- **Slayer dyes and the RNG Meter:** Rate only learned your selected drop from the chat message, so a drop picked before installing Rate was ignored and the dye chance was too low. It is now also read when you open the RNG Meter or Slayer menu. The RNG text in the dye HUD is no longer cut off.
+- **Shuriken:** the mark is also recognized when the game writes it with the Magic Find icon of the SkyBlock resource pack. `/rate testshuriken` tints every mob for 15 seconds to check that the color works.
+
 ## 1.12.0
 
 ### Added

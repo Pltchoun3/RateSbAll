@@ -157,16 +157,27 @@ public final class LootShare {
      */
     public static boolean shuriken(String name, int color) {
         if (name == null) return false;
-        int star = name.lastIndexOf('✯'), hp = Math.max(name.lastIndexOf('❤'), name.lastIndexOf("Hit"));
+        int star = star(name), hp = Math.max(name.lastIndexOf('❤'), name.lastIndexOf("Hit"));
         if (star < 0 || hp < 0) return false;
         int code = name.lastIndexOf('§', star);
         if (code >= 0 && code == star - 2) return name.charAt(star - 1) != '6';
         return color >= 0 ? color != 0xFFAA00 : star > hp;
     }
 
+    /** L'étoile du Magic Find : ✯, ou l'icône qui la remplace dans le pack SkyBlock (celle de « +192 Magic Find » dans le chat). */
+    public static int star(String name) {
+        return Math.max(name.lastIndexOf('✯'), name.lastIndexOf('\uE01A'));
+    }
+
+    /** Ce qui est écrit après les PV d'un mob (« » le plus souvent, ✯ après un shuriken), null si ce n'est pas un nom de mob. */
+    public static String tail(String name) {
+        int hp = name.lastIndexOf('❤');
+        return hp < 0 || !name.contains("/") && !name.contains("[Lv") ? null : name.substring(hp + 1).replaceAll("§.", "").trim();
+    }
+
     public static Tag tag(String raw) {
         if (raw == null || !raw.contains("❤") && !raw.contains("Hit")) return null;
-        String label = raw.replaceAll("§.", "").replaceFirst("^[✯ᛤ\\s]+(?=\\[)", "").trim();
+        String label = raw.replaceAll("§.", "").replaceFirst("^[✯\uE01Aᛤ\\s]+(?=\\[)", "").trim();
         Matcher m = NAMETAG.matcher(label);
         if (!m.matches() && !(m = HITS.matcher(label)).matches()) return null;
         FishingData.Creature c = creature(m.group(1));
