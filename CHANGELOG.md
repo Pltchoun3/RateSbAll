@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.1
+
+### Changed
+- **Info on the boss:** the text now stays stuck to the mob, gets smaller with distance, and has no background.
+
 ## 1.13.0
 
 ### Added

@@ -67,20 +67,13 @@ public final class Waypoints {
     static void tag(GuiGraphicsExtractor g, Font font, View view, int w, int h, double[] to, List<String> lines, double distance) {
         if (lines.isEmpty() || view.depth(to) <= Project.NEAR) return;
         double[] at = view.at(to);
-        float scale = (float) Math.max(0.7, Math.min(1.25, 1.35 - distance / 25));
-        int tw = 0;
-        for (String l : lines) tw = Math.max(tw, font.width(l));
-        double bw = (tw + 8) * scale, bh = (lines.size() * 10 + 4) * scale, x = at[0] - bw / 2, y = at[1] - bh / 2;
-        if (distance < 5) { // collé au mob, son milieu sort vite de l'écran : le texte reste au bord
-            x = Math.max(4, Math.min(w - bw - 4, x));
-            y = Math.max(4, Math.min(h - bh - 60, y));
-        } else if (at[0] < 0 || at[0] > w || at[1] < 0 || at[1] > h) return;
-        if (x < w / 2.0 + 8 && x + bw > w / 2.0 - 8 && y < h / 2.0 + 8 && y + bh > h / 2.0 - 8) y = h / 2.0 + 10; // jamais sur le viseur
+        // collé au mob : toujours au même endroit de son corps, et plus petit quand il est loin, comme son nom
+        float scale = (float) Math.max(0.6, Math.min(1.6, 5 / Math.max(1, distance)));
+        if (at[0] < -100 || at[0] > w + 100 || at[1] < -50 || at[1] > h + 50) return;
         g.pose().pushMatrix();
-        g.pose().translate((float) x, (float) y);
+        g.pose().translate((float) at[0], (float) at[1]);
         g.pose().scale(scale, scale);
-        g.fill(0, 0, tw + 8, lines.size() * 10 + 4, 0x90000000);
-        for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), (tw + 8 - font.width(lines.get(i))) / 2, 3 + i * 10, 0xFFFFFFFF, true);
+        for (int i = 0; i < lines.size(); i++) g.text(font, lines.get(i), -font.width(lines.get(i)) / 2, i * 10 - lines.size() * 5, 0xFFFFFFFF, true);
         g.pose().popMatrix();
     }
 
@@ -121,7 +114,7 @@ public final class Waypoints {
         for (Tag t : TAGS) {
             if (t.mob.isRemoved()) continue;
             Vec3 v = t.mob.getPosition(delta.getGameTimeDeltaPartialTick(false));
-            tag(g, mc.font, view, w, h, new double[]{v.x, v.y + t.mob.getBbHeight() / 2, v.z}, t.lines, Math.sqrt(MobWatch.dist2(t.mob, mc.player)));
+            tag(g, mc.font, view, w, h, new double[]{v.x, v.y + t.mob.getBbHeight() * 0.6, v.z}, t.lines, Math.sqrt(MobWatch.dist2(t.mob, mc.player)));
         }
         for (Point p : order) if (p.kind != Kind.FOUND || RateMod.config.corpseFound) draw(g, mc.font, view, w, h, p, p.distance(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
     }
